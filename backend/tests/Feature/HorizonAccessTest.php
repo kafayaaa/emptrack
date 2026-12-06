@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\RoleName;
 use App\Models\User;
+use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Support\Facades\Gate;
 
 test('denies guest access to horizon dashboard in non-local environments', function () {
@@ -16,12 +18,10 @@ test('denies regular authenticated user access to horizon dashboard in non-local
 });
 
 test('denies authenticated user without super admin role access to horizon dashboard', function () {
-    $hrStaff = new class () extends User {
-        public function hasRole(string $role): bool
-        {
-            return $role === 'HR Staff';
-        }
-    };
+    $this->seed(RoleAndPermissionSeeder::class);
+
+    $hrStaff = User::factory()->create();
+    $hrStaff->assignRole(RoleName::HrStaff->value);
 
     $this->actingAs($hrStaff)
         ->get('/horizon')
@@ -29,12 +29,10 @@ test('denies authenticated user without super admin role access to horizon dashb
 });
 
 test('allows super admin user access to horizon dashboard in non-local environments', function () {
-    $superAdmin = new class () extends User {
-        public function hasRole(string $role): bool
-        {
-            return $role === 'Super Admin';
-        }
-    };
+    $this->seed(RoleAndPermissionSeeder::class);
+
+    $superAdmin = User::factory()->create();
+    $superAdmin->assignRole(RoleName::SuperAdmin->value);
 
     expect(Gate::forUser($superAdmin)->allows('viewHorizon'))->toBeTrue();
 
