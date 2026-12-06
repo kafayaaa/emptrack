@@ -4,7 +4,16 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+
+beforeEach(function (): void {
+    Cache::flush();
+});
+
+afterEach(function (): void {
+    Cache::flush();
+});
 
 test('api v1 health endpoint responds with ok', function () {
     $this->getJson('/api/v1/health')
