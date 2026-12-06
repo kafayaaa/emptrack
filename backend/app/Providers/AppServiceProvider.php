@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
+use App\Enums\RoleName;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -27,6 +30,18 @@ class AppServiceProvider extends ServiceProvider
         $this->configureExecutionGuard();
         $this->configureDatabaseTimeout();
         $this->configureRateLimiting();
+        $this->configureAuthorization();
+    }
+
+    private function configureAuthorization(): void
+    {
+        Gate::before(function ($user, string $ability): ?bool {
+            if ($user instanceof User && $user->hasRole(RoleName::SuperAdmin->value)) {
+                return true;
+            }
+
+            return null;
+        });
     }
 
     private function configureExecutionGuard(): void

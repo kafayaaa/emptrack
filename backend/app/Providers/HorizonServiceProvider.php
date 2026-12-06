@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\RoleName;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Horizon\HorizonApplicationServiceProvider;
@@ -36,11 +37,7 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
                 return false;
             }
 
-            if (method_exists($user, 'hasRole')) {
-                return (bool) call_user_func([$user, 'hasRole'], 'Super Admin');
-            }
-
-            return false;
+            return $user->hasRole(RoleName::SuperAdmin->value);
         });
     }
 }
