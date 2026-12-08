@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Enums\RoleName;
 use App\Models\User;
+use App\Policies\UserPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Request;
@@ -35,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
 
     private function configureAuthorization(): void
     {
+        Gate::policy(User::class, UserPolicy::class);
+
         Gate::before(function ($user, string $ability): ?bool {
             if ($user instanceof User && $user->hasRole(RoleName::SuperAdmin->value)) {
                 return true;
