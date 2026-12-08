@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Users\StoreUserRequest;
+use App\Http\Requests\Users\UpdateUserRoleRequest;
+use App\Http\Resources\UserResource;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+
+class UserController extends Controller
+{
+    /**
+     * Display a paginated list of users for Super Admin management.
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        Gate::authorize('viewAny', User::class);
+
+        $perPage = min(max($request->integer('perPage', 15), 1), 100);
+        $search = trim($request->string('search')->value());
+        $role = trim($request->string('role')->value());
+
+        $query = User::query()
+            ->with(['roles.permissions', 'permissions'])
+            ->orderByDesc('id');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        if ($role !== '') {
+            $query->role($role);
+        }
+
+        if ($request->has('isActive')) {
+            $query->where('is_active', $request->boolean('isActive'));
+        }
+
+        $users = $query->paginate($perPage);
+        $this->attachEmployeeIds($users->getCollection());
+
+        return UserResource::collection($users);
+    }
+
+    /**
+     * Create a new user account, assign a role, and optionally link to an employee.
+     */
+    public function store(StoreUserRequest $request): JsonResponse
+    {
+        Gate::authorize('create', User::class);
+
+        $validated = $request->validated();
+        $employeeId = isset($validated['employeeId']) ? (int) $validated['employeeId'] : null;
+
+        $user = DB::transaction(function () use ($validated, $employeeId): User {
+            $user = User::query()->create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => $validated['password'],
+                'is_active' => $validated['isActive'] ?? true,
+            ]);
+
+            $user->assignRole($validated['role']);
+
+            if ($employeeId !== null && Schema::hasTable('employees')) {
+                $updated = DB::table('employees')
+                    ->where('id', $employeeId)
+                    ->whereNull('user_id')
+                    ->update(['user_id' => $user->id]);
+
+                if ($updated === 0) {
+                    throw ValidationException::withMessages([
+                        'employeeId' => ['The selected employee is unavailable or already linked.'],
+                    ]);
+                }
+
+                $user->setAttribute('employee_id', $employeeId);
+            }
+
+            return $user;
+        });
+
+        $user->load(['roles.permissions', 'permissions']);
+
+        return (new UserResource($user))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    /**
+     * Update a user's assigned RBAC role.
+     */
+    public function updateRole(UpdateUserRoleRequest $request, User $user): UserResource
+    {
+        Gate::authorize('updateRole', $user);
+
+        $role = $request->string('role')->value();
+
+        DB::transaction(function () use ($user, $role): void {
+            $user->syncRoles([$role]);
+        });
+
+        $user->load(['roles.permissions', 'permissions']);
+        $this->attachEmployeeIds(collect([$user]));
+
+        return new UserResource($user);
+    }
+
+    /**
+     * @param  Collection<int, User>  $users
+     */
+    private function attachEmployeeIds(Collection $users): void
+    {
+        if ($users->isEmpty() || ! Schema::hasTable('employees')) {
+            return;
+        }
+
+        $employeeIdsByUser = DB::table('employees')
+            ->whereIn('user_id', $users->pluck('id')->all())
+            ->pluck('id', 'user_id');
+
+        foreach ($users as $user) {
+            $employeeId = $employeeIdsByUser->get($user->id);
+            $user->setAttribute('employee_id', $employeeId !== null ? (int) $employeeId : null);
+        }
+    }
+}
