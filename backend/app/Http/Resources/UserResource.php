@@ -23,6 +23,7 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'isActive' => $this->is_active,
+            'employeeId' => $this->getAttribute('employee_id'),
             'roles' => $this->getRoleNames()->values()->all(),
             'permissions' => $this->getAllPermissions()->pluck('name')->values()->all(),
             'createdAt' => $this->created_at?->toISOString(),
