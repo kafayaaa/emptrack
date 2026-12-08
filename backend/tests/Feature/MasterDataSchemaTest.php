@@ -37,11 +37,15 @@ test('department, position, and project relationships and casts work properly', 
         ->and($project->start_date?->toDateString())->toBe('2026-01-15');
 });
 
-test('unique constraints prevent duplicate department code and project code', function () {
-    $department = Department::factory()->create(['code' => 'ENG']);
+test('unique constraint prevents duplicate department code', function () {
+    Department::factory()->create(['code' => 'ENG']);
 
     expect(fn () => Department::factory()->create(['code' => 'ENG']))
         ->toThrow(QueryException::class);
+});
+
+test('unique constraint prevents duplicate project code', function () {
+    $department = Department::factory()->create(['code' => 'ENG']);
 
     Project::factory()->create(['project_code' => 'PRJ-0001', 'department_id' => $department->id]);
 
