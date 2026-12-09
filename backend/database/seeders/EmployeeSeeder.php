@@ -7,7 +7,6 @@ use App\Models\Department;
 use App\Models\Position;
 use App\Models\Project;
 use Faker\Factory as FakerFactory;
-use Faker\Generator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -15,7 +14,9 @@ class EmployeeSeeder extends Seeder
 {
     public const DEFAULT_COUNT = 50000;
 
-    public const CHUNK_SIZE = 1000;
+    public const CHUNK_SIZE = 2000;
+
+    private const NAME_POOL_SIZE = 300;
 
     /**
      * Run the database seeds.
@@ -47,8 +48,8 @@ class EmployeeSeeder extends Seeder
 
         [$staffPositionsByDept, $managerPositionsByDept] = $this->loadPositionsByDepartment();
         $projectsByDept = $this->loadProjectsByDepartment();
+        [$firstNames, $lastNames] = $this->buildIndonesianNamePools();
 
-        $faker = FakerFactory::create('id_ID');
         $now = now()->toDateTimeString();
         $hireFromTs = strtotime('2015-01-01');
         $hireToTs = strtotime('2026-09-30');
@@ -64,11 +65,16 @@ class EmployeeSeeder extends Seeder
             $staffPositionsByDept,
             $managerPositionsByDept,
             $projectsByDept,
-            $faker,
+            $firstNames,
+            $lastNames,
             $now,
             $hireFromTs,
             $hireToTs,
         ): void {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement('SET LOCAL synchronous_commit = off');
+            }
+
             $batch = [];
 
             // Phase 1: Seed managers first (~5%, guaranteeing coverage across every department).
@@ -79,7 +85,8 @@ class EmployeeSeeder extends Seeder
 
                 $batch[] = $this->buildEmployeeRow(
                     index: $i,
-                    faker: $faker,
+                    firstNames: $firstNames,
+                    lastNames: $lastNames,
                     departmentId: $departmentId,
                     positionId: $this->pickManagerPosition($positionPool),
                     projectId: $projectPool[array_rand($projectPool)],
@@ -120,7 +127,8 @@ class EmployeeSeeder extends Seeder
 
                 $batch[] = $this->buildEmployeeRow(
                     index: $i,
-                    faker: $faker,
+                    firstNames: $firstNames,
+                    lastNames: $lastNames,
                     departmentId: $departmentId,
                     positionId: $positionPool[array_rand($positionPool)],
                     projectId: $projectPool[array_rand($projectPool)],
@@ -141,6 +149,35 @@ class EmployeeSeeder extends Seeder
                 DB::table('employees')->insert($batch);
             }
         });
+    }
+
+    /**
+     * Pre-generate Indonesian name + slug pairs from Faker id_ID to avoid 50k formatter parses.
+     *
+     * @return array{0: list<array{0: string, 1: string}>, 1: list<array{0: string, 1: string}>}
+     */
+    private function buildIndonesianNamePools(): array
+    {
+        $faker = FakerFactory::create('id_ID');
+        $firstNames = [];
+        $lastNames = [];
+
+        for ($i = 0; $i < self::NAME_POOL_SIZE; $i++) {
+            $first = $faker->firstName();
+            $last = $faker->lastName();
+
+            $firstNames[] = [$first, $this->slugifyNamePart($first)];
+            $lastNames[] = [$last, $this->slugifyNamePart($last)];
+        }
+
+        return [$firstNames, $lastNames];
+    }
+
+    private function slugifyNamePart(string $part): string
+    {
+        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '.', strtolower($part)), '.');
+
+        return $slug !== '' ? $slug : 'staff';
     }
 
     /**
@@ -201,11 +238,14 @@ class EmployeeSeeder extends Seeder
     }
 
     /**
+     * @param  list<array{0: string, 1: string}>  $firstNames
+     * @param  list<array{0: string, 1: string}>  $lastNames
      * @return array<string, mixed>
      */
     private function buildEmployeeRow(
         int $index,
-        Generator $faker,
+        array $firstNames,
+        array $lastNames,
         int $departmentId,
         int $positionId,
         int $projectId,
@@ -215,18 +255,14 @@ class EmployeeSeeder extends Seeder
         int $hireToTs,
         string $timestamp,
     ): array {
-        $fullName = $faker->name();
-        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '.', strtolower($fullName)), '.');
-
-        if ($slug === '') {
-            $slug = 'employee';
-        }
+        $first = $firstNames[mt_rand(0, self::NAME_POOL_SIZE - 1)];
+        $last = $lastNames[mt_rand(0, self::NAME_POOL_SIZE - 1)];
 
         return [
             'user_id' => null,
             'employee_number' => sprintf('EMP-%05d', $index),
-            'full_name' => $fullName,
-            'email' => "{$slug}.{$index}@emptrack.test",
+            'full_name' => "{$first[0]} {$last[0]}",
+            'email' => "{$first[1]}.{$last[1]}.{$index}@emptrack.test",
             'phone' => sprintf('+62 8%02d-%04d-%04d', mt_rand(11, 99), mt_rand(1000, 9999), mt_rand(1000, 9999)),
             'department_id' => $departmentId,
             'position_id' => $positionId,
