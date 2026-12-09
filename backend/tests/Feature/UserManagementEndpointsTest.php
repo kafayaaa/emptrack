@@ -1,12 +1,10 @@
 <?php
 
 use App\Enums\RoleName;
+use App\Models\Employee;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function (): void {
@@ -15,7 +13,6 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
-    Schema::dropIfExists('employees');
     Cache::flush();
 });
 
@@ -123,19 +120,13 @@ test('super admin can create a user with a valid role', function () {
 });
 
 test('super admin can link an unlinked employee when provisioning a user', function () {
-    Schema::create('employees', function (Blueprint $table): void {
-        $table->id();
-        $table->unsignedBigInteger('user_id')->nullable()->unique();
-        $table->string('full_name');
-    });
-
-    $unlinkedEmployeeId = DB::table('employees')->insertGetId([
+    $unlinkedEmployee = Employee::factory()->create([
         'user_id' => null,
         'full_name' => 'Siti Rahma',
     ]);
 
     $existingUser = User::factory()->create();
-    $linkedEmployeeId = DB::table('employees')->insertGetId([
+    $linkedEmployee = Employee::factory()->create([
         'user_id' => $existingUser->id,
         'full_name' => 'Already Linked',
     ]);
@@ -149,43 +140,42 @@ test('super admin can link an unlinked employee when provisioning a user', funct
         'email' => 'siti@emptrack.test',
         'password' => 'StrongPass123!',
         'role' => RoleName::Employee->value,
-        'employeeId' => $unlinkedEmployeeId,
+        'employeeId' => $unlinkedEmployee->id,
     ]);
 
     $response->assertCreated()
-        ->assertJsonPath('data.employeeId', $unlinkedEmployeeId);
+        ->assertJsonPath('data.employeeId', $unlinkedEmployee->id);
 
     $createdUserId = $response->json('data.id');
-    expect(DB::table('employees')->where('id', $unlinkedEmployeeId)->value('user_id'))
-        ->toBe($createdUserId);
+    expect($unlinkedEmployee->fresh()?->user_id)->toBe($createdUserId);
 
     $this->getJson('/api/v1/users?search=siti')
         ->assertOk()
-        ->assertJsonPath('data.0.employeeId', $unlinkedEmployeeId);
+        ->assertJsonPath('data.0.employeeId', $unlinkedEmployee->id);
 
     $this->postJson('/api/v1/users', [
         'name' => 'Duplicate Link',
         'email' => 'dup@emptrack.test',
         'password' => 'StrongPass123!',
         'role' => RoleName::Employee->value,
-        'employeeId' => $linkedEmployeeId,
+        'employeeId' => $linkedEmployee->id,
     ])
         ->assertUnprocessable()
         ->assertJsonPath('error.code', 'VALIDATION_ERROR')
         ->assertJsonStructure(['error' => ['details' => ['employeeId']]]);
 });
 
-test('creating user with employeeId fails validation when employees table does not exist', function () {
+test('creating user with nonexistent employeeId fails validation', function () {
     $superAdmin = User::factory()->create();
     $superAdmin->assignRole(RoleName::SuperAdmin->value);
     Sanctum::actingAs($superAdmin);
 
     $this->postJson('/api/v1/users', [
-        'name' => 'No Employee Table',
+        'name' => 'No Employee Match',
         'email' => 'nolink@emptrack.test',
         'password' => 'StrongPass123!',
         'role' => RoleName::Employee->value,
-        'employeeId' => 1,
+        'employeeId' => 999999,
     ])
         ->assertUnprocessable()
         ->assertJsonPath('error.code', 'VALIDATION_ERROR')
