@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Departments\StoreDepartmentRequest;
+use App\Http\Requests\Departments\UpdateDepartmentRequest;
+use App\Http\Resources\DepartmentResource;
+use App\Models\Department;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+class DepartmentController extends Controller
+{
+    /**
+     * Display a paginated list of departments.
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        Gate::authorize('viewAny', Department::class);
+
+        $perPage = min(max($request->integer('perPage', 15), 1), 100);
+        $search = trim($request->string('search')->value());
+
+        $query = Department::query()
+            ->withCount(['positions', 'projects'])
+            ->orderBy('name');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search): void {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('code', 'like', "%{$search}%");
+            });
+        }
+
+        return DepartmentResource::collection($query->paginate($perPage));
+    }
+
+    /**
+     * Store a newly created department.
+     */
+    public function store(StoreDepartmentRequest $request): JsonResponse
+    {
+        Gate::authorize('create', Department::class);
+
+        $department = Department::query()->create($request->validated());
+
+        return (new DepartmentResource($department))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    /**
+     * Display the specified department.
+     */
+    public function show(Department $department): DepartmentResource
+    {
+        Gate::authorize('view', $department);
+
+        $department->loadCount(['positions', 'projects']);
+
+        return new DepartmentResource($department);
+    }
+
+    /**
+     * Update the specified department.
+     */
+    public function update(UpdateDepartmentRequest $request, Department $department): DepartmentResource
+    {
+        Gate::authorize('update', $department);
+
+        $department->update($request->validated());
+        $department->loadCount(['positions', 'projects']);
+
+        return new DepartmentResource($department);
+    }
+
+    /**
+     * Remove the specified department if it has no associated projects.
+     */
+    public function destroy(Department $department): JsonResponse
+    {
+        Gate::authorize('delete', $department);
+
+        if ($department->projects()->exists()) {
+            throw new HttpException(409, 'Cannot delete department with associated projects.');
+        }
+
+        $department->delete();
+
+        return response()->json([
+            'message' => 'Department deleted successfully.',
+        ]);
+    }
+}
