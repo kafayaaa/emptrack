@@ -29,4 +29,12 @@ class Department extends Model
     {
         return $this->hasMany(Project::class);
     }
+
+    /**
+     * @return HasMany<Employee, $this>
+     */
+    public function employees(): HasMany
+    {
+        return $this->hasMany(Employee::class);
+    }
 }
