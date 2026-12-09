@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleAndPermissionSeeder::class,
             MasterDataSeeder::class,
+            EmployeeSeeder::class,
         ]);
 
         User::factory()->create([
