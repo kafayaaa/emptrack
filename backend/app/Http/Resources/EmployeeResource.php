@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\Employee;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * @mixin Employee
+ */
+class EmployeeResource extends JsonResource
+{
+    /**
+     * Transform the resource into an array matching frontend employeeSchema (Zod).
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => (string) $this->id,
+            'employeeNumber' => $this->employee_number,
+            'fullName' => $this->full_name,
+            'email' => $this->email,
+            'phone' => $this->phone,
+            'department' => $this->department->name,
+            'position' => $this->position->title,
+            'status' => $this->status->value,
+            'hireDate' => $this->hire_date->toDateString(),
+            'isManager' => $this->is_manager,
+            'managerId' => $this->manager_id !== null ? (string) $this->manager_id : null,
+            'projectId' => (string) ($this->project_id ?? ''),
+        ];
+    }
+}
