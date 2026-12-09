@@ -35,5 +35,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::apiResource('departments', DepartmentController::class);
     Route::apiResource('positions', PositionController::class);
     Route::apiResource('projects', ProjectController::class);
+    Route::get('employees/check-email', [EmployeeController::class, 'checkEmail']);
     Route::get('employees', [EmployeeController::class, 'index']);
+    Route::post('employees', [EmployeeController::class, 'store']);
+    Route::get('employees/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee');
+    Route::patch('employees/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee');
 });
