@@ -14,7 +14,7 @@ class EmployeeSeeder extends Seeder
 {
     public const DEFAULT_COUNT = 50000;
 
-    public const CHUNK_SIZE = 2000;
+    public const CHUNK_SIZE = 1000;
 
     private const NAME_POOL_SIZE = 300;
 
