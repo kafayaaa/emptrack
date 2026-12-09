@@ -36,8 +36,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::apiResource('positions', PositionController::class);
     Route::apiResource('projects', ProjectController::class);
     Route::get('employees/check-email', [EmployeeController::class, 'checkEmail']);
+    Route::post('employees/bulk-delete', [EmployeeController::class, 'bulkDelete']);
     Route::get('employees', [EmployeeController::class, 'index']);
     Route::post('employees', [EmployeeController::class, 'store']);
     Route::get('employees/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee');
     Route::patch('employees/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee');
+    Route::delete('employees/{employee}', [EmployeeController::class, 'destroy'])->whereNumber('employee');
 });

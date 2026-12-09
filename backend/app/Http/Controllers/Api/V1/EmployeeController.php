@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Employees\BulkDeleteEmployeesAction;
 use App\Actions\Employees\CreateEmployeeAction;
+use App\Actions\Employees\DeleteEmployeeAction;
 use App\Actions\Employees\UpdateEmployeeAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Employees\BulkDeleteEmployeesRequest;
 use App\Http\Requests\Employees\StoreEmployeeRequest;
 use App\Http\Requests\Employees\UpdateEmployeeRequest;
 use App\Http\Resources\EmployeeResource;
@@ -222,6 +225,41 @@ class EmployeeController extends Controller
         $updated = $action->execute($employee, $attributes);
 
         return new EmployeeResource($updated);
+    }
+
+    /**
+     * Soft-delete a single employee.
+     */
+    public function destroy(Employee $employee, DeleteEmployeeAction $action): JsonResponse
+    {
+        Gate::authorize('delete', $employee);
+
+        $action->execute($employee);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Employee deleted successfully.',
+        ]);
+    }
+
+    /**
+     * Atomically soft-delete multiple employees.
+     */
+    public function bulkDelete(BulkDeleteEmployeesRequest $request, BulkDeleteEmployeesAction $action): JsonResponse
+    {
+        Gate::authorize('deleteAny', Employee::class);
+
+        /** @var list<int|numeric-string> $rawIds */
+        $rawIds = $request->validated('ids');
+        $ids = array_map(static fn (int|string $id): int => (int) $id, $rawIds);
+
+        $deletedCount = $action->execute($ids);
+
+        return response()->json([
+            'success' => true,
+            'message' => "{$deletedCount} employees deleted successfully.",
+            'deletedCount' => $deletedCount,
+        ]);
     }
 
     /**

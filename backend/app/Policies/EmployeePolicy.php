@@ -48,6 +48,14 @@ class EmployeePolicy
         return $this->canManageEmployees($user);
     }
 
+    /**
+     * Determine whether the user can bulk-delete employees.
+     */
+    public function deleteAny(User $user): bool
+    {
+        return $this->canManageEmployees($user);
+    }
+
     private function canManageEmployees(User $user): bool
     {
         return $user->hasAnyRole([
