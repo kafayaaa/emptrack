@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Positions\StorePositionRequest;
+use App\Http\Requests\Positions\UpdatePositionRequest;
+use App\Http\Resources\PositionResource;
+use App\Models\Position;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Gate;
+
+class PositionController extends Controller
+{
+    /**
+     * Display a paginated list of positions.
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        Gate::authorize('viewAny', Position::class);
+
+        $perPage = min(max($request->integer('perPage', 15), 1), 100);
+        $search = trim($request->string('search')->value());
+
+        $query = Position::query()
+            ->with('department')
+            ->orderBy('level')
+            ->orderBy('title');
+
+        if ($request->filled('departmentId')) {
+            $query->where('department_id', $request->integer('departmentId'));
+        }
+
+        if ($request->filled('level')) {
+            $query->where('level', $request->integer('level'));
+        }
+
+        if ($search !== '') {
+            $query->where('title', 'like', "%{$search}%");
+        }
+
+        return PositionResource::collection($query->paginate($perPage));
+    }
+
+    /**
+     * Store a newly created position.
+     */
+    public function store(StorePositionRequest $request): JsonResponse
+    {
+        Gate::authorize('create', Position::class);
+
+        $validated = $request->validated();
+
+        $position = Position::query()->create([
+            'department_id' => $validated['departmentId'],
+            'title' => $validated['title'],
+            'level' => $validated['level'],
+        ]);
+
+        $position->load('department');
+
+        return (new PositionResource($position))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    /**
+     * Display the specified position.
+     */
+    public function show(Position $position): PositionResource
+    {
+        Gate::authorize('view', $position);
+
+        $position->load('department');
+
+        return new PositionResource($position);
+    }
+
+    /**
+     * Update the specified position.
+     */
+    public function update(UpdatePositionRequest $request, Position $position): PositionResource
+    {
+        Gate::authorize('update', $position);
+
+        $validated = $request->validated();
+        $attributes = [];
+
+        if (array_key_exists('departmentId', $validated)) {
+            $attributes['department_id'] = $validated['departmentId'];
+        }
+
+        if (array_key_exists('title', $validated)) {
+            $attributes['title'] = $validated['title'];
+        }
+
+        if (array_key_exists('level', $validated)) {
+            $attributes['level'] = $validated['level'];
+        }
+
+        $position->update($attributes);
+        $position->load('department');
+
+        return new PositionResource($position);
+    }
+
+    /**
+     * Remove the specified position.
+     */
+    public function destroy(Position $position): JsonResponse
+    {
+        Gate::authorize('delete', $position);
+
+        $position->delete();
+
+        return response()->json([
+            'message' => 'Position deleted successfully.',
+        ]);
+    }
+}
