@@ -5,9 +5,11 @@ namespace App\Providers;
 use App\Enums\RoleName;
 use App\Models\Department;
 use App\Models\Position;
+use App\Models\Project;
 use App\Models\User;
 use App\Policies\DepartmentPolicy;
 use App\Policies\PositionPolicy;
+use App\Policies\ProjectPolicy;
 use App\Policies\UserPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Events\ConnectionEstablished;
@@ -43,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Department::class, DepartmentPolicy::class);
         Gate::policy(Position::class, PositionPolicy::class);
+        Gate::policy(Project::class, ProjectPolicy::class);
 
         Gate::before(function ($user, string $ability): ?bool {
             if ($user instanceof User && $user->hasRole(RoleName::SuperAdmin->value)) {
