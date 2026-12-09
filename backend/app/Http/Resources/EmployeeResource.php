@@ -31,6 +31,16 @@ class EmployeeResource extends JsonResource
             'isManager' => $this->is_manager,
             'managerId' => $this->manager_id !== null ? (string) $this->manager_id : null,
             'projectId' => (string) ($this->project_id ?? ''),
+            'project' => $this->whenLoaded('project', fn () => $this->project !== null ? [
+                'id' => (string) $this->project->id,
+                'projectCode' => $this->project->project_code,
+                'name' => $this->project->name,
+            ] : null),
+            'manager' => $this->whenLoaded('manager', fn () => $this->manager !== null ? [
+                'id' => (string) $this->manager->id,
+                'employeeNumber' => $this->manager->employee_number,
+                'fullName' => $this->manager->full_name,
+            ] : null),
         ];
     }
 }

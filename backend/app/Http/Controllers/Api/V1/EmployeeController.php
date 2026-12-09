@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Employees\CreateEmployeeAction;
+use App\Actions\Employees\UpdateEmployeeAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Employees\StoreEmployeeRequest;
+use App\Http\Requests\Employees\UpdateEmployeeRequest;
 use App\Http\Resources\EmployeeResource;
 use App\Models\Department;
 use App\Models\Employee;
@@ -146,6 +150,114 @@ class EmployeeController extends Controller
                 'totalPages' => $employees->lastPage(),
             ],
         ]);
+    }
+
+    /**
+     * Check whether an employee email address is available.
+     */
+    public function checkEmail(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', Employee::class);
+
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'excludeId' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $email = mb_strtolower(trim((string) $validated['email']));
+        $excludeId = isset($validated['excludeId']) ? (int) $validated['excludeId'] : null;
+
+        $exists = Employee::withTrashed()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->when($excludeId !== null, fn (Builder $query) => $query->where('id', '!=', $excludeId))
+            ->exists();
+
+        return response()->json([
+            'isUnique' => ! $exists,
+        ]);
+    }
+
+    /**
+     * Display the specified employee with eager-loaded relations.
+     */
+    public function show(Employee $employee): EmployeeResource
+    {
+        Gate::authorize('view', $employee);
+
+        $employee->load([
+            'department:id,name',
+            'position:id,title',
+            'project:id,project_code,name',
+            'manager:id,employee_number,full_name',
+        ]);
+
+        return new EmployeeResource($employee);
+    }
+
+    /**
+     * Store a newly created employee.
+     */
+    public function store(StoreEmployeeRequest $request, CreateEmployeeAction $action): JsonResponse
+    {
+        Gate::authorize('create', Employee::class);
+
+        $attributes = $this->extractMutationAttributes($request);
+        $attributes['is_manager'] ??= false;
+
+        $employee = $action->execute($attributes);
+
+        return (new EmployeeResource($employee))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    /**
+     * Update the specified employee.
+     */
+    public function update(UpdateEmployeeRequest $request, Employee $employee, UpdateEmployeeAction $action): EmployeeResource
+    {
+        Gate::authorize('update', $employee);
+
+        $attributes = $this->extractMutationAttributes($request);
+        $updated = $action->execute($employee, $attributes);
+
+        return new EmployeeResource($updated);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function extractMutationAttributes(StoreEmployeeRequest|UpdateEmployeeRequest $request): array
+    {
+        $validated = $request->validated();
+        $fieldMap = [
+            'employeeNumber' => 'employee_number',
+            'fullName' => 'full_name',
+            'email' => 'email',
+            'phone' => 'phone',
+            'status' => 'status',
+            'hireDate' => 'hire_date',
+            'isManager' => 'is_manager',
+            'managerId' => 'manager_id',
+            'projectId' => 'project_id',
+        ];
+
+        $attributes = [];
+        foreach ($fieldMap as $inputKey => $column) {
+            if (array_key_exists($inputKey, $validated)) {
+                $attributes[$column] = $validated[$inputKey];
+            }
+        }
+
+        if ($request->resolvedDepartmentId() !== null) {
+            $attributes['department_id'] = $request->resolvedDepartmentId();
+        }
+
+        if ($request->resolvedPositionId() !== null) {
+            $attributes['position_id'] = $request->resolvedPositionId();
+        }
+
+        return $attributes;
     }
 
     /**
