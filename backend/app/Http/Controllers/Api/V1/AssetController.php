@@ -2,13 +2,20 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Assets\AssignAssetAction;
+use App\Actions\Assets\ReturnAssetAction;
 use App\Enums\AssetStatus;
 use App\Events\AssetMutated;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Assets\AssignAssetRequest;
+use App\Http\Requests\Assets\ReturnAssetRequest;
 use App\Http\Requests\Assets\StoreAssetRequest;
 use App\Http\Requests\Assets\UpdateAssetRequest;
+use App\Http\Resources\AssetAssignmentResource;
 use App\Http\Resources\AssetResource;
 use App\Models\Asset;
+use App\Models\Employee;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -180,6 +187,77 @@ class AssetController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Asset deleted successfully.',
+        ]);
+    }
+
+    /**
+     * Assign an available asset to an active employee.
+     */
+    public function assign(
+        AssignAssetRequest $request,
+        Asset $asset,
+        AssignAssetAction $assignAssetAction,
+    ): AssetResource {
+        Gate::authorize('assign', $asset);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $employee = Employee::query()->findOrFail($request->integer('employeeId'));
+        $notes = $request->validated('notes');
+
+        $updatedAsset = $assignAssetAction->execute(
+            $asset,
+            $employee,
+            $actor,
+            is_string($notes) ? $notes : null,
+        );
+
+        return new AssetResource($updatedAsset);
+    }
+
+    /**
+     * Return an assigned asset back to available inventory.
+     */
+    public function returnAsset(
+        ReturnAssetRequest $request,
+        Asset $asset,
+        ReturnAssetAction $returnAssetAction,
+    ): AssetResource {
+        Gate::authorize('returnAsset', $asset);
+
+        $notes = $request->validated('notes');
+
+        $updatedAsset = $returnAssetAction->execute(
+            $asset,
+            is_string($notes) ? $notes : null,
+        );
+
+        return new AssetResource($updatedAsset);
+    }
+
+    /**
+     * Display the paginated assignment history for the specified asset.
+     */
+    public function history(Request $request, Asset $asset): JsonResponse
+    {
+        Gate::authorize('view', $asset);
+
+        $page = max($request->integer('page', 1), 1);
+        $pageSize = min(max($request->integer('pageSize', 20), 1), 100);
+
+        $assignments = $asset->assignments()
+            ->orderByDesc('assigned_at')
+            ->orderByDesc('id')
+            ->paginate($pageSize, ['*'], 'page', $page);
+
+        return response()->json([
+            'data' => AssetAssignmentResource::collection($assignments->getCollection())->resolve($request),
+            'meta' => [
+                'page' => $assignments->currentPage(),
+                'pageSize' => $assignments->perPage(),
+                'total' => $assignments->total(),
+                'totalPages' => $assignments->lastPage(),
+            ],
         ]);
     }
 
