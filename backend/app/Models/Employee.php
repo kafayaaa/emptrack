@@ -90,4 +90,20 @@ class Employee extends Model
     {
         return $this->hasMany(self::class, 'manager_id');
     }
+
+    /**
+     * @return HasMany<Asset, $this>
+     */
+    public function assignedAssets(): HasMany
+    {
+        return $this->hasMany(Asset::class, 'assigned_to_id');
+    }
+
+    /**
+     * @return HasMany<AssetAssignment, $this>
+     */
+    public function assetAssignments(): HasMany
+    {
+        return $this->hasMany(AssetAssignment::class);
+    }
 }
