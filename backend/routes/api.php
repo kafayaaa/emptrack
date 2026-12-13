@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AssetController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\EmployeeController;
@@ -42,4 +43,6 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('employees/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee');
     Route::patch('employees/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee');
     Route::delete('employees/{employee}', [EmployeeController::class, 'destroy'])->whereNumber('employee');
+
+    Route::apiResource('assets', AssetController::class);
 });
