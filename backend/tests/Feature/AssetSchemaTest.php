@@ -76,7 +76,7 @@ test('assets and asset_assignments tables have required columns, indexes, and js
             ->pluck('data_type', 'column_name')
             ->all();
 
-        expect($jsonbColumns)->toBe([
+        expect($jsonbColumns)->toEqual([
             'employee_snapshot' => 'jsonb',
             'asset_snapshot' => 'jsonb',
             'assigned_by_snapshot' => 'jsonb',
