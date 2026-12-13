@@ -45,4 +45,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::delete('employees/{employee}', [EmployeeController::class, 'destroy'])->whereNumber('employee');
 
     Route::apiResource('assets', AssetController::class);
+    Route::post('assets/{asset}/assign', [AssetController::class, 'assign'])->whereNumber('asset');
+    Route::post('assets/{asset}/return', [AssetController::class, 'returnAsset'])->whereNumber('asset');
+    Route::get('assets/{asset}/history', [AssetController::class, 'history'])->whereNumber('asset');
 });

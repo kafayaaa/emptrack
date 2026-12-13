@@ -48,6 +48,22 @@ class AssetPolicy
         return $this->canManageAssets($user);
     }
 
+    /**
+     * Determine whether the user can assign the asset to an employee.
+     */
+    public function assign(User $user, Asset $asset): bool
+    {
+        return $this->canManageAssets($user);
+    }
+
+    /**
+     * Determine whether the user can return the assigned asset.
+     */
+    public function returnAsset(User $user, Asset $asset): bool
+    {
+        return $this->canManageAssets($user);
+    }
+
     private function canManageAssets(User $user): bool
     {
         return $user->hasAnyRole([
