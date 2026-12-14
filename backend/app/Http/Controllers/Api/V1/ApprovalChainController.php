@@ -60,11 +60,12 @@ class ApprovalChainController extends Controller
             $chain = DB::transaction(static function () use ($validated, $requestType): ApprovalChain {
                 $stepOrder = $validated['stepOrder'] ?? null;
                 if ($stepOrder === null) {
-                    $maxStep = (int) ApprovalChain::query()
+                    $latestStep = ApprovalChain::query()
                         ->where('request_type', $requestType)
+                        ->orderByDesc('step_order')
                         ->lockForUpdate()
-                        ->max('step_order');
-                    $stepOrder = $maxStep + 1;
+                        ->first(['id', 'step_order']);
+                    $stepOrder = ($latestStep->step_order ?? 0) + 1;
                 }
 
                 return ApprovalChain::query()->create([
