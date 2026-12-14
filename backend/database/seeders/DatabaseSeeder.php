@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             MasterDataSeeder::class,
             EmployeeSeeder::class,
             AssetSeeder::class,
+            ApprovalChainSeeder::class,
         ]);
 
         User::factory()->create([

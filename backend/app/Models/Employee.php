@@ -106,4 +106,20 @@ class Employee extends Model
     {
         return $this->hasMany(AssetAssignment::class);
     }
+
+    /**
+     * @return HasMany<ApprovalRequest, $this>
+     */
+    public function approvalRequests(): HasMany
+    {
+        return $this->hasMany(ApprovalRequest::class, 'requester_employee_id');
+    }
+
+    /**
+     * @return HasMany<ApprovalStep, $this>
+     */
+    public function approvalSteps(): HasMany
+    {
+        return $this->hasMany(ApprovalStep::class, 'approver_employee_id');
+    }
 }
