@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AssetController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\EmployeeController;
 use App\Http\Controllers\Api\V1\PositionController;
@@ -48,4 +49,6 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('assets/{asset}/assign', [AssetController::class, 'assign'])->whereNumber('asset');
     Route::post('assets/{asset}/return', [AssetController::class, 'returnAsset'])->whereNumber('asset');
     Route::get('assets/{asset}/history', [AssetController::class, 'history'])->whereNumber('asset');
+
+    Route::get('dashboard/summary', [DashboardController::class, 'summary']);
 });
