@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Enums\RoleName;
 use App\Models\ApprovalChain;
+use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\Department;
 use App\Models\Employee;
@@ -11,6 +12,7 @@ use App\Models\Position;
 use App\Models\Project;
 use App\Models\User;
 use App\Policies\ApprovalChainPolicy;
+use App\Policies\ApprovalRequestPolicy;
 use App\Policies\AssetPolicy;
 use App\Policies\DepartmentPolicy;
 use App\Policies\EmployeePolicy;
@@ -55,6 +57,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Employee::class, EmployeePolicy::class);
         Gate::policy(Asset::class, AssetPolicy::class);
         Gate::policy(ApprovalChain::class, ApprovalChainPolicy::class);
+        Gate::policy(ApprovalRequest::class, ApprovalRequestPolicy::class);
 
         Gate::before(function ($user, string $ability): ?bool {
             if ($user instanceof User && $user->hasRole(RoleName::SuperAdmin->value)) {

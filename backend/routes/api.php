@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\ApprovalChainController;
+use App\Http\Controllers\Api\V1\ApprovalRequestController;
 use App\Http\Controllers\Api\V1\AssetController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
@@ -55,4 +56,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
 
     Route::match(['post', 'patch'], 'approval-chains/reorder', [ApprovalChainController::class, 'reorder']);
     Route::apiResource('approval-chains', ApprovalChainController::class)->whereNumber('approval_chain');
+
+    Route::get('approvals', [ApprovalRequestController::class, 'index']);
+    Route::post('approvals', [ApprovalRequestController::class, 'store']);
+    Route::get('approvals/{approval_request}', [ApprovalRequestController::class, 'show'])->whereNumber('approval_request');
 });
