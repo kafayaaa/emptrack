@@ -60,4 +60,5 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('approvals', [ApprovalRequestController::class, 'index']);
     Route::post('approvals', [ApprovalRequestController::class, 'store']);
     Route::get('approvals/{approval_request}', [ApprovalRequestController::class, 'show'])->whereNumber('approval_request');
+    Route::post('approvals/{approval_request}/action', [ApprovalRequestController::class, 'action'])->whereNumber('approval_request');
 });

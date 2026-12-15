@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Approvals\ProcessApprovalStepAction;
 use App\Actions\Approvals\SubmitApprovalAction;
 use App\Enums\ApprovalRequestStatus;
 use App\Enums\ApprovalRequestType;
 use App\Enums\ApprovalStepStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Approvals\ListApprovalRequestsRequest;
+use App\Http\Requests\Approvals\ProcessApprovalStepRequest;
 use App\Http\Requests\Approvals\StoreApprovalRequestRequest;
 use App\Http\Resources\ApprovalRequestResource;
 use App\Models\ApprovalRequest;
@@ -135,6 +137,30 @@ class ApprovalRequestController extends Controller
         Gate::authorize('view', $approvalRequest);
 
         return new ApprovalRequestResource($approvalRequest);
+    }
+
+    /**
+     * Approve or reject the current step of the specified approval request.
+     *
+     * @throws ValidationException
+     */
+    public function action(
+        ProcessApprovalStepRequest $request,
+        ApprovalRequest $approvalRequest,
+        ProcessApprovalStepAction $processAction,
+    ): ApprovalRequestResource {
+        /** @var User $actor */
+        $actor = $request->user();
+        $validated = $request->validated();
+
+        $updated = $processAction->execute(
+            $approvalRequest,
+            $actor,
+            (string) $validated['action'],
+            isset($validated['comments']) ? (string) $validated['comments'] : null,
+        );
+
+        return new ApprovalRequestResource($updated);
     }
 
     /**
