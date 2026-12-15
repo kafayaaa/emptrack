@@ -8,6 +8,7 @@ use App\Enums\ApprovalStepStatus;
 use App\Enums\AssetStatus;
 use App\Enums\EmployeeStatus;
 use App\Enums\RoleName;
+use App\Events\ApprovalRequested;
 use App\Models\ApprovalChain;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalStep;
@@ -35,7 +36,7 @@ class SubmitApprovalAction
         ?int $targetId = null,
         array $details = [],
     ): ApprovalRequest {
-        return DB::transaction(function () use ($requester, $submittedBy, $requestType, $targetId, $details): ApprovalRequest {
+        $approvalRequest = DB::transaction(function () use ($requester, $submittedBy, $requestType, $targetId, $details): ApprovalRequest {
             /** @var Employee $lockedRequester */
             $lockedRequester = Employee::query()
                 ->with(['department:id,name', 'position:id,title,level'])
@@ -118,6 +119,14 @@ class SubmitApprovalAction
                 'steps.approver.position:id,title,level',
             ]);
         });
+
+        $currentStep = $approvalRequest->steps->firstWhere('step_order', $approvalRequest->current_step_order);
+
+        if ($currentStep instanceof ApprovalStep) {
+            ApprovalRequested::dispatch($approvalRequest, $currentStep);
+        }
+
+        return $approvalRequest;
     }
 
     /**

@@ -7,6 +7,8 @@ use App\Actions\Assets\ReturnAssetAction;
 use App\Enums\ApprovalRequestStatus;
 use App\Enums\ApprovalRequestType;
 use App\Enums\ApprovalStepStatus;
+use App\Events\ApprovalCompleted;
+use App\Events\ApprovalStepAdvanced;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalStep;
 use App\Models\Asset;
@@ -43,7 +45,8 @@ class ProcessApprovalStepAction
             'employee.position:id,title,level',
         ]);
 
-        return DB::transaction(function () use ($approvalRequest, $actor, $action, $comments): ApprovalRequest {
+        /** @var array{request: ApprovalRequest, currentStep: ApprovalStep, nextStep: ApprovalStep|null} $result */
+        $result = DB::transaction(function () use ($approvalRequest, $actor, $action, $comments): array {
             /** @var ApprovalRequest $lockedRequest */
             $lockedRequest = ApprovalRequest::query()->lockForUpdate()->findOrFail($approvalRequest->id);
 
@@ -81,6 +84,8 @@ class ProcessApprovalStepAction
                 'approver_snapshot' => $approverSnapshot,
             ]);
 
+            $nextStep = null;
+
             if ($action === 'reject') {
                 ApprovalStep::query()
                     ->where('approval_request_id', $lockedRequest->id)
@@ -114,13 +119,27 @@ class ProcessApprovalStepAction
                 }
             }
 
-            return $lockedRequest->load([
+            $loadedRequest = $lockedRequest->load([
                 'requester.department:id,name',
                 'requester.position:id,title,level',
                 'steps.approver.department:id,name',
                 'steps.approver.position:id,title,level',
             ]);
+
+            return [
+                'request' => $loadedRequest,
+                'currentStep' => $currentStep->fresh() ?? $currentStep,
+                'nextStep' => $nextStep,
+            ];
         });
+
+        if ($result['nextStep'] instanceof ApprovalStep) {
+            ApprovalStepAdvanced::dispatch($result['request'], $result['currentStep'], $result['nextStep']);
+        } else {
+            ApprovalCompleted::dispatch($result['request'], $result['currentStep']);
+        }
+
+        return $result['request'];
     }
 
     private function actorMatchesStepAuthority(
