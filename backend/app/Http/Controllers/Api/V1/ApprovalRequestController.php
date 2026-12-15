@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Actions\Approvals\SubmitApprovalAction;
+use App\Enums\ApprovalRequestStatus;
+use App\Enums\ApprovalRequestType;
+use App\Enums\ApprovalStepStatus;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Approvals\ListApprovalRequestsRequest;
+use App\Http\Requests\Approvals\StoreApprovalRequestRequest;
+use App\Http\Resources\ApprovalRequestResource;
+use App\Models\ApprovalRequest;
+use App\Models\Employee;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+class ApprovalRequestController extends Controller
+{
+    /**
+     * Display a scoped, paginated list of approval requests (my-requests, pending-my-approval, all).
+     */
+    public function index(ListApprovalRequestsRequest $request): JsonResponse
+    {
+        Gate::authorize('viewAny', ApprovalRequest::class);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $actor->loadMissing(['roles:id,name', 'employee.position:id,level']);
+
+        $validated = $request->validated();
+        $tab = (string) ($validated['tab'] ?? 'my-requests');
+        $page = max((int) ($validated['page'] ?? 1), 1);
+        $pageSize = min(max((int) ($validated['pageSize'] ?? 20), 1), 100);
+
+        $query = ApprovalRequest::query()
+            ->with([
+                'requester.department:id,name',
+                'requester.position:id,title,level',
+                'steps.approver.department:id,name',
+                'steps.approver.position:id,title,level',
+            ])
+            ->orderByDesc('submitted_at')
+            ->orderByDesc('id');
+
+        $this->applyTabScope($query, $actor, $tab);
+
+        if (isset($validated['requestType'])) {
+            $query->where('request_type', (string) $validated['requestType']);
+        }
+
+        if (isset($validated['status'])) {
+            $query->where('status', (string) $validated['status']);
+        }
+
+        $requests = $query->paginate($pageSize, ['*'], 'page', $page);
+
+        return response()->json([
+            'data' => ApprovalRequestResource::collection($requests->getCollection())->resolve($request),
+            'meta' => [
+                'page' => $requests->currentPage(),
+                'pageSize' => $requests->perPage(),
+                'total' => $requests->total(),
+                'totalPages' => $requests->lastPage(),
+            ],
+        ]);
+    }
+
+    /**
+     * Submit a new approval request, auto-generating stepped approvals and immutable payload snapshot.
+     *
+     * @throws ValidationException
+     */
+    public function store(StoreApprovalRequestRequest $request, SubmitApprovalAction $action): JsonResponse
+    {
+        Gate::authorize('create', ApprovalRequest::class);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $actor->loadMissing('employee');
+        $validated = $request->validated();
+
+        if (isset($validated['requesterEmployeeId'])) {
+            $requesterId = (int) $validated['requesterEmployeeId'];
+            if ($actor->employee?->id !== $requesterId) {
+                Gate::authorize('submitOnBehalf', ApprovalRequest::class);
+            }
+
+            $requester = Employee::query()->findOrFail($requesterId);
+        } elseif ($actor->employee instanceof Employee) {
+            $requester = $actor->employee;
+        } else {
+            throw ValidationException::withMessages([
+                'requesterEmployeeId' => ['Authenticated user is not linked to an active employee profile.'],
+            ]);
+        }
+
+        /** @var array<string, mixed> $details */
+        $details = is_array($validated['payload'] ?? null) ? $validated['payload'] : [];
+        if (isset($validated['reason'])) {
+            $details['reason'] = $validated['reason'];
+        }
+        if (isset($validated['notes'])) {
+            $details['notes'] = $validated['notes'];
+        }
+
+        $approvalRequest = $action->execute(
+            $requester,
+            $actor,
+            ApprovalRequestType::from((string) $validated['requestType']),
+            isset($validated['targetId']) ? (int) $validated['targetId'] : null,
+            $details,
+        );
+
+        return (new ApprovalRequestResource($approvalRequest))
+            ->response()
+            ->setStatusCode(201);
+    }
+
+    /**
+     * Display the specified approval request with timeline steps and snapshots.
+     */
+    public function show(ApprovalRequest $approvalRequest): ApprovalRequestResource
+    {
+        $approvalRequest->load([
+            'requester.department:id,name',
+            'requester.position:id,title,level',
+            'steps.approver.department:id,name',
+            'steps.approver.position:id,title,level',
+        ]);
+
+        Gate::authorize('view', $approvalRequest);
+
+        return new ApprovalRequestResource($approvalRequest);
+    }
+
+    /**
+     * @param  Builder<ApprovalRequest>  $query
+     */
+    private function applyTabScope(Builder $query, User $actor, string $tab): void
+    {
+        if ($tab === 'all') {
+            Gate::authorize('viewAll', ApprovalRequest::class);
+
+            return;
+        }
+
+        $actorEmployee = $actor->employee;
+
+        if ($tab === 'pending-my-approval') {
+            $actorRoles = $actor->getRoleNames()->values()->all();
+            $actorLevel = $actorEmployee?->position->level;
+
+            $query->whereIn('status', [
+                ApprovalRequestStatus::Pending->value,
+                ApprovalRequestStatus::InProgress->value,
+            ])->whereHas('steps', function (Builder $stepQuery) use ($actorEmployee, $actorRoles, $actorLevel): void {
+                $stepQuery->whereColumn('approval_steps.step_order', 'approval_requests.current_step_order')
+                    ->where('approval_steps.status', ApprovalStepStatus::Pending->value)
+                    ->where(function (Builder $eligibility) use ($actorEmployee, $actorRoles, $actorLevel): void {
+                        if ($actorEmployee !== null) {
+                            $eligibility->where('approval_steps.approver_employee_id', $actorEmployee->id);
+                        } else {
+                            $eligibility->whereRaw('1 = 0');
+                        }
+
+                        if ($actorRoles !== []) {
+                            $eligibility->orWhere(function (Builder $poolQuery) use ($actorRoles, $actorLevel): void {
+                                $poolQuery->whereNull('approval_steps.approver_employee_id')
+                                    ->whereIn('approval_steps.required_role', $actorRoles)
+                                    ->where(function (Builder $levelQuery) use ($actorLevel): void {
+                                        $levelQuery->whereNull('approval_steps.required_position_level');
+                                        if ($actorLevel !== null) {
+                                            $levelQuery->orWhere('approval_steps.required_position_level', '<=', $actorLevel);
+                                        }
+                                    });
+                            });
+                        }
+                    });
+            });
+
+            return;
+        }
+
+        // Default scope: my-requests.
+        if ($actorEmployee !== null) {
+            $query->where('requester_employee_id', $actorEmployee->id);
+        } else {
+            $query->whereRaw('1 = 0');
+        }
+    }
+}
