@@ -98,6 +98,23 @@ export type AssetListQuery = z.infer<typeof assetListQuerySchema>
 export type AssetListInputQuery = z.input<typeof assetListQuerySchema>
 
 /**
+ * Schema response pagination dari Laravel API (/api/v1/assets).
+ */
+export const laravelAssetListSchema = z.object({
+  data: z.array(assetSchema),
+  meta: z.object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    total: z.number().int().nonnegative(),
+    totalPages: z.number().int().nonnegative(),
+  }),
+})
+
+export const laravelAssetItemSchema = z.object({
+  data: assetSchema,
+})
+
+/**
  * Schema parsing response mentah pagination dari json-server upstream.
  */
 export const jsonServerAssetListSchema = z.object({

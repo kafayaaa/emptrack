@@ -67,6 +67,10 @@ export const dashboardSummarySchema = z.object({
   recentAssets: z.array(dashboardRecentAssetSchema),
 })
 
+export const laravelDashboardSummarySchema = z.object({
+  data: dashboardSummarySchema,
+})
+
 export type DashboardSummary = z.infer<typeof dashboardSummarySchema>
 
 export { ASSET_CATEGORIES, ASSET_STATUSES, EMPLOYEE_DEPARTMENTS }

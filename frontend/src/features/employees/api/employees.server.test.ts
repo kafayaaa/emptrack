@@ -1,9 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 
+const mockCookieGet = vi.fn()
+
 vi.mock("server-only", () => ({}))
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: mockCookieGet,
+  }),
+}))
 vi.mock("@/env.server", () => ({
   serverEnv: {
-    BACKEND_URL: "http://localhost:4000",
+    BACKEND_URL: "http://localhost:8000",
   },
 }))
 
@@ -14,6 +21,7 @@ describe("getEmployeeByIdServer", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
   afterEach(() => {
@@ -40,9 +48,18 @@ describe("getEmployeeByIdServer", () => {
     expect(await getEmployeeByIdServer("   ")).toBeNull()
   })
 
-  it("mengembalikan data Employee saat upstream berhasil", async () => {
+  it("mengembalikan null jika cookie autentikasi tidak tersedia", async () => {
+    mockCookieGet.mockReturnValue(undefined)
+    const fetchMock = vi.fn()
+    globalThis.fetch = fetchMock
+
+    expect(await getEmployeeByIdServer("1")).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("mengembalikan data Employee saat upstream Laravel berhasil", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify(sampleEmployee), {
+      new Response(JSON.stringify({ data: sampleEmployee }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -51,9 +68,12 @@ describe("getEmployeeByIdServer", () => {
     const result = await getEmployeeByIdServer("1")
     expect(result).toEqual(sampleEmployee)
     expect(globalThis.fetch).toHaveBeenCalledWith(
-      new URL("/employees/1", "http://localhost:4000"),
+      new URL("/api/v1/employees/1", "http://localhost:8000"),
       expect.objectContaining({
         next: { revalidate: 60 },
+        headers: expect.objectContaining({
+          Authorization: "Bearer test-sanctum-token",
+        }),
       }),
     )
   })
@@ -66,8 +86,7 @@ describe("getEmployeeByIdServer", () => {
       }),
     )
 
-    const result = await getEmployeeByIdServer("999999")
-    expect(result).toBeNull()
+    expect(await getEmployeeByIdServer("999999")).toBeNull()
   })
 
   it("mengembalikan null jika upstream mengembalikan error 500", async () => {
@@ -78,27 +97,23 @@ describe("getEmployeeByIdServer", () => {
       }),
     )
 
-    const result = await getEmployeeByIdServer("1")
-    expect(result).toBeNull()
+    expect(await getEmployeeByIdServer("1")).toBeNull()
   })
 
   it("mengembalikan null jika format upstream tidak sesuai skema", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ id: "1" }), {
+      new Response(JSON.stringify({ data: { id: "1" } }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
     )
 
-    const result = await getEmployeeByIdServer("1")
-    expect(result).toBeNull()
+    expect(await getEmployeeByIdServer("1")).toBeNull()
   })
 
   it("mengembalikan null saat fetch melempar error timeout atau jaringan", async () => {
-    globalThis.fetch = vi.fn().mockRejectedValue(new Error("Network Error"))
-
-    const result = await getEmployeeByIdServer("1")
-    expect(result).toBeNull()
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error("Network error"))
+    expect(await getEmployeeByIdServer("1")).toBeNull()
   })
 })
 
@@ -107,6 +122,7 @@ describe("isEmployeeEmailUniqueServer", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
   afterEach(() => {
@@ -118,68 +134,58 @@ describe("isEmployeeEmailUniqueServer", () => {
     expect(await isEmployeeEmailUniqueServer("   ")).toBe(false)
   })
 
-  it("mengembalikan true jika tidak ada record yang cocok di backend", async () => {
+  it("mengembalikan true jika backend Laravel menyatakan email unik", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify([]), {
+      new Response(JSON.stringify({ isUnique: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
     )
 
-    const result = await isEmployeeEmailUniqueServer("unique.new@perusahaan.com")
+    const result = await isEmployeeEmailUniqueServer("baru@emptrack.test")
     expect(result).toBe(true)
-  })
-
-  it("mengembalikan false jika email sudah digunakan oleh karyawan lain", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify([
-          {
-            id: "emp-10",
-            email: "used@perusahaan.com",
-          },
-        ]),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      ),
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      new URL("/api/v1/employees/check-email?email=baru%40emptrack.test", "http://localhost:8000"),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          Authorization: "Bearer test-sanctum-token",
+        }),
+      }),
     )
-
-    const result = await isEmployeeEmailUniqueServer("used@perusahaan.com")
-    expect(result).toBe(false)
   })
 
-  it("mengabaikan karyawan dengan excludeId yang cocok (mode edit)", async () => {
+  it("mengembalikan false jika backend Laravel menyatakan email sudah digunakan", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify([
-          {
-            id: "emp-10",
-            email: "self@perusahaan.com",
-          },
-        ]),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      ),
-    )
-
-    const result = await isEmployeeEmailUniqueServer("self@perusahaan.com", "emp-10")
-    expect(result).toBe(true)
-  })
-
-  it("melempar error jika upstream gagal merespons", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response("Server Error", {
-        status: 500,
-        headers: { "Content-Type": "text/plain" },
+      new Response(JSON.stringify({ isUnique: false }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
       }),
     )
 
-    await expect(isEmployeeEmailUniqueServer("test@perusahaan.com")).rejects.toThrow(
-      /Upstream error/,
+    expect(await isEmployeeEmailUniqueServer("used@emptrack.test")).toBe(false)
+  })
+
+  it("meneruskan excludeId saat mode edit", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ isUnique: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
     )
+
+    const result = await isEmployeeEmailUniqueServer("self@emptrack.test", "5")
+    expect(result).toBe(true)
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      new URL(
+        "/api/v1/employees/check-email?email=self%40emptrack.test&excludeId=5",
+        "http://localhost:8000",
+      ),
+      expect.anything(),
+    )
+  })
+
+  it("melempar error jika upstream gagal merespons", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(new Response("Error", { status: 500 }))
+    await expect(isEmployeeEmailUniqueServer("fail@emptrack.test")).rejects.toThrow()
   })
 })

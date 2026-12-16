@@ -9,6 +9,12 @@ import { POST as postEmployeeRoute } from "@/app/api/employees/route"
 import { POST as postAssetRoute } from "@/app/api/assets/route"
 import { GET as checkEmailRoute } from "@/app/api/employees/check-email/route"
 
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: () => ({ value: "test-sanctum-token" }),
+  }),
+}))
+
 vi.mock("@/env.server", () => ({
   serverEnv: {
     BACKEND_URL: "http://localhost:4000",

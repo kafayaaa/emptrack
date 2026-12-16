@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { isEmployeeEmailUniqueServer } from "@/features/employees/api/employees.server"
+import { bffErrorResponse, handleLaravelException, requireServerAuthToken } from "@/lib/bff-proxy"
 
 const checkEmailQuerySchema = z.object({
   email: z.string().trim().email("Format email tidak valid."),
@@ -12,16 +13,17 @@ const checkEmailQuerySchema = z.object({
     .transform((val) => (val === "" ? undefined : val)),
 })
 
-function errorResponse(status: number, code: string, message: string, details?: unknown) {
-  return NextResponse.json({ error: { code, message, details } }, { status })
-}
-
 export async function GET(request: NextRequest) {
+  const auth = await requireServerAuthToken()
+  if ("response" in auth) {
+    return auth.response
+  }
+
   const searchParams = Object.fromEntries(request.nextUrl.searchParams)
   const parsed = checkEmailQuerySchema.safeParse(searchParams)
 
   if (!parsed.success) {
-    return errorResponse(
+    return bffErrorResponse(
       400,
       "INVALID_QUERY",
       "Parameter email tidak valid.",
@@ -32,7 +34,7 @@ export async function GET(request: NextRequest) {
   const { email, excludeId } = parsed.data
 
   try {
-    const isUnique = await isEmployeeEmailUniqueServer(email, excludeId)
+    const isUnique = await isEmployeeEmailUniqueServer(email, excludeId, auth.token)
     return NextResponse.json(
       { isUnique },
       {
@@ -42,9 +44,6 @@ export async function GET(request: NextRequest) {
       },
     )
   } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return errorResponse(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons.")
-    }
-    return errorResponse(502, "UPSTREAM_ERROR", "Gagal memeriksa keunikan email ke backend.")
+    return handleLaravelException(error)
   }
 }

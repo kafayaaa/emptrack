@@ -1,20 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
-import { serverEnv } from "@/env.server"
-import { employeeSchema } from "@/features/employees/schema/employee.schema"
+import { laravelEmployeeItemSchema } from "@/features/employees/schema/employee.schema"
 import { employeeFormSchema } from "@/features/employees/schema/employee-form.schema"
 import { isEmployeeEmailUniqueServer } from "@/features/employees/api/employees.server"
+import {
+  bffErrorResponse,
+  fetchLaravelBackend,
+  handleLaravelException,
+  handleLaravelUpstreamFailure,
+  requireServerAuthToken,
+} from "@/lib/bff-proxy"
 import { routeIdParamsSchema } from "@/lib/validation"
 
-// Helper agar semua error punya bentuk yang sama konsisten dengan /api/employees
-function errorResponse(status: number, code: string, message: string, details?: unknown) {
-  return NextResponse.json({ error: { code, message, details } }, { status })
-}
-
 export async function GET(_request: NextRequest, segmentData: { params: Promise<{ id: string }> }) {
+  const auth = await requireServerAuthToken()
+  if ("response" in auth) {
+    return auth.response
+  }
+
   const parsedParams = routeIdParamsSchema.safeParse(await segmentData.params)
   if (!parsedParams.success) {
-    return errorResponse(
+    return bffErrorResponse(
       400,
       "INVALID_ID",
       "ID karyawan tidak valid.",
@@ -23,38 +29,29 @@ export async function GET(_request: NextRequest, segmentData: { params: Promise<
   }
   const { id } = parsedParams.data
 
-  const upstream = new URL(`/employees/${encodeURIComponent(id)}`, serverEnv.BACKEND_URL)
-
   try {
-    const res = await fetch(upstream, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
+    const res = await fetchLaravelBackend(`/api/v1/employees/${encodeURIComponent(id)}`, {
+      token: auth.token,
     })
 
-    if (res.status === 404) {
-      return errorResponse(404, "NOT_FOUND", "Karyawan tidak ditemukan.")
-    }
-
     if (!res.ok) {
-      return errorResponse(502, "UPSTREAM_ERROR", "Backend mengembalikan error.")
+      return handleLaravelUpstreamFailure(res, "Backend mengembalikan error.", {
+        notFoundMessage: "Karyawan tidak ditemukan.",
+      })
     }
 
-    const upstreamJson = await res.json()
-    const parsed = employeeSchema.safeParse(upstreamJson)
+    const parsed = laravelEmployeeItemSchema.safeParse(await res.json())
     if (!parsed.success) {
-      return errorResponse(502, "UPSTREAM_INVALID", "Format data backend tidak sesuai.")
+      return bffErrorResponse(502, "UPSTREAM_INVALID", "Format data backend tidak sesuai.")
     }
 
-    return NextResponse.json(parsed.data, {
+    return NextResponse.json(parsed.data.data, {
       headers: {
         "Cache-Control": "private, max-age=60, stale-while-revalidate=120",
       },
     })
   } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return errorResponse(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons.")
-    }
-    return errorResponse(502, "UPSTREAM_UNREACHABLE", "Backend tidak dapat dihubungi.")
+    return handleLaravelException(error)
   }
 }
 
@@ -62,9 +59,14 @@ export async function PATCH(
   request: NextRequest,
   segmentData: { params: Promise<{ id: string }> },
 ) {
+  const auth = await requireServerAuthToken()
+  if ("response" in auth) {
+    return auth.response
+  }
+
   const parsedParams = routeIdParamsSchema.safeParse(await segmentData.params)
   if (!parsedParams.success) {
-    return errorResponse(
+    return bffErrorResponse(
       400,
       "INVALID_ID",
       "ID karyawan tidak valid.",
@@ -77,12 +79,12 @@ export async function PATCH(
   try {
     bodyJson = await request.json()
   } catch {
-    return errorResponse(400, "INVALID_JSON", "Format body request bukan JSON yang valid.")
+    return bffErrorResponse(400, "INVALID_JSON", "Format body request bukan JSON yang valid.")
   }
 
   const parsed = employeeFormSchema.safeParse(bodyJson)
   if (!parsed.success) {
-    return errorResponse(
+    return bffErrorResponse(
       400,
       "INVALID_BODY",
       "Data karyawan tidak valid.",
@@ -90,11 +92,10 @@ export async function PATCH(
     )
   }
 
-  // 1.5. VALIDASI KEUNIKAN EMAIL
   try {
-    const isUnique = await isEmployeeEmailUniqueServer(parsed.data.email, id)
+    const isUnique = await isEmployeeEmailUniqueServer(parsed.data.email, id, auth.token)
     if (!isUnique) {
-      return errorResponse(
+      return bffErrorResponse(
         409,
         "EMAIL_ALREADY_EXISTS",
         "Email perusahaan sudah digunakan oleh karyawan lain.",
@@ -102,48 +103,34 @@ export async function PATCH(
       )
     }
   } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return errorResponse(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons.")
-    }
-    return errorResponse(502, "UPSTREAM_UNREACHABLE", "Backend tidak dapat dihubungi.")
+    return handleLaravelException(error)
   }
 
-  const upstream = new URL(`/employees/${encodeURIComponent(id)}`, serverEnv.BACKEND_URL)
-
   try {
-    const res = await fetch(upstream, {
+    const res = await fetchLaravelBackend(`/api/v1/employees/${encodeURIComponent(id)}`, {
+      token: auth.token,
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(parsed.data),
-      signal: AbortSignal.timeout(5000),
+      body: parsed.data,
     })
 
-    if (res.status === 404) {
-      return errorResponse(404, "NOT_FOUND", "Karyawan tidak ditemukan.")
-    }
-
     if (!res.ok) {
-      return errorResponse(502, "UPSTREAM_ERROR", "Backend mengembalikan error saat memperbarui.")
+      return handleLaravelUpstreamFailure(res, "Backend mengembalikan error saat memperbarui.", {
+        notFoundMessage: "Karyawan tidak ditemukan.",
+      })
     }
 
-    const upstreamJson = await res.json()
-    const validated = employeeSchema.safeParse(upstreamJson)
+    const validated = laravelEmployeeItemSchema.safeParse(await res.json())
     if (!validated.success) {
-      return errorResponse(
+      return bffErrorResponse(
         502,
         "UPSTREAM_INVALID",
         "Format data balasan backend tidak sesuai skema.",
       )
     }
 
-    return NextResponse.json(validated.data, { status: 200 })
+    return NextResponse.json(validated.data.data, { status: 200 })
   } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return errorResponse(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons.")
-    }
-    return errorResponse(502, "UPSTREAM_UNREACHABLE", "Backend tidak dapat dihubungi.")
+    return handleLaravelException(error)
   }
 }
 
@@ -153,9 +140,14 @@ export async function DELETE(
   _request: NextRequest,
   segmentData: { params: Promise<{ id: string }> },
 ) {
+  const auth = await requireServerAuthToken()
+  if ("response" in auth) {
+    return auth.response
+  }
+
   const parsedParams = routeIdParamsSchema.safeParse(await segmentData.params)
   if (!parsedParams.success) {
-    return errorResponse(
+    return bffErrorResponse(
       400,
       "INVALID_ID",
       "ID karyawan tidak valid.",
@@ -164,20 +156,16 @@ export async function DELETE(
   }
   const { id } = parsedParams.data
 
-  const upstream = new URL(`/employees/${encodeURIComponent(id)}`, serverEnv.BACKEND_URL)
-
   try {
-    const res = await fetch(upstream, {
+    const res = await fetchLaravelBackend(`/api/v1/employees/${encodeURIComponent(id)}`, {
+      token: auth.token,
       method: "DELETE",
-      signal: AbortSignal.timeout(5000),
     })
 
-    if (res.status === 404) {
-      return errorResponse(404, "NOT_FOUND", "Karyawan tidak ditemukan.")
-    }
-
     if (!res.ok) {
-      return errorResponse(502, "UPSTREAM_ERROR", "Backend mengembalikan error saat menghapus.")
+      return handleLaravelUpstreamFailure(res, "Backend mengembalikan error saat menghapus.", {
+        notFoundMessage: "Karyawan tidak ditemukan.",
+      })
     }
 
     return NextResponse.json(
@@ -185,9 +173,6 @@ export async function DELETE(
       { status: 200 },
     )
   } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return errorResponse(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons.")
-    }
-    return errorResponse(502, "UPSTREAM_UNREACHABLE", "Backend tidak dapat dihubungi.")
+    return handleLaravelException(error)
   }
 }
