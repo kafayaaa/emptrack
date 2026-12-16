@@ -3,11 +3,11 @@
 </div>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" />
+  <img src="https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwindcss&logoColor=white" />
-  <img src="https://img.shields.io/badge/Shadcn%20UI-000000?style=for-the-badge&logo=shadcnui&logoColor=white" />
-  <img src="https://img.shields.io/badge/TanStack_Query-FF4154?style=for-the-badge&logo=reactquery&logoColor=white" />
+  <img src="https://img.shields.io/badge/Laravel-13-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" />
+  <img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" />
+  <img src="https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white" />
   <img src="https://img.shields.io/badge/Zod-3E67B1?style=for-the-badge&logo=zod&logoColor=white" />
 </p>
 
@@ -17,346 +17,209 @@
   </a>
 </p>
 
-> Employee & Inventory Management Dashboard with Multi-level Approval Workflow
+> Full-Stack Employee, Inventory & Multi-Level Approval Workflow Platform
 
-A full-stack dashboard application for managing employee data and company inventory at scale, with a multi-level approval workflow built on top. Built as a portfolio project to demonstrate production-grade frontend architecture for handling large datasets (tens of thousands of records) with a strong focus on performance, UX, security, and maintainability.
+EmpTrack is a full-stack enterprise operations platform for managing **employees (50,000+ records)**, **company assets with immutable JSONB audit trails**, **Redis-cached analytics**, and a **multi-level hierarchical approval workflow engine** with queued notifications via **Laravel Horizon**.
 
 ---
 
 ## ✨ Overview
 
-EmpTrack lets an organization manage two core resources — **employees** and **inventory** — through a data-dense dashboard built for scale, then layers a **multi-level approval workflow** on top for requests that need sign-off (e.g. asset requests, data changes).
+EmpTrack separates concerns cleanly across two tiers:
 
-The project is split into two phases:
-
-- **Phase 1 — Data Management Dashboard** _(current)_
-  Employee & inventory CRUD, large-dataset tables (virtualized), filtering, search, and pagination with smart caching.
-- **Phase 2 — Approval Workflow** _(planned)_
-  Multi-level, sortable approval chains, request history, and notifications.
+- **`frontend/` (Next.js 16 App Router + BFF):**
+  Virtualized tables (`@tanstack/react-virtual`), URL-synced filters (`nuqs`), optimistic TanStack Query mutations, strict Zod contract validation, `proxy.ts` route protection, and Backend-for-Frontend Route Handlers storing Sanctum tokens strictly inside **HttpOnly, SameSite=Lax** cookies with a **5-second `AbortSignal.timeout(5000)` upstream guard**.
+- **`backend/` (Laravel 13 API + PostgreSQL 17 + Redis 7):**
+  RESTful `/api/v1/*` API powered by Sanctum Bearer auth, Spatie RBAC (`Super Admin`, `HR Staff`, `Inventory Staff`, `Manager`, `Employee`), Spatie QueryBuilder with `pg_trgm` trigram search, transactional row locking (`lockForUpdate()`), immutable JSONB snapshots (`asset_assignments`, `approval_requests`, `approval_steps`), Redis cache invalidation listeners, and Horizon-supervised notification queues delivered to Mailpit.
 
 ## 🚀 Features
 
-- 📊 **Data-dense tables** for tens of thousands of records, virtualized for smooth scrolling performance
-- 🔍 Server-driven filtering, search, sorting, and pagination — synced to the URL (shareable, bookmarkable, refresh-safe)
-- ⚡ Smart client-side caching — navigating back to a previously visited page doesn't refetch unnecessarily
-- 🧩 **Backend-for-frontend** Route Handlers (`/api/employees`, `/api/assets`, `/api/dashboard`) that validate every request and response with Zod, so the browser never talks to the data source directly
-- 📈 **Analytics Dashboard** with summary KPI metric cards, status charts, and distribution analytics
-- ♿ Accessible, semantic HTML for better screen-reader support and SEO
-- 🎨 Consistent design system powered by shadcn/ui (Base UI) with light/dark/system theme
-- ✅ End-to-end type safety with TypeScript + Zod schema validation
-- 🔒 Security-minded by default: strict security headers (CSP, HSTS), server-only environment variables, input whitelisting, global error boundaries, route protection via `proxy.ts`
-- 🤖 CI on every pull request (GitHub Actions) with branch protection on `main`
+- 📊 **50,000+ Record Virtualized Tables** with server-side search (`pg_trgm` GIN indexes), filtering, sorting, and URL sync (`nuqs`)
+- 🔐 **HttpOnly Cookie BFF Authentication** (`/api/auth/login`, `/api/auth/logout`, `/api/auth/me`) + `proxy.ts` guard — Sanctum tokens never reach browser JavaScript
+- 🛡️ **Role-Based Access Control (RBAC)** across 5 roles (`Super Admin`, `HR Staff`, `Inventory Staff`, `Manager`, `Employee`) and 31 granular permissions
+- 💻 **Asset Lifecycle & Immutable Audit Snapshots**: transactional assign/return workflow preserving point-in-time JSONB snapshots (`employee_snapshot`, `asset_snapshot`, `assigned_by_snapshot`)
+- 🔄 **Multi-Level Approval Workflow Engine**: configurable & reorderable approval chains (`dnd-kit` compatible), hierarchy resolution (`manager_id` + `position.level`), stepped approve/reject with early rejection termination, `approver_snapshot` JSONB capture, and automatic side effects (`AssignAssetAction` / `ReturnAssetAction`)
+- ⚡ **Event-Driven Redis Caching & Queued Notifications**: SQL-aggregated dashboard KPIs cached under `dashboard:summary` with synchronous event-driven invalidation (`EmployeeMutated`, `AssetMutated`) plus queued `ShouldQueue` approval emails processed by **Laravel Horizon**
+- ⏱️ **Resilience & Duplicate Protection**: `5s` BFF `AbortSignal.timeout` (`504 UPSTREAM_TIMEOUT`), disabled-during-pending UI controls, and DB transaction locks + unique constraints (`422 VALIDATION_ERROR`)
+- 🤖 **Full-Stack CI Gate (GitHub Actions)**: runs frontend (`tsc`, ESLint, Prettier, Vitest, Next.js build) and backend (Pint, Larastan/PHPStan, PostgreSQL 17 + Redis 7 Pest test suite) on every push and PR
 
 ## 🛠️ Tech Stack
 
-| Category                  | Choice                                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| Framework                 | [Next.js](https://nextjs.org/) 16.2 (App Router)                                                |
-| Language                  | TypeScript                                                                                      |
-| Styling                   | Tailwind CSS                                                                                    |
-| UI Components             | [shadcn/ui](https://ui.shadcn.com/) (Base UI)                                                   |
-| Server State              | [TanStack Query](https://tanstack.com/query)                                                    |
-| Tables                    | [TanStack Table](https://tanstack.com/table) + [TanStack Virtual](https://tanstack.com/virtual) |
-| URL State                 | [nuqs](https://nuqs.47ng.com/)                                                                  |
-| Validation                | [Zod](https://zod.dev/) 4                                                                       |
-| Mock Backend              | [json-server](https://github.com/typicode/json-server) 1.x + [Faker](https://fakerjs.dev/)      |
-| Testing                   | Vitest                                                                                          |
-| Tooling                   | ESLint, Husky (pre-commit), GitHub Actions                                                      |
-| Forms _(Phase 2)_         | React Hook Form                                                                                 |
-| Drag & Drop _(Phase 2)_   | dnd-kit                                                                                         |
-| Notifications _(Phase 2)_ | Sonner                                                                                          |
-| Client State _(Phase 2)_  | Zustand                                                                                         |
+| Layer        | Stack                                                                                         |
+| ------------ | --------------------------------------------------------------------------------------------- |
+| **Frontend** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui (Base UI), Zod 4     |
+| **FE State** | TanStack Query v5, TanStack Table, TanStack Virtual, React Hook Form, nuqs, Sonner            |
+| **FE QA**    | Vitest, ESLint, Prettier, Husky + lint-staged                                                 |
+| **Backend**  | Laravel 13 (PHP 8.4), Sanctum, Spatie Laravel Permission, Spatie QueryBuilder                 |
+| **Database** | PostgreSQL 17 (`pg_trgm` trigram GIN indexes, `jsonb` snapshots)                              |
+| **Cache/Jobs** | Redis 7 (`phpredis`), Laravel Horizon, Mailpit (local SMTP)                                 |
+| **BE QA**    | Pest PHP, Laravel Pint (PSR-12), Larastan / PHPStan                                           |
+| **Infra**    | Docker Compose (`postgres`, `redis`, `mailpit`), GitHub Actions CI                            |
 
 ## 📁 Project Structure
 
-The repository is a monorepo with a mock backend and a frontend. The frontend follows a **feature-based architecture**: routing stays thin, and each business domain owns its own components, hooks, and logic.
-
-```
-emptrack/
-├── .github/workflows/ci.yml      # CI: install, check, build
-├── backend/                      # Mock REST API (json-server) + seed data
-│   ├── scripts/seed.ts           # Generates 50,000 employees with Faker
-│   └── README.md
-└── frontend/
+```text
+EmpTrack/
+├── .github/workflows/ci.yml         # Full-stack CI (frontend + backend w/ Postgres 17 & Redis 7)
+├── docker-compose.yml               # Local Postgres 17 (:5433), Redis 7 (:6380), Mailpit (:1025/:8025)
+├── backend/                         # Laravel 13 API & Horizon workers
+│   ├── app/
+│   │   ├── Actions/                 # Transactional domain actions (Approvals, Assets, Employees, Dashboard)
+│   │   ├── Enums/                   # Typed PHP enums (RoleName, AssetStatus, ApprovalRequestType, ...)
+│   │   ├── Events/ & Listeners/     # Event-driven Redis cache invalidation & approval notifications
+│   │   ├── Http/Controllers/Api/V1/ # Versioned REST API controllers
+│   │   ├── Http/Requests/ & Resources/
+│   │   ├── Models/ & Policies/      # Eloquent models + Spatie RBAC policies
+│   │   └── Notifications/           # ShouldQueue mail notifications for Horizon
+│   ├── database/                    # Migrations, factories & 50k/10k/3k seeders
+│   └── tests/Feature/               # Pest feature & PostgreSQL integration tests
+└── frontend/                        # Next.js 16 App Router + BFF
     ├── src/
-    │   ├── app/                  # Routing only (App Router) — thin, composes from features/
-    │   │   ├── api/employees/    # Route Handler (BFF): GET /api/employees
-    │   │   └── dashboard/
-    │   ├── features/             # Business logic per domain
-    │   │   ├── employees/
-    │   │   │   ├── api/          # Fetchers & query keys
-    │   │   │   ├── components/
-    │   │   │   ├── hooks/
-    │   │   │   ├── schema/       # Zod schemas (employee.schema.ts)
-    │   │   │   ├── types/
-    │   │   │   └── utils/
-    │   │   ├── inventory/
-    │   │   └── approvals/        # Phase 2
-    │   ├── components/
-    │   │   ├── ui/               # shadcn/ui generated components
-    │   │   └── shared/           # Cross-feature components
-    │   ├── lib/                  # api-client, query-client, helpers
-    │   ├── hooks/                # Generic, cross-feature hooks
-    │   ├── config/               # Site config, nav items, constants
-    │   ├── env.ts                # Validated public (client) env
-    │   ├── env.server.ts         # Validated server-only env (never bundled to the browser)
-    │   └── proxy.ts              # Request proxy / auth guard (Next.js 16)
-    └── public/
+    │   ├── app/
+    │   │   ├── api/                 # Next.js BFF Route Handlers (/api/auth/*, /api/employees/*, /api/assets/*, /api/dashboard/*)
+    │   │   ├── login/               # Authenticated login page
+    │   │   └── (dashboard)/         # Protected dashboard, employees & assets routes
+    │   ├── features/                # Domain modules (auth, employees, assets, dashboard)
+    │   ├── components/              # shadcn/ui & shared layout/data-table components
+    │   ├── lib/                     # api-client, auth-cookie, auth-server, bff-proxy, query-client
+    │   ├── env.ts & env.server.ts   # Zod-validated client & server-only envs
+    │   └── proxy.ts                 # Next.js 16 cookie-based route auth guard
+    └── vitest.config.mts
 ```
 
 ## 🏁 Getting Started
 
 ### Prerequisites
 
-- Node.js (LTS version, see `frontend/.nvmrc`)
-- npm
+- **PHP 8.4** (e.g. Laravel Herd) & **Composer**
+- **Node.js** (see `frontend/.nvmrc`) & **npm**
+- **Docker Desktop** (for PostgreSQL 17, Redis 7, and Mailpit)
 
-### Installation
+### 1. Start Infrastructure Services
 
 ```bash
-# Clone the repository
-git clone https://github.com/kafayaaa/emptrack.git
-cd emptrack
+docker compose up -d
 ```
 
-**1. Backend (mock API on port 4000)**
+Services exposed locally:
+- PostgreSQL 17: `127.0.0.1:5433` (`db: emptrack`, `user: emptrack`, `password: secret`)
+- Redis 7: `127.0.0.1:6380`
+- Mailpit SMTP / Web UI: `127.0.0.1:1025` / [http://localhost:8025](http://localhost:8025)
+
+### 2. Backend Setup (Laravel 13)
 
 ```bash
 cd backend
-npm install
-npm run seed
-npm run dev:api
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+php artisan serve --port=8000
 ```
 
-**2. Frontend** (in a second terminal)
+_(Optional in WSL/Linux/Docker for async email queues)_:
+```bash
+php artisan horizon
+```
+
+### 3. Frontend Setup (Next.js 16 BFF)
 
 ```bash
 cd frontend
 npm install
-
-# Set up environment variables
 cp .env.example .env.local
-
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### Environment Variables
+### Environment Variables (`frontend/.env.example`)
 
 ```env
-# Public (exposed to the browser)
+# Public (exposed to browser)
 NEXT_PUBLIC_APP_URL=http://localhost:3000
-NEXT_PUBLIC_API_URL=http://localhost:4000
+NEXT_PUBLIC_API_URL=http://localhost:3000
 
-# Server-only (never exposed to the browser)
-BACKEND_URL=http://localhost:4000
-```
-
-Environment variables are validated with Zod at startup, so a missing or malformed value fails fast with a clear error. `BACKEND_URL` lives in `env.server.ts`, which is protected by `server-only`.
-
-## 🏛️ End-to-End CRUD Architecture & Patterns
-
-EmpTrack mengimplementasikan arsitektur CRUD skala produksi dengan pendekatan **Backend-for-Frontend (BFF)** dan **Optimistic State Management**. Pola ini dirancang untuk mempertahankan konsistensi data, pengalaman pengguna tanpa latensi (_zero-latency perceived performance_), dan skalabilitas untuk dataset besar (50.000+ records).
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                              CLIENT BROWSER                                 │
-│                                                                             │
-│  [UI Components / Dialogs]  ───▶  [Feature Hooks (useMutation / useQuery)]   │
-│             │                                        │                      │
-│             │ (Controlled / Uncontrolled)            │                      │
-│             ▼                                        ▼                      │
-│  [useControllableState]                   [TanStack Query Cache]            │
-│                                           ├── Detail Queries                │
-│                                           ├── Paginated Queries             │
-│                                           └── Infinite Virtual Queries      │
-│                                                      │                      │
-│                                                      ▼                      │
-│                                            [Typed API Client]               │
-└──────────────────────────────────────────────────────┬──────────────────────┘
-                                                       │  HTTP (JSON + Zod)
-                                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                       NEXT.JS ROUTE HANDLERS (BFF)                          │
-│                                                                             │
-│  ├── GET    /api/employees           (Validation & Server-side filtering)   │
-│  ├── POST   /api/employees           (Auto-numbering & Email uniqueness)    │
-│  ├── GET    /api/employees/[id]      (SSR Prefetching & Dynamic Metadata)   │
-│  ├── PATCH  /api/employees/[id]      (Field whitelisting & Partial update)  │
-│  ├── DELETE /api/employees/[id]      (Atomic deletion)                      │
-│  └── POST   /api/employees/check-email (Debounced async field validation)   │
-└──────────────────────────────────────────────────────┬──────────────────────┘
-                                                       │  HTTP / Upstream
-                                                       ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                      MOCK UPSTREAM BACKEND (json-server)                    │
-│                                                                             │
-│                       50,000 Seeded Employee Records                        │
-└─────────────────────────────────────────────────────────────────────────────┘
+# Server-only (protected by 'server-only' boundary in env.server.ts)
+BACKEND_URL=http://localhost:8000
 ```
 
 ---
 
-### 1. The 4 CRUD Pillars in EmpTrack
+## 🏛️ BFF & API Architecture
 
-#### A. Create (`POST /api/employees`)
-
-- **Form Architecture**: Menggunakan React Hook Form dengan resolver Zod (`employeeFormSchema`) untuk client-side validation.
-- **Asynchronous Validation**: Pengecekan keunikan email secara _real-time_ via endpoint `/api/employees/check-email` dengan debounce untuk mencegah _request flooding_.
-- **Auto-generated Identifiers**: Penomoran otomatis format `EMP-XXXXX` dihasilkan pada tingkat Route Handler dengan mencari nomor urut tertinggi secara aman.
-- **Cache Synchronization**: Setelah data berhasil dibuat, cache query daftar karyawan di-invalidasi sehingga tabel utama langsung merefleksikan karyawan baru pada halaman pertama.
-
-#### B. Read (`GET /api/employees` & `GET /api/employees/[id]`)
-
-- **Dual Table View Modes**:
-  - _Standard Paginated View_: Pagination, sorting, dan filtering berbasis parameter URL (`nuqs`) yang _bookmarkable_ dan _refresh-safe_.
-  - _Virtualized Infinite Scroll_: Menggunakan `@tanstack/react-virtual` dan `useInfiniteQuery` untuk merender 50.000+ data secara mulus pada 60 FPS tanpa beban memory DOM.
-- **SSR & Prefetching**: Halaman detail (`/employees/[id]`) melakukan prefetching data pada Next.js Server Component menggunakan `HydrationBoundary`, menyajikan halaman secara instan dengan dukungan SEO (OpenGraph, dynamic metadata, sitemap).
-
-#### C. Update (`PATCH /api/employees/[id]`)
-
-- **Optimistic Updates**: Saat user menekan simpan, cache detail maupun cache daftar (paginated & infinite) diperbarui seketika (0ms delay) sebelum request server selesai.
-- **Atomic Snapshotting & Rollback**:
-  - Mengambil snapshot cache sebelum mutasi melalui helper `snapshotEmployeeLists(queryClient)`.
-  - Jika request jaringan gagal atau ditolak server, perubahan otomatis di-rollback ke snapshot sebelumnya melalui `rollbackEmployeeLists(queryClient, snapshot)` disertai notifikasi pembatalan.
-- **Server Re-synchronization**: Event `onSettled` memicu `invalidateEmployeeLists(queryClient)` untuk menjamin integritas data dengan database backend.
-
-#### D. Delete & Bulk Delete (`DELETE /api/employees/[id]`)
-
-- **Single & Bulk Deletion**: Mendukung penghapusan satuan via action menu serta _batch deletion_ dengan _checkbox selection_.
-- **Optimistic Cache Eviction**: Helper `optimisticallyRemoveEmployeesFromCache(queryClient, ids)` seketika menyaring keluar item yang dihapus dari cache lokal dan mengoreksi counter meta total records.
-- **Resilient Batch Processing**: Penghapusan massal memproses request secara paralel/bertahap dengan _progress indicator_, melaporkan daftar ID yang sukses vs gagal tanpa membatalkan operasi secara keseluruhan.
-
----
-
-### 2. Reusable Architectural Patterns
-
-#### 🧩 `useControllableState`
-
-Memungkinkan komponen UI (seperti dialog Create, Edit, Delete, dan Bulk Delete) beroperasi secara fleksibel baik sebagai **Controlled Component** (state dikendalikan dari luar via props) maupun **Uncontrolled Component** (state dikelola internal oleh dialog itu sendiri):
-
-```tsx
-const [isOpen, setIsOpen] = useControllableState({
-  value: controlledOpen,
-  defaultValue: false,
-  onChange: setControlledOpen,
-});
+```text
+Browser (React / TanStack Query)
+  │  Same-origin JSON + HttpOnly Cookie (no Sanctum token in JS)
+  ▼
+Next.js BFF Route Handlers (/api/*) + proxy.ts
+  │  Zod validation + AbortSignal.timeout(5000) + Authorization: Bearer <token>
+  ▼
+Laravel 13 REST API (/api/v1/*)
+  ├── Sanctum Auth & Spatie RBAC Policies
+  ├── PostgreSQL 17 (DB::transaction + lockForUpdate + JSONB snapshots)
+  └── Redis 7 (Dashboard summary cache + Horizon notification queues -> Mailpit)
 ```
 
-#### 📦 Centralized Cache Utilities (`employee-cache-utils.ts`)
+### Next.js BFF Route Handlers (`/api/*`)
 
-Mengeliminasi duplikasi kode pada TanStack Query mutation hooks:
+| BFF Endpoint                   | Methods                 | Upstream Laravel Target                  | Notes                                               |
+| ------------------------------ | ----------------------- | ---------------------------------------- | --------------------------------------------------- |
+| `/api/auth/login`              | `POST`                  | `POST /api/v1/auth/login`                | Sets `HttpOnly` `emptrack_auth_token` cookie; `no-store` |
+| `/api/auth/logout`             | `POST`                  | `POST /api/v1/auth/logout`               | Revokes token best-effort & clears cookie           |
+| `/api/auth/me`                 | `GET`                   | `GET /api/v1/auth/me`                    | Returns current user; clears cookie on `401`/`403`  |
+| `/api/employees`               | `GET`, `POST`           | `/api/v1/employees`                      | Spatie QueryBuilder params (`sort`, `filter[...]`)  |
+| `/api/employees/[id]`          | `GET`, `PATCH`, `DELETE`| `/api/v1/employees/{id}`                 | Unwraps `{ data }` & verifies email uniqueness      |
+| `/api/employees/check-email`   | `GET`                   | `GET /api/v1/employees/check-email`      | Real-time email availability check                  |
+| `/api/assets`                  | `GET`, `POST`           | `/api/v1/assets`                         | Paginated listing & validated asset creation        |
+| `/api/assets/[id]`             | `GET`, `PATCH`, `DELETE`| `/api/v1/assets/{id}`                    | Detail, partial update & soft-delete                |
+| `/api/dashboard/summary`       | `GET`                   | `GET /api/v1/dashboard/summary`          | Proxies Redis-cached SQL KPI summary                |
 
-- `snapshotEmployeeLists`: Mengambil snapshot dari seluruh cache `lists` dan `infiniteLists`.
-- `rollbackEmployeeLists`: Mengembalikan cache ke snapshot jika mutasi error.
-- `invalidateEmployeeLists`: Memastikan sinkronisasi akhir dengan backend.
-- `optimisticallyRemoveEmployeesFromCache`: Menghapus satu atau banyak karyawan dari cache lokal seketika.
+### Additional Laravel API v1 Endpoints
 
-#### 🔑 Hierarchical Query Key Factory (`employeeKeys`)
-
-```ts
-export const employeeKeys = {
-  all: ["employees"] as const,
-  lists: () => [...employeeKeys.all, "list"] as const,
-  list: (params: EmployeeListParams) =>
-    [...employeeKeys.lists(), params] as const,
-  infiniteLists: () => [...employeeKeys.all, "infinite-list"] as const,
-  infiniteList: (params: Omit<EmployeeListParams, "page">) =>
-    [...employeeKeys.infiniteLists(), params] as const,
-  details: () => [...employeeKeys.all, "detail"] as const,
-  detail: (id: string) => [...employeeKeys.details(), id] as const,
-};
-```
-
----
-
-## 🔌 API Route Handlers Matrix
-
-| Endpoint                     | Method   | Request / Query                         | Status Codes        | Deskripsi                                                   |
-| ---------------------------- | -------- | --------------------------------------- | ------------------- | ----------------------------------------------------------- |
-| `/api/employees`             | `GET`    | `page`, `pageSize`, `search`, `sortBy`… | `200`, `400`, `502` | Mengambil daftar paginated karyawan dengan filter server    |
-| `/api/employees`             | `POST`   | `EmployeeFormValues` (JSON body)        | `201`, `400`, `409` | Menambahkan karyawan baru (auto-number & check unique)      |
-| `/api/employees/[id]`        | `GET`    | `id` (path parameter)                   | `200`, `404`, `502` | Mengambil data lengkap 1 karyawan untuk detail view & SSR   |
-| `/api/employees/[id]`        | `PATCH`  | Partial fields (JSON body)              | `200`, `400`, `404` | Memperbarui data karyawan                                   |
-| `/api/employees/[id]`        | `DELETE` | `id` (path parameter)                   | `200`, `404`, `502` | Menghapus data karyawan secara permanen                     |
-| `/api/employees/check-email` | `POST`   | `{ email, excludeId? }`                 | `200`, `400`        | Validasi keunikan email secara _real-time_                  |
-| `/api/assets`                | `GET`    | `page`, `pageSize`, `search`, `status`… | `200`, `400`, `502` | Mengambil daftar paginated aset perusahaan                  |
-| `/api/assets`                | `POST`   | `AssetFormValues` (JSON body)           | `201`, `400`, `409` | Menambahkan aset baru (auto-tag `AST-XXXXX` & check serial) |
-| `/api/assets/[id]`           | `GET`    | `id` (path parameter)                   | `200`, `404`, `502` | Mengambil detail aset beserta riwayat assign karyawan       |
-| `/api/assets/[id]`           | `PATCH`  | Partial fields (JSON body)              | `200`, `400`, `404` | Memperbarui informasi atau status penugasan aset            |
-| `/api/assets/[id]`           | `DELETE` | `id` (path parameter)                   | `200`, `404`, `502` | Menghapus aset dari inventaris secara permanen              |
-| `/api/dashboard/summary`     | `GET`    | -                                       | `200`, `500`        | Metrik agregasi KPI dashboard & distribusi aset/divisi      |
-
----
-
-## 🛡️ Security Architecture & Checklist
-
-EmpTrack dibangun dengan filosofi **Defense-in-Depth** untuk memastikan perlindungan menyeluruh dari level client, network, server BFF, hingga ke dependensi eksternal. Berikut adalah checklist postur keamanan produksi yang diterapkan:
-
-| Domain Keamanan              | Mekanisme & Implementasi di EmpTrack                                                                                                                                                                                                                                                                                                                                                                                                                                              |      Status       |
-| :--------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------: |
-| **Input Validation**         | **Zero-Trust Validation via Zod**: Semua request payload (client-side form & server-side Route Handlers) divalidasi ketat menggunakan schema Zod. Payload liar yang tidak terdaftar otomatis di-`strip` untuk mencegah _mass assignment_ dan _parameter tampering_.                                                                                                                                                                                                               | ✅ Terverifikasi  |
-| **Data Sanitization**        | **Normalization & Whitelisting**: String input dipangkas otomatis (`trim()`), email dikonversi ke lowercase (`toLowerCase()`), dan nilai numeric/enum diverifikasi sesuai batas aman sebelum diteruskan ke database upstream.                                                                                                                                                                                                                                                     | ✅ Terverifikasi  |
-| **XSS Mitigation**           | **Contextual Escaping**: 0 penggunaan `dangerouslySetInnerHTML` pada konten pengguna. Seluruh visualisasi teks memanfaatkan JSX contextual encoding bawaan React. SVG icon bersumber dari Lucide React yang aman secara statis.                                                                                                                                                                                                                                                   | ✅ Terverifikasi  |
-| **HTTP Security Headers**    | **Hardened OWASP Headers (`next.config.ts`)**:<br>• `Content-Security-Policy (CSP)` (pembatasan ketat script, styles, frames, and objects)<br>• `Strict-Transport-Security (HSTS)` (`max-age=63072000; includeSubDomains; preload`)<br>• `X-Frame-Options: DENY` (anti-clickjacking)<br>• `X-Content-Type-Options: nosniff` (anti-MIME type sniffing)<br>• `Referrer-Policy: strict-origin-when-cross-origin`<br>• `Permissions-Policy: camera=(), microphone=(), geolocation=()` | ✅ Terverifikasi  |
-| **Environment Protection**   | **Server-Client Boundary**: Variabel rahasia seperti `BACKEND_URL` diisolasi di `env.server.ts` dengan proteksi package `server-only`. Kebocoran variabel server ke client JavaScript bundle otomatis digagalkan saat compile time. Validasi runtime dilakukan saat startup via Zod.                                                                                                                                                                                              | ✅ Terverifikasi  |
-| **Error Handling & Leakage** | **Centralized Error Boundaries**: Implementasi `error.tsx`, `global-error.tsx`, dan `not-found.tsx` menjamin crash runtime ditangani dengan UI elegan tanpa membocorkan backend stack trace, connection string, atau struktur internal server ke pengguna akhir.                                                                                                                                                                                                                  | ✅ Terverifikasi  |
-| **Rate Limiting Strategy**   | **Multi-tier Abuse Prevention**: Dokumentasi strategi mitigasi DDoS/abuse komprehensif (Reverse Proxy / Cloudflare edge filtering serta Upstash Redis sliding window algorithm pada endpoint mutasi & verifikasi async).                                                                                                                                                                                                                                                          | ✅ Terdokumentasi |
-| **BFF Data Isolation**       | **Trusted Gateway**: Browser pengguna tidak pernah melakukan direct connect ke database upstream. Semua request disaring dan disanitasi oleh Route Handlers Next.js yang bertindak sebagai backend-for-frontend.                                                                                                                                                                                                                                                                  | ✅ Terverifikasi  |
-| **Dependency Hygiene**       | **Automated Vulnerability Scanning**: Pemindaian berkala dengan `npm audit` di frontend dan backend. Zero high/critical vulnerabilities pada backend, pembaruan patch keamanan proaktif tanpa breaking change.                                                                                                                                                                                                                                                                    | ✅ Terverifikasi  |
+- **Master Data & Users:** `/api/v1/users*`, `/api/v1/departments*`, `/api/v1/positions*`, `/api/v1/projects*`
+- **Employees Bulk Delete:** `POST /api/v1/employees/bulk-delete`
+- **Asset Workflow:** `POST /api/v1/assets/{id}/assign`, `POST /api/v1/assets/{id}/return`, `GET /api/v1/assets/{id}/history`
+- **Approval Chains:** `GET/POST/PATCH/DELETE /api/v1/approval-chains*` & `POST|PATCH /api/v1/approval-chains/reorder`
+- **Approval Requests:** `GET/POST /api/v1/approvals`, `GET /api/v1/approvals/{id}`, `POST /api/v1/approvals/{id}/action`
 
 ---
 
 ## 📜 Available Scripts
 
-Run inside `frontend/`:
+### Frontend (`cd frontend`)
 
 | Command                | Description                                                                   |
 | ---------------------- | ----------------------------------------------------------------------------- |
-| `npm run dev`          | Start the Next.js development server                                          |
-| `npm run build`        | Build for production (Turbopack + SSG)                                        |
-| `npm run start`        | Start the production server                                                   |
-| `npm run lint`         | Run ESLint checks                                                             |
-| `npm run format`       | Format code with Prettier                                                     |
-| `npm run format:check` | Verify formatting consistency                                                 |
-| `npm run test`         | Run Vitest in interactive watch mode                                          |
-| `npm run test:run`     | Run Vitest test suite once (120+ test suites, 570+ tests)                     |
-| `npm run check`        | Full CI Quality Gate (`typecheck` + `lint` + `format` + `test:run` + `build`) |
+| `npm run dev`          | Start the Next.js development server (`:3000`)                                |
+| `npm run build`        | Build for production (Turbopack)                                              |
+| `npm run typecheck`    | Run TypeScript (`tsc --noEmit`)                                               |
+| `npm run lint`         | Run ESLint security & code-quality rules                                      |
+| `npm run format:check` | Verify Prettier formatting                                                    |
+| `npm run test:run`     | Run Vitest suite once                                                         |
+| `npm run check`        | Full FE CI gate (`typecheck` + `lint` + `format:check` + `test:run` + `build`) |
 
-Run inside `backend/`:
+### Backend (`cd backend`)
 
-| Command           | Description                                       |
-| ----------------- | ------------------------------------------------- |
-| `npm run seed`    | Generate 50,000 mock employee records using Faker |
-| `npm run dev:api` | Start json-server on port 4000                    |
+| Command                                                      | Description                                                |
+| ------------------------------------------------------------ | ---------------------------------------------------------- |
+| `php artisan serve --port=8000`                              | Start Laravel API server                                   |
+| `php artisan migrate --seed`                                 | Run migrations & seed RBAC, 3k projects, 50k employees, 10k assets, chains |
+| `php artisan horizon`                                        | Start Redis queue supervisor (Linux/WSL/Docker)            |
+| `php artisan test`                                           | Run Pest test suite                                        |
+| `vendor/bin/pint --test`                                     | Verify PSR-12 code formatting                              |
+| `vendor/bin/phpstan analyse --no-progress --memory-limit=512M` | Run Larastan / PHPStan static analysis                   |
 
 ---
 
 ## 🗺️ Progress
 
-- [x] **Minggu 1: Setup, Theming, Layout Semantic (28 Sep - 4 Okt)**
-  - Next.js 16 App Router setup, dark/light theme, semantic HTML, security headers, GitHub Actions CI & branch protection.
-- [x] **Minggu 2: Base Table + shadcn Table + TanStack Table (5-11 Okt)**
-  - Dashboard shell, dynamic breadcrumbs, paginated table, sorting & pagination integration.
-- [x] **Minggu 3: Performa Data Besar - Virtualization (12-18 Okt)**
-  - Virtualized table dengan `@tanstack/react-virtual`, rendering 50.000 data dengan 60 FPS scrolling.
-- [x] **Minggu 4: Search, Filter, Sort, Column Visibility (19-25 Okt)**
-  - URL synchronization via `nuqs`, server-side debounced search, multiple column filters, dan dynamic column visibility.
-- [x] **Minggu 5: Detail View & SEO (26 Okt - 1 Nov)**
-  - SSR detail view (`/employees/[id]`), React Query `HydrationBoundary`, sitemap, robots, dan dynamic OpenGraph metadata.
-- [x] **Minggu 6: Form Tambah & Edit Karyawan (2-8 Nov)**
-  - Form validation dengan React Hook Form + Zod, asynchronous email verification, dan optimistic edit updates.
-- [x] **Minggu 7: Delete, Bulk Delete, & Cache Invalidation (9-15 Nov)**
-  - Single deletion & batch deletion dialogs, progress tracking, controllable state abstraction, dan centralized cache utils.
-- [x] **Minggu 8: Modul Asset & Inventory (Reuse Pattern) (16-22 Nov)**
-  - Replikasi pattern arsitektur CRUD untuk modul Asset & Inventory (schema, dialogs, dynamic status, filter, bulk operations).
-- [x] **Minggu 9: Dashboard Analytics, Summary KPIs, & Charts (23-29 Nov)**
-  - Agregasi data real-time, 4 KPI cards dengan trends, chart distribusi aset & departemen (Recharts), dan tabel aktivitas terbaru.
-- [x] **Minggu 10: Keamanan & Security Hardening (30 Nov - 6 Des)**
-  - Audit sanitasi input Zod, proteksi XSS, HTTP security headers (CSP & HSTS), audit environment variables & `server-only`, dokumentasi rate limiting, global error boundaries (`error.tsx`/`global-error.tsx`), `npm audit` dependency updates, dan checklist security di README.
-- [ ] **Phase 2: Multi-level Approval Workflow**
-  - Sortable approval chains (dnd-kit), request history, status transitions, dan in-app notifications.
+- [x] **Phase 1 — Next.js Frontend Dashboard & Security Hardening**
+  - Virtualized 50k+ Employee & Asset tables, URL-synced filters (`nuqs`), optimistic mutations, analytics dashboard, Zod validation, OWASP security headers, and global error boundaries.
+- [x] **Phase 2 (Backend) — Laravel 13 API, PostgreSQL 17, Redis 7 & Horizon**
+  - Sanctum auth + Spatie RBAC, Master Data CRUD, 50k Employee & 10k Asset chunked seeders (`pg_trgm`), Asset assign/return workflow with immutable JSONB snapshots, Redis-cached Dashboard summary with event-driven invalidation, and Multi-level Approval Workflow engine with queued Horizon notifications.
+- [x] **Phase 2 (Integration) — Next.js BFF Auth Cookie & Laravel Cutover**
+  - HttpOnly `SameSite=Lax` cookie auth (`/api/auth/*`), `proxy.ts` route guard, full BFF cutover (`/api/employees*`, `/api/assets*`, `/api/dashboard/summary`), 5s `AbortSignal.timeout` guard (`504 UPSTREAM_TIMEOUT`), double-submit UI/backend protections, and smoke test verification.
 
 ---
 
