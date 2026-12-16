@@ -1,15 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { GET } from "./route"
 import * as serverModule from "@/features/dashboard/api/dashboard.server"
 import type { DashboardSummary } from "@/features/dashboard/types"
 
+const mockCookieGet = vi.fn()
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: mockCookieGet,
+  }),
+}))
+
 vi.mock("@/env.server", () => ({
   serverEnv: {
-    BACKEND_URL: "http://localhost:4000",
+    BACKEND_URL: "http://localhost:8000",
   },
 }))
 
-describe("GET /api/dashboard/summary (EMPTRACK-94)", () => {
+import { GET } from "./route"
+
+describe("GET /api/dashboard/summary (EMPTRACK-180)", () => {
   const dummySummary: DashboardSummary = {
     employees: {
       total: 50,
@@ -33,14 +42,22 @@ describe("GET /api/dashboard/summary (EMPTRACK-94)", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
-  it("mengembalikan response 200 dengan summary data dan cache header", async () => {
-    vi.spyOn(serverModule, "getDashboardSummaryServer").mockResolvedValue(dummySummary)
+  it("mengembalikan 401 UNAUTHENTICATED jika cookie token tidak tersedia", async () => {
+    mockCookieGet.mockReturnValue(undefined)
+    const response = await GET()
+    expect(response.status).toBe(401)
+  })
+
+  it("mengembalikan response 200 dengan summary data dan private cache header", async () => {
+    const spy = vi.spyOn(serverModule, "getDashboardSummaryServer").mockResolvedValue(dummySummary)
 
     const response = await GET()
     expect(response.status).toBe(200)
-    expect(response.headers.get("Cache-Control")).toContain("public")
+    expect(response.headers.get("Cache-Control")).toContain("private")
+    expect(spy).toHaveBeenCalledWith("test-sanctum-token")
 
     const json = await response.json()
     expect(json.employees.total).toBe(50)

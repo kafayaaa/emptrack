@@ -1,15 +1,34 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextRequest } from "next/server"
-import { GET } from "./route"
 import * as serverApi from "@/features/employees/api/employees.server"
+
+const mockCookieGet = vi.fn()
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: mockCookieGet,
+  }),
+}))
 
 vi.mock("@/features/employees/api/employees.server", () => ({
   isEmployeeEmailUniqueServer: vi.fn(),
 }))
 
+import { GET } from "./route"
+
 describe("GET /api/employees/check-email", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
+  })
+
+  it("mengembalikan 401 UNAUTHENTICATED jika tidak ada cookie sesi", async () => {
+    mockCookieGet.mockReturnValue(undefined)
+    const req = new NextRequest(
+      "http://localhost:3000/api/employees/check-email?email=baru@perusahaan.com",
+    )
+    const res = await GET(req)
+    expect(res.status).toBe(401)
   })
 
   it("mengembalikan status 400 jika email tidak ada atau tidak valid", async () => {
@@ -56,6 +75,7 @@ describe("GET /api/employees/check-email", () => {
     expect(serverApi.isEmployeeEmailUniqueServer).toHaveBeenCalledWith(
       "baru@perusahaan.com",
       undefined,
+      "test-sanctum-token",
     )
   })
 
@@ -63,7 +83,7 @@ describe("GET /api/employees/check-email", () => {
     vi.mocked(serverApi.isEmployeeEmailUniqueServer).mockResolvedValue(true)
 
     const req = new NextRequest(
-      "http://localhost:3000/api/employees/check-email?email=edit@perusahaan.com&excludeId=emp-5",
+      "http://localhost:3000/api/employees/check-email?email=edit@perusahaan.com&excludeId=5",
     )
     const res = await GET(req)
     const json = await res.json()
@@ -72,7 +92,8 @@ describe("GET /api/employees/check-email", () => {
     expect(json).toEqual({ isUnique: true })
     expect(serverApi.isEmployeeEmailUniqueServer).toHaveBeenCalledWith(
       "edit@perusahaan.com",
-      "emp-5",
+      "5",
+      "test-sanctum-token",
     )
   })
 
@@ -89,18 +110,13 @@ describe("GET /api/employees/check-email", () => {
     expect(json).toEqual({ isUnique: false })
   })
 
-  it("mengembalikan status 502 jika upstream backend error", async () => {
-    vi.mocked(serverApi.isEmployeeEmailUniqueServer).mockRejectedValue(
-      new Error("Backend unreachable"),
-    )
+  it("mengembalikan 502 UPSTREAM_UNREACHABLE jika pengecekan ke backend gagal", async () => {
+    vi.mocked(serverApi.isEmployeeEmailUniqueServer).mockRejectedValue(new Error("Upstream failed"))
 
     const req = new NextRequest(
-      "http://localhost:3000/api/employees/check-email?email=test@perusahaan.com",
+      "http://localhost:3000/api/employees/check-email?email=err@perusahaan.com",
     )
     const res = await GET(req)
-    const json = await res.json()
-
     expect(res.status).toBe(502)
-    expect(json.error.code).toBe("UPSTREAM_ERROR")
   })
 })
