@@ -58,10 +58,11 @@ export function EmployeeCreateDialog({
 
   const handleSubmit = React.useCallback(
     async (values: EmployeeFormValues) => {
+      if (isPending) return
       await mutateAsync(values)
       setIsOpen(false)
     },
-    [mutateAsync, setIsOpen],
+    [isPending, mutateAsync, setIsOpen],
   )
 
   return (
