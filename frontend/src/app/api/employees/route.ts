@@ -3,24 +3,29 @@ import { z } from "zod"
 import { serverEnv } from "@/env.server"
 import {
   employeeListQuerySchema,
-  jsonServerEmployeeListSchema,
-  employeeSchema,
+  laravelEmployeeItemSchema,
+  laravelEmployeeListSchema,
   type EmployeeListResponse,
 } from "@/features/employees/schema/employee.schema"
 import { employeeFormSchema } from "@/features/employees/schema/employee-form.schema"
 import { isEmployeeEmailUniqueServer } from "@/features/employees/api/employees.server"
-
-// Helper agar semua error punya bentuk yang sama.
-function errorResponse(status: number, code: string, message: string, details?: unknown) {
-  return NextResponse.json({ error: { code, message, details } }, { status })
-}
+import {
+  bffErrorResponse,
+  fetchLaravelBackend,
+  handleLaravelException,
+  handleLaravelUpstreamFailure,
+  requireServerAuthToken,
+} from "@/lib/bff-proxy"
 
 export async function GET(request: NextRequest) {
-  // 1. VALIDASI INPUT
-  // Object.fromEntries mengubah ?a=1&b=2 menjadi { a: "1", b: "2" }
+  const auth = await requireServerAuthToken()
+  if ("response" in auth) {
+    return auth.response
+  }
+
   const parsed = employeeListQuerySchema.safeParse(Object.fromEntries(request.nextUrl.searchParams))
   if (!parsed.success) {
-    return errorResponse(
+    return bffErrorResponse(
       400,
       "INVALID_QUERY",
       "Parameter query tidak valid.",
@@ -28,84 +33,69 @@ export async function GET(request: NextRequest) {
     )
   }
 
-  // Parameter yang tidak ada di skema otomatis dibuang oleh zod,
-  // jadi sisa objek `filters` hanya berisi filter yang di-whitelist.
   const { page, pageSize, search, sortBy, sortOrder, ...filters } = parsed.data
 
-  // 2. SUSUN URL UPSTREAM KE JSON-SERVER
-  // new URL + searchParams.set meng-encode nilai otomatis (aman dari injeksi query).
-  const upstream = new URL("/employees", serverEnv.BACKEND_URL)
-  upstream.searchParams.set("_page", String(page))
-  upstream.searchParams.set("_per_page", String(pageSize))
+  const upstream = new URL("/api/v1/employees", serverEnv.BACKEND_URL)
+  upstream.searchParams.set("page", String(page))
+  upstream.searchParams.set("pageSize", String(pageSize))
 
-  // Sintaks sort json-server v1: "-field" berarti descending.
   if (sortBy) {
-    upstream.searchParams.set("_sort", sortOrder === "desc" ? `-${sortBy}` : sortBy)
+    upstream.searchParams.set("sort", sortOrder === "desc" ? `-${sortBy}` : sortBy)
   }
-  // Search sebagian teks pada nama.
-  if (search) upstream.searchParams.set("fullName:contains", search)
 
-  // Filter exact match; lewati yang tidak dikirim.
+  if (search) {
+    upstream.searchParams.set("filter[search]", search)
+  }
+
   for (const [key, value] of Object.entries(filters)) {
-    if (value !== undefined) upstream.searchParams.set(key, value)
+    if (value !== undefined) {
+      upstream.searchParams.set(`filter[${key}]`, value)
+    }
   }
 
-  // 3. PANGGIL BACKEND (server ke server)
   try {
-    const res = await fetch(upstream, {
-      cache: "no-store", // data mock berubah, jangan di-cache Next
-      signal: AbortSignal.timeout(5000), // batalkan jika >5 detik
-    })
+    const res = await fetchLaravelBackend(upstream, { token: auth.token })
     if (!res.ok) {
-      return errorResponse(502, "UPSTREAM_ERROR", "Backend mengembalikan error.")
+      return handleLaravelUpstreamFailure(res, "Backend mengembalikan error.")
     }
 
-    // 4. VALIDASI RESPONSE UPSTREAM (jangan percaya data dari luar)
-    const upstreamData = jsonServerEmployeeListSchema.safeParse(await res.json())
+    const upstreamData = laravelEmployeeListSchema.safeParse(await res.json())
     if (!upstreamData.success) {
-      return errorResponse(502, "UPSTREAM_INVALID", "Format data backend tidak sesuai.")
-    }
-    const { items, pages, data } = upstreamData.data
-
-    // Halaman di luar jangkauan (mis. page=999999).
-    if (items > 0 && page > pages) {
-      return errorResponse(404, "PAGE_OUT_OF_RANGE", "Halaman tidak ditemukan.")
+      return bffErrorResponse(502, "UPSTREAM_INVALID", "Format data backend tidak sesuai.")
     }
 
-    // 5. PETAKAN KE KONTRAK KITA
-    const body: EmployeeListResponse = {
-      data,
-      meta: { page, pageSize, total: items, totalPages: pages },
+    const { data, meta } = upstreamData.data
+    if (meta.total > 0 && page > meta.totalPages) {
+      return bffErrorResponse(404, "PAGE_OUT_OF_RANGE", "Halaman tidak ditemukan.")
     }
 
+    const body: EmployeeListResponse = { data, meta }
     return NextResponse.json(body, {
       headers: {
-        // Jangan di-cache oleh browser/proxy agar mutasi (add/delete/update) langsung tersinkronisasi seketika
         "Cache-Control": "no-store, no-cache, must-revalidate",
       },
     })
   } catch (error) {
-    // TimeoutError dilempar oleh AbortSignal.timeout
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return errorResponse(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons.")
-    }
-    // Backend mati / koneksi ditolak. Detail error tidak dikirim ke client.
-    return errorResponse(502, "UPSTREAM_UNREACHABLE", "Backend tidak dapat dihubungi.")
+    return handleLaravelException(error)
   }
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireServerAuthToken()
+  if ("response" in auth) {
+    return auth.response
+  }
+
   let bodyJson: unknown
   try {
     bodyJson = await request.json()
   } catch {
-    return errorResponse(400, "INVALID_JSON", "Format body request bukan JSON yang valid.")
+    return bffErrorResponse(400, "INVALID_JSON", "Format body request bukan JSON yang valid.")
   }
 
-  // 1. VALIDASI INPUT DENGAN FORM SCHEMA
   const parsed = employeeFormSchema.safeParse(bodyJson)
   if (!parsed.success) {
-    return errorResponse(
+    return bffErrorResponse(
       400,
       "INVALID_BODY",
       "Data karyawan tidak valid.",
@@ -113,11 +103,10 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  // 1.5. VALIDASI KEUNIKAN EMAIL
   try {
-    const isUnique = await isEmployeeEmailUniqueServer(parsed.data.email)
+    const isUnique = await isEmployeeEmailUniqueServer(parsed.data.email, undefined, auth.token)
     if (!isUnique) {
-      return errorResponse(
+      return bffErrorResponse(
         409,
         "EMAIL_ALREADY_EXISTS",
         "Email perusahaan sudah digunakan oleh karyawan lain.",
@@ -125,43 +114,31 @@ export async function POST(request: NextRequest) {
       )
     }
   } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return errorResponse(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons.")
-    }
-    return errorResponse(502, "UPSTREAM_UNREACHABLE", "Backend tidak dapat dihubungi.")
+    return handleLaravelException(error)
   }
 
-  // 2. FORWARD KE UPSTREAM BACKEND
-  const upstream = new URL("/employees", serverEnv.BACKEND_URL)
   try {
-    const res = await fetch(upstream, {
+    const res = await fetchLaravelBackend("/api/v1/employees", {
+      token: auth.token,
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(parsed.data),
-      signal: AbortSignal.timeout(5000),
+      body: parsed.data,
     })
 
     if (!res.ok) {
-      return errorResponse(502, "UPSTREAM_ERROR", "Backend mengembalikan error saat menyimpan.")
+      return handleLaravelUpstreamFailure(res, "Backend mengembalikan error saat menyimpan.")
     }
 
-    const rawData = await res.json()
-    const validatedData = employeeSchema.safeParse(rawData)
+    const validatedData = laravelEmployeeItemSchema.safeParse(await res.json())
     if (!validatedData.success) {
-      return errorResponse(
+      return bffErrorResponse(
         502,
         "UPSTREAM_INVALID",
         "Format data balasan backend tidak sesuai skema.",
       )
     }
 
-    return NextResponse.json(validatedData.data, { status: 201 })
+    return NextResponse.json(validatedData.data.data, { status: 201 })
   } catch (error) {
-    if (error instanceof DOMException && error.name === "TimeoutError") {
-      return errorResponse(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons.")
-    }
-    return errorResponse(502, "UPSTREAM_UNREACHABLE", "Backend tidak dapat dihubungi.")
+    return handleLaravelException(error)
   }
 }

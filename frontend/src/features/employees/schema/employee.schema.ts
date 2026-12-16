@@ -51,7 +51,28 @@ export const employeeListQuerySchema = z.object({
   isManager: z.enum(["true", "false"]).optional(),
 })
 
-// Bentuk response mentah json-server v1 (hanya field yang kita pakai).
+// Bentuk response pagination dari Laravel API (/api/v1/employees).
+export const paginationMetaSchema = z.object({
+  page: z.number().int().min(1),
+  pageSize: z.number().int().min(1),
+  total: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+})
+
+export const laravelEmployeeListSchema = z.object({
+  data: z.array(employeeSchema),
+  meta: paginationMetaSchema,
+})
+
+export const laravelEmployeeItemSchema = z.object({
+  data: employeeSchema,
+})
+
+export const laravelCheckEmailSchema = z.object({
+  isUnique: z.boolean(),
+})
+
+// Bentuk response mentah json-server v1 (dipertahankan untuk kompatibilitas tipe legacy jika diperlukan).
 export const jsonServerEmployeeListSchema = z.object({
   items: z.number().int().nonnegative(), // total seluruh data
   pages: z.number().int().nonnegative(), // total halaman
