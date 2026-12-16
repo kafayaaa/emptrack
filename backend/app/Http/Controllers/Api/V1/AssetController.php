@@ -17,10 +17,12 @@ use App\Models\Asset;
 use App\Models\Employee;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -94,21 +96,31 @@ class AssetController extends Controller
 
         $attributes = $this->extractMutationAttributes($request);
 
-        $asset = DB::transaction(static function () use ($attributes): Asset {
-            if (! isset($attributes['asset_tag'])) {
-                $nextId = ((int) Asset::withTrashed()->max('id')) + 1;
-                $attributes['asset_tag'] = sprintf('AST-%05d', $nextId);
+        try {
+            $asset = DB::transaction(static function () use ($attributes): Asset {
+                if (! isset($attributes['asset_tag'])) {
+                    $nextId = ((int) Asset::withTrashed()->max('id')) + 1;
+                    $attributes['asset_tag'] = sprintf('AST-%05d', $nextId);
+                }
+
+                if ($attributes['status'] !== AssetStatus::Assigned->value) {
+                    $attributes['assigned_to_id'] = null;
+                    $attributes['assigned_at'] = null;
+                } else {
+                    $attributes['assigned_at'] = now()->toDateString();
+                }
+
+                return Asset::query()->create($attributes);
+            });
+        } catch (QueryException $e) {
+            if (in_array((string) $e->getCode(), ['23000', '23505'], true)) {
+                throw ValidationException::withMessages([
+                    'serialNumber' => ['An asset with this serial number or asset tag already exists.'],
+                ]);
             }
 
-            if ($attributes['status'] !== AssetStatus::Assigned->value) {
-                $attributes['assigned_to_id'] = null;
-                $attributes['assigned_at'] = null;
-            } else {
-                $attributes['assigned_at'] = now()->toDateString();
-            }
-
-            return Asset::query()->create($attributes);
-        });
+            throw $e;
+        }
 
         $asset->load([
             'assignedTo:id,employee_number,full_name,department_id,email',
