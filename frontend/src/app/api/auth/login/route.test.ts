@@ -123,5 +123,6 @@ describe("POST /api/auth/login", () => {
       }),
     )
     expect(timeoutResponse.status).toBe(504)
+    expect((await timeoutResponse.json()).error.code).toBe("UPSTREAM_TIMEOUT")
   })
 })
