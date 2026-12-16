@@ -1,24 +1,22 @@
 import { NextResponse } from "next/server"
 import { getDashboardSummaryServer } from "@/features/dashboard/api/dashboard.server"
+import { bffErrorResponse, requireServerAuthToken } from "@/lib/bff-proxy"
 
 export async function GET() {
+  const auth = await requireServerAuthToken()
+  if ("response" in auth) {
+    return auth.response
+  }
+
   try {
-    const summary = await getDashboardSummaryServer()
+    const summary = await getDashboardSummaryServer(auth.token)
 
     return NextResponse.json(summary, {
       headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120",
+        "Cache-Control": "private, max-age=60, stale-while-revalidate=120",
       },
     })
   } catch {
-    return NextResponse.json(
-      {
-        error: {
-          code: "DASHBOARD_ERROR",
-          message: "Gagal memuat ringkasan data dashboard.",
-        },
-      },
-      { status: 500 },
-    )
+    return bffErrorResponse(500, "DASHBOARD_ERROR", "Gagal memuat ringkasan data dashboard.")
   }
 }
