@@ -2,7 +2,7 @@ import "server-only"
 import { z } from "zod"
 
 export const serverEnvSchema = z.object({
-  // URL json-server. Tanpa prefix NEXT_PUBLIC_ sehingga tidak dikirim ke browser.
+  // URL Laravel API backend. Tanpa prefix NEXT_PUBLIC_ sehingga tidak dikirim ke browser.
   BACKEND_URL: z.url(),
 })
 
