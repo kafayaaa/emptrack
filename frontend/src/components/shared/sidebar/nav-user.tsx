@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -23,6 +25,8 @@ import {
 } from "@/components/ui/sidebar"
 import { ChevronsUpDownIcon, BellIcon, LogOutIcon, Sun, Moon } from "lucide-react"
 import { useTheme } from "next-themes"
+import { toast } from "sonner"
+import { logoutSession } from "@/features/auth"
 
 export function NavUser({
   user,
@@ -33,8 +37,25 @@ export function NavUser({
     avatar: string
   }
 }) {
+  const router = useRouter()
   const { isMobile } = useSidebar()
   const { theme, setTheme } = useTheme()
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+  async function handleLogout() {
+    if (isLoggingOut) return
+    setIsLoggingOut(true)
+    try {
+      await logoutSession()
+      toast.success("Berhasil keluar dari sesi.")
+      router.replace("/login")
+      router.refresh()
+    } catch {
+      toast.error("Gagal logout. Silakan coba lagi.")
+    } finally {
+      setIsLoggingOut(false)
+    }
+  }
 
   return (
     <SidebarMenu>
@@ -95,9 +116,9 @@ export function NavUser({
               </DropdownMenuSub>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
+            <DropdownMenuItem disabled={isLoggingOut} onClick={handleLogout}>
               <LogOutIcon />
-              Log out
+              {isLoggingOut ? "Keluar..." : "Log out"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
