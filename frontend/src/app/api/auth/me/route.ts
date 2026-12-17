@@ -7,9 +7,9 @@ import {
   clearAuthCookie,
   extractUpstreamError,
   getServerAuthToken,
-  isAbortOrTimeoutError,
   upstreamAuthHeaders,
 } from "@/lib/auth-server"
+import { handleLaravelException } from "@/lib/bff-proxy"
 
 export async function GET() {
   const token = await getServerAuthToken()
@@ -70,18 +70,6 @@ export async function GET() {
       },
     )
   } catch (error) {
-    if (isAbortOrTimeoutError(error)) {
-      return authErrorResponse(
-        504,
-        "GATEWAY_TIMEOUT",
-        "Verifikasi sesi melebihi batas waktu 5 detik.",
-      )
-    }
-
-    return authErrorResponse(
-      503,
-      "BACKEND_UNREACHABLE",
-      "Tidak dapat terhubung ke server autentikasi.",
-    )
+    return handleLaravelException(error)
   }
 }

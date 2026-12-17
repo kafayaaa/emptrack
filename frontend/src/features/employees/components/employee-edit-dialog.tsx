@@ -63,6 +63,7 @@ export function EmployeeEditDialog({
 
   const handleSubmit = React.useCallback(
     async (values: EmployeeFormValues) => {
+      if (isPending) return
       // Tutup modal seketika untuk memberikan feedback responsif instan (optimistic UI)
       setIsOpen(false)
       try {
@@ -71,7 +72,7 @@ export function EmployeeEditDialog({
         // Error, rollback, dan toast error ditangani oleh hook useUpdateEmployee
       }
     },
-    [mutateAsync, setIsOpen],
+    [isPending, mutateAsync, setIsOpen],
   )
 
   return (

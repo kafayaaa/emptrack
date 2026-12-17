@@ -58,10 +58,11 @@ export function AssetCreateDialog({
 
   const handleSubmit = React.useCallback(
     async (values: AssetFormValues) => {
+      if (isPending) return
       await mutateAsync(values)
       setIsOpen(false)
     },
-    [mutateAsync, setIsOpen],
+    [isPending, mutateAsync, setIsOpen],
   )
 
   return (

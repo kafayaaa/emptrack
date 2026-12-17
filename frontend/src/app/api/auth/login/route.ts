@@ -9,10 +9,10 @@ import { AUTH_CACHE_CONTROL_HEADER } from "@/lib/auth-cookie"
 import {
   authErrorResponse,
   extractUpstreamError,
-  isAbortOrTimeoutError,
   setAuthCookie,
   upstreamAuthHeaders,
 } from "@/lib/auth-server"
+import { handleLaravelException } from "@/lib/bff-proxy"
 
 export async function POST(request: NextRequest) {
   let body: unknown
@@ -83,18 +83,6 @@ export async function POST(request: NextRequest) {
     setAuthCookie(response, token)
     return response
   } catch (error) {
-    if (isAbortOrTimeoutError(error)) {
-      return authErrorResponse(
-        504,
-        "GATEWAY_TIMEOUT",
-        "Permintaan login ke backend melebihi batas waktu 5 detik.",
-      )
-    }
-
-    return authErrorResponse(
-      503,
-      "BACKEND_UNREACHABLE",
-      "Tidak dapat terhubung ke server autentikasi.",
-    )
+    return handleLaravelException(error)
   }
 }

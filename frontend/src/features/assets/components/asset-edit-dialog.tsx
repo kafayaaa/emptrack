@@ -63,6 +63,7 @@ export function AssetEditDialog({
 
   const handleSubmit = React.useCallback(
     async (values: AssetFormValues) => {
+      if (isPending) return
       // Tutup modal seketika untuk memberikan feedback responsif instan (optimistic UI)
       setIsOpen(false)
       try {
@@ -71,7 +72,7 @@ export function AssetEditDialog({
         // Error, rollback, dan toast error ditangani oleh hook useUpdateAsset
       }
     },
-    [mutateAsync, setIsOpen],
+    [isPending, mutateAsync, setIsOpen],
   )
 
   return (
