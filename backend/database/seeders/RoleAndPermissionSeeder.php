@@ -123,11 +123,21 @@ class RoleAndPermissionSeeder extends Seeder
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         foreach (self::PERMISSIONS as $permissionName) {
-            Permission::findOrCreate($permissionName, 'web');
+            Permission::query()->firstOrCreate([
+                'name' => $permissionName,
+                'guard_name' => 'web',
+            ]);
         }
 
+        // DatabaseSeeder uses WithoutModelEvents, which suppresses Spatie's cache-clearing
+        // model events; flush before syncing so Role::syncPermissions sees new permissions.
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
         foreach (self::rolePermissions() as $roleName => $permissions) {
-            $role = Role::findOrCreate($roleName, 'web');
+            $role = Role::query()->firstOrCreate([
+                'name' => $roleName,
+                'guard_name' => 'web',
+            ]);
             $role->syncPermissions($permissions);
         }
 
