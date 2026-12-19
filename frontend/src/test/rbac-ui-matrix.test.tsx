@@ -72,6 +72,13 @@ vi.mock("@/features/assets/components/asset-assign-dialog", () => ({
 vi.mock("@/features/assets/components/asset-return-dialog", () => ({
   AssetReturnDialog: () => <button data-testid="asset-return-button">Kembalikan Aset</button>,
 }))
+vi.mock("@/features/approvals/components/approval-request-dialog", () => ({
+  ApprovalRequestDialog: ({ trigger }: { trigger?: React.ReactNode }) => (
+    <div data-testid="approval-request-dialog-mock">
+      {trigger || <button>Ajukan Approval</button>}
+    </div>
+  ),
+}))
 vi.mock("@/features/assets/components/asset-assignment-history", () => ({
   AssetAssignmentHistory: () => <div data-testid="asset-assignment-history-mock" />,
 }))
@@ -244,6 +251,19 @@ describe("RBAC 5-Role UI Visibility Matrix (EMPTRACK-191)", () => {
         expect(html.includes('data-testid="btn-delete-employee"')).toBe(canMutateEmployees)
         expect(html.includes('data-testid="self-profile-badge"')).toBe(isSelfScoped)
         expect(html.includes('href="/employees/10"')).toBe(!isSelfScoped)
+        const canSubmitForSampleEmployee =
+          role === ROLE_NAMES.SuperAdmin ||
+          role === ROLE_NAMES.HrStaff ||
+          role === ROLE_NAMES.Employee
+        expect(html.includes('data-testid="employee-request-leave-button"')).toBe(
+          canSubmitForSampleEmployee,
+        )
+        expect(html.includes('data-testid="employee-request-promotion-button"')).toBe(
+          canSubmitForSampleEmployee,
+        )
+        expect(html.includes('data-testid="employee-request-equipment-button"')).toBe(
+          canSubmitForSampleEmployee,
+        )
       })
 
       it("gates AssetDetailView edit/delete/assign buttons and sensitive fields properly", () => {
@@ -256,6 +276,7 @@ describe("RBAC 5-Role UI Visibility Matrix (EMPTRACK-191)", () => {
         expect(html.includes('data-testid="asset-detail-edit-button"')).toBe(canMutateAssets)
         expect(html.includes('data-testid="btn-delete-asset"')).toBe(canMutateAssets)
         expect(html.includes('data-testid="asset-assign-button"')).toBe(canMutateAssets)
+        expect(html.includes('data-testid="asset-request-assignment-button"')).toBe(true)
         expect(html.includes('data-testid="asset-detail-purchase-cost"')).toBe(!isSelfScoped)
         expect(html.includes("Internal note")).toBe(!isSelfScoped)
       })

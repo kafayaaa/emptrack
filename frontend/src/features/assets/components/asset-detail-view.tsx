@@ -7,6 +7,7 @@ import {
   Box,
   Calendar,
   CheckCircle2,
+  ClipboardPlus,
   DollarSign,
   Laptop,
   Mail,
@@ -45,6 +46,12 @@ const AssetAssignDialog = dynamic(() =>
 
 const AssetReturnDialog = dynamic(() =>
   import("./asset-return-dialog").then((m) => m.AssetReturnDialog),
+)
+
+const ApprovalRequestDialog = dynamic(() =>
+  import("@/features/approvals/components/approval-request-dialog").then(
+    (m) => m.ApprovalRequestDialog,
+  ),
 )
 
 export interface AssetDetailViewProps {
@@ -89,6 +96,11 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
   const isAssigned = asset.status === "assigned"
   const canAssignAsset = isAvailable && hasPermission(PERMISSIONS.assetsAssign)
   const canReturnAsset = isAssigned && hasPermission(PERMISSIONS.assetsReturn)
+  const canCreateApproval = hasPermission(PERMISSIONS.approvalsCreate)
+  const canManageApprovals = hasPermission(PERMISSIONS.approvalsManage)
+  const canRequestAssignment = isAvailable && canCreateApproval
+  const canRequestReturn =
+    isAssigned && canCreateApproval && (user.employeeId === assignedId || canManageApprovals)
 
   return (
     <div data-testid="asset-detail-view" className="flex flex-col gap-6">
@@ -131,7 +143,67 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
             </div>
           </div>
 
-          <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            {canRequestAssignment && (
+              <ApprovalRequestDialog
+                defaultRequestType="asset_assignment"
+                lockedRequestType
+                defaultTargetAsset={{
+                  id: asset.id,
+                  name: asset.name,
+                  assetTag: asset.assetTag,
+                  category: asset.category,
+                }}
+                title="Ajukan Penugasan Aset"
+                description={`Ajukan persetujuan penugasan untuk ${asset.name} (${asset.assetTag}).`}
+                trigger={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5 text-xs sm:w-auto"
+                    data-testid="asset-request-assignment-button"
+                  >
+                    <ClipboardPlus className="size-3.5" aria-hidden="true" />
+                    <span>Request Assignment</span>
+                  </Button>
+                }
+              />
+            )}
+            {canRequestReturn && (
+              <ApprovalRequestDialog
+                defaultRequestType="asset_return"
+                lockedRequestType
+                defaultTargetAsset={{
+                  id: asset.id,
+                  name: asset.name,
+                  assetTag: asset.assetTag,
+                  category: asset.category,
+                }}
+                defaultRequesterEmployee={
+                  assigned && assignedId
+                    ? {
+                        id: assignedId,
+                        fullName: assigned.fullName,
+                        employeeNumber: assigned.employeeNumber,
+                        department: assigned.department,
+                      }
+                    : undefined
+                }
+                title="Ajukan Pengembalian Aset"
+                description={`Ajukan persetujuan pengembalian untuk ${asset.name} (${asset.assetTag}).`}
+                trigger={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5 text-xs sm:w-auto"
+                    data-testid="asset-request-return-button"
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                    <span>Request Return</span>
+                  </Button>
+                }
+              />
+            )}
             <Can permission={PERMISSIONS.assetsUpdate}>
               <AssetEditDialog
                 asset={asset}

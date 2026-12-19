@@ -41,6 +41,14 @@ vi.mock("@/features/assets/components/asset-return-dialog", () => ({
   AssetReturnDialog: () => <button data-testid="asset-return-button">Kembalikan Aset</button>,
 }))
 
+vi.mock("@/features/approvals/components/approval-request-dialog", () => ({
+  ApprovalRequestDialog: ({ trigger }: { trigger?: React.ReactNode }) => (
+    <div data-testid="approval-request-dialog-mock">
+      {trigger || <button>Ajukan Approval</button>}
+    </div>
+  ),
+}))
+
 vi.mock("@/features/assets/components/asset-assignment-history", () => ({
   AssetAssignmentHistory: () => <div data-testid="asset-assignment-history-mock" />,
 }))

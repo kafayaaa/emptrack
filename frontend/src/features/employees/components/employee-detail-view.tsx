@@ -4,15 +4,18 @@ import * as React from "react"
 import Link from "next/link"
 import {
   ArrowLeft,
+  Award,
   Building2,
   Briefcase,
   Calendar,
+  CalendarClock,
   Clock,
   FolderGit2,
   Laptop,
   Mail,
   Phone,
   ShieldCheck,
+  ShoppingCart,
   User,
   Users,
 } from "lucide-react"
@@ -37,6 +40,12 @@ const EmployeeDeleteDialog = dynamic(() =>
   import("./employee-delete-dialog").then((m) => m.EmployeeDeleteDialog),
 )
 
+const ApprovalRequestDialog = dynamic(() =>
+  import("@/features/approvals/components/approval-request-dialog").then(
+    (m) => m.ApprovalRequestDialog,
+  ),
+)
+
 export interface EmployeeDetailViewProps {
   employee: Employee
 }
@@ -49,10 +58,20 @@ function getInitials(name: string): string {
 }
 
 export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
-  const { isEmployeeSelfScoped } = useAuth()
+  const { user, hasPermission, isEmployeeSelfScoped } = useAuth()
   const initials = getInitials(employee.fullName)
   const backHref = isEmployeeSelfScoped ? "/dashboard" : "/employees"
   const backLabel = isEmployeeSelfScoped ? "Kembali ke Dashboard" : "Back to Employees"
+  const canSubmitEmployeeApproval =
+    hasPermission(PERMISSIONS.approvalsCreate) &&
+    (user.employeeId === employee.id || hasPermission(PERMISSIONS.approvalsManage))
+  const requesterPreset = {
+    id: employee.id,
+    fullName: employee.fullName,
+    employeeNumber: employee.employeeNumber,
+    department: employee.department,
+    position: employee.position,
+  }
 
   return (
     <article data-testid={`employee-detail-${employee.id}`} className="flex flex-col gap-6">
@@ -156,6 +175,73 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
             )}
           </div>
         </div>
+
+        {canSubmitEmployeeApproval && (
+          <div
+            role="group"
+            aria-label="Approval requests for this employee"
+            data-testid="employee-approval-actions"
+            className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/60 pt-4"
+          >
+            <span className="mr-1 text-xs font-medium text-muted-foreground">
+              Pengajuan Approval:
+            </span>
+            <ApprovalRequestDialog
+              defaultRequestType="leave"
+              lockedRequestType
+              defaultRequesterEmployee={requesterPreset}
+              title="Ajukan Cuti / Izin"
+              description={`Ajukan permintaan cuti atau izin untuk ${employee.fullName}.`}
+              trigger={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 text-xs"
+                  data-testid="employee-request-leave-button"
+                >
+                  <CalendarClock className="size-3.5" aria-hidden="true" />
+                  <span>Request Leave</span>
+                </Button>
+              }
+            />
+            <ApprovalRequestDialog
+              defaultRequestType="promotion"
+              lockedRequestType
+              defaultRequesterEmployee={requesterPreset}
+              title="Ajukan Promosi Jabatan"
+              description={`Ajukan usulan promosi jabatan untuk ${employee.fullName}.`}
+              trigger={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 text-xs"
+                  data-testid="employee-request-promotion-button"
+                >
+                  <Award className="size-3.5" aria-hidden="true" />
+                  <span>Request Promotion</span>
+                </Button>
+              }
+            />
+            <ApprovalRequestDialog
+              defaultRequestType="equipment_purchase"
+              lockedRequestType
+              defaultRequesterEmployee={requesterPreset}
+              title="Ajukan Pembelian Perangkat"
+              description={`Ajukan pengadaan perangkat kerja untuk ${employee.fullName}.`}
+              trigger={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 text-xs"
+                  data-testid="employee-request-equipment-button"
+                >
+                  <ShoppingCart className="size-3.5" aria-hidden="true" />
+                  <span>Request Equipment Purchase</span>
+                </Button>
+              }
+            />
+          </div>
+        )}
       </Card>
 
       {/* Tabs Layout */}
