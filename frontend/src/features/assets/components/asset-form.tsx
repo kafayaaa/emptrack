@@ -4,7 +4,7 @@ import * as React from "react"
 import { useForm, useWatch, type FieldErrors } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { cn } from "cn"
-import { Loader2 } from "lucide-react"
+import { Loader2, RotateCcw, UserCheck } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -27,21 +27,17 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 
-import {
-  ASSET_CATEGORIES,
-  ASSET_STATUSES,
-  type AssetCategory,
-  type AssetStatus,
-} from "../schema/asset.schema"
+import { ASSET_CATEGORIES, type AssetCategory, type AssetStatus } from "../schema/asset.schema"
 import {
   assetFormSchema,
   defaultAssetFormValues,
   type AssetFormValues,
   type AssetFormInput,
 } from "../schema/asset-form.schema"
-import { useEmployees } from "@/features/employees/hooks/use-employees"
 import { applyServerValidationErrors } from "@/lib/form"
 import type { Asset } from "../types"
+
+const NON_ASSIGNED_STATUSES: readonly AssetStatus[] = ["available", "maintenance", "retired"]
 
 export const ASSET_FORM_FIELDS = [
   "assetTag",
@@ -70,6 +66,14 @@ export interface AssetFormProps {
    */
   onCancel?: () => void
   /**
+   * Callback CTA untuk membuka alur Tugaskan Aset (EMPTRACK-194).
+   */
+  onRequestAssign?: () => void
+  /**
+   * Callback CTA untuk membuka alur Kembalikan Aset (EMPTRACK-194).
+   */
+  onRequestReturn?: () => void
+  /**
    * Status loading / pending saat proses simpan sedang berjalan.
    */
   isSubmitting?: boolean
@@ -88,16 +92,19 @@ const STATUS_LABELS: Record<AssetStatus, string> = {
 
 /**
  * Komponen formulir aset inventaris dengan validasi Zod dan integrasi react-hook-form (shadcn Form).
- * Mendukung mode Tambah (Create) dan Edit serta validasi relasi karyawan penugasan (EMPTRACK-91).
+ * Mendukung mode Tambah (Create) dan Edit; penugasan dan pengembalian diarahkan ke endpoint transaksional (EMPTRACK-194).
  */
 export function AssetForm({
   initialData,
   onSubmit,
   onCancel,
+  onRequestAssign,
+  onRequestReturn,
   isSubmitting = false,
   className,
 }: AssetFormProps) {
   const isEditMode = Boolean(initialData?.id)
+  const isCurrentlyAssigned = isEditMode && initialData?.status === "assigned"
 
   const defaultValues: AssetFormInput = React.useMemo(() => {
     if (!initialData) return defaultAssetFormValues
@@ -122,18 +129,14 @@ export function AssetForm({
     mode: "onTouched",
   })
 
-  // Watch status aset untuk menyesuaikan opsi penugasan
   const watchedStatus = useWatch({
     control: form.control,
     name: "status",
   })
 
-  // Ambil daftar karyawan untuk dropdown relasi penugasan
-  const { data: employeesData, isLoading: isLoadingEmployees } = useEmployees({
-    pageSize: 100,
-    status: "active",
-  })
-  const employees = employeesData?.data ?? []
+  const selectableStatuses = isCurrentlyAssigned
+    ? (["assigned"] as readonly AssetStatus[])
+    : NON_ASSIGNED_STATUSES
 
   const handleValid = async (values: AssetFormValues) => {
     try {
@@ -303,12 +306,11 @@ export function AssetForm({
                     value={field.value}
                     onValueChange={(val) => {
                       field.onChange(val as AssetStatus)
-                      // Jika status diubah ke selain 'assigned', kosongkan assignedToId
                       if (val !== "assigned") {
                         form.setValue("assignedToId", "", { shouldValidate: true })
                       }
                     }}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isCurrentlyAssigned}
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
@@ -318,76 +320,99 @@ export function AssetForm({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {ASSET_STATUSES.map((st) => (
+                      {selectableStatuses.map((st) => (
                         <SelectItem key={st} value={st}>
                           {STATUS_LABELS[st]}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              control={form.control}
-              name="assignedToId"
-              render={({ field }) => (
-                <FormItem>
-                  <div className="flex items-center justify-between">
-                    <FormLabel>
-                      Karyawan Penerima{" "}
-                      {watchedStatus === "assigned" && <span className="text-destructive">*</span>}
-                    </FormLabel>
-                    {isLoadingEmployees && (
-                      <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                        <Loader2 className="size-3 animate-spin" />
-                        Memuat karyawan...
-                      </span>
-                    )}
-                  </div>
-                  <Select
-                    value={field.value || "none"}
-                    onValueChange={(val) => {
-                      const nextVal = val === "none" ? "" : (val ?? "")
-                      field.onChange(nextVal)
-                    }}
-                    disabled={isSubmitting || watchedStatus !== "assigned"}
-                  >
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih Karyawan">
-                          {(val) => {
-                            if (!val || val === "none") {
-                              return watchedStatus === "assigned"
-                                ? "Pilih Karyawan Penerima..."
-                                : "Tidak Ditugaskan (Unassigned)"
-                            }
-                            const emp = employees.find((e) => e.id === val)
-                            return emp ? `${emp.fullName} (${emp.employeeNumber})` : val
-                          }}
-                        </SelectValue>
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="none">-- Tidak Ditugaskan (Unassigned) --</SelectItem>
-                      {employees.map((emp) => (
-                        <SelectItem key={emp.id} value={emp.id}>
-                          {emp.fullName} ({emp.employeeNumber} - {emp.department})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                   <FormDescription>
-                    {watchedStatus === "assigned"
-                      ? "Pilih karyawan yang saat ini memegang atau bertanggung jawab atas aset ini."
-                      : "Ubah status aset menjadi 'Assigned' untuk menugaskan ke karyawan."}
+                    {isCurrentlyAssigned
+                      ? "Status tidak dapat diubah selama aset ditugaskan. Kembalikan aset terlebih dahulu."
+                      : "Status 'Assigned' hanya dapat diatur melalui alur Tugaskan Aset."}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
+            <div className="space-y-2">
+              <p className="text-sm leading-none font-medium text-foreground">Penugasan Karyawan</p>
+              <div
+                data-testid="asset-form-assignment-cta"
+                className="flex flex-col gap-2.5 rounded-lg border border-border/70 bg-muted/30 p-3 text-xs"
+              >
+                {isCurrentlyAssigned ? (
+                  <>
+                    <div className="space-y-0.5">
+                      <p className="font-medium text-foreground">
+                        {initialData?.assignedTo?.fullName ?? "Sedang ditugaskan ke karyawan"}
+                      </p>
+                      {initialData?.assignedTo && (
+                        <p className="text-muted-foreground">
+                          <span className="font-mono">{initialData.assignedTo.employeeNumber}</span>
+                          {" • "}
+                          {initialData.assignedTo.department}
+                        </p>
+                      )}
+                      <p className="pt-0.5 text-muted-foreground">
+                        Pengembalian dilakukan secara transaksional agar snapshot riwayat tercatat.
+                      </p>
+                    </div>
+                    {onRequestReturn && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isSubmitting}
+                        onClick={onRequestReturn}
+                        className="w-fit gap-1.5"
+                        data-testid="asset-form-return-cta"
+                      >
+                        <RotateCcw className="size-3.5" aria-hidden="true" />
+                        <span>Kembalikan Aset</span>
+                      </Button>
+                    )}
+                  </>
+                ) : isEditMode && watchedStatus === "available" ? (
+                  <>
+                    <p className="text-muted-foreground">
+                      Aset tersedia di pool inventaris. Penugasan dilakukan melalui alur
+                      transaksional agar riwayat penugasan tercatat lengkap.
+                    </p>
+                    {onRequestAssign && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isSubmitting}
+                        onClick={onRequestAssign}
+                        className="w-fit gap-1.5"
+                        data-testid="asset-form-assign-cta"
+                      >
+                        <UserCheck className="size-3.5" aria-hidden="true" />
+                        <span>Tugaskan Aset</span>
+                      </Button>
+                    )}
+                  </>
+                ) : isEditMode ? (
+                  <p className="text-muted-foreground">
+                    Aset dalam status{" "}
+                    <span className="font-medium text-foreground">
+                      {STATUS_LABELS[(watchedStatus as AssetStatus) ?? "maintenance"]}
+                    </span>{" "}
+                    tidak dapat ditugaskan hingga dikembalikan ke status Available.
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground">
+                    Setelah aset dibuat dengan status Available, Anda dapat menugaskannya kepada
+                    karyawan aktif melalui tombol{" "}
+                    <strong className="text-foreground">Tugaskan Aset Ini</strong> pada halaman
+                    detail aset.
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
