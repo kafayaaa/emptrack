@@ -59,24 +59,29 @@ export function AssetEditDialog({
     onChange: setControlledOpen,
   })
 
-  const { mutateAsync, isPending } = useUpdateAsset(asset.id)
+  const { mutateAsync, isPending } = useUpdateAsset(asset.id, {
+    suppressErrorToast: true,
+  })
+
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (isPending && !nextOpen) return
+      setIsOpen(nextOpen)
+    },
+    [isPending, setIsOpen],
+  )
 
   const handleSubmit = React.useCallback(
     async (values: AssetFormValues) => {
       if (isPending) return
-      // Tutup modal seketika untuk memberikan feedback responsif instan (optimistic UI)
+      await mutateAsync(values)
       setIsOpen(false)
-      try {
-        await mutateAsync(values)
-      } catch {
-        // Error, rollback, dan toast error ditangani oleh hook useUpdateAsset
-      }
     },
     [isPending, mutateAsync, setIsOpen],
   )
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
           trigger ? (
@@ -95,6 +100,7 @@ export function AssetEditDialog({
       />
 
       <DialogContent
+        showCloseButton={!isPending}
         data-testid="asset-edit-dialog"
         className={cn("max-h-[90vh] overflow-y-auto sm:max-w-2xl", className)}
       >
@@ -111,7 +117,9 @@ export function AssetEditDialog({
           <AssetForm
             initialData={asset}
             onSubmit={handleSubmit}
-            onCancel={() => setIsOpen(false)}
+            onCancel={() => {
+              if (!isPending) setIsOpen(false)
+            }}
             isSubmitting={isPending}
           />
         </div>

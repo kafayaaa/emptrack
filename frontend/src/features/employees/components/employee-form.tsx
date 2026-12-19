@@ -34,15 +34,87 @@ import {
   type EmployeeDepartment,
 } from "../constants"
 import {
-  employeeFormSchema,
+  createEmployeeFormSchema,
   defaultEmployeeFormValues,
   type EmployeeFormValues,
   type EmployeeFormInput,
 } from "../schema/employee-form.schema"
 import { useDebounce } from "@/hooks/use-debounce"
-import { ApiError } from "@/lib/api-client"
+import { applyServerValidationErrors } from "@/lib/form"
 import { checkEmployeeEmailUnique } from "../api/employees.api"
 import type { Employee } from "../types"
+
+const EMAIL_CHECK_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export const EMPLOYEE_FORM_FIELDS = [
+  "employeeNumber",
+  "fullName",
+  "email",
+  "phone",
+  "department",
+  "position",
+  "status",
+  "hireDate",
+  "isManager",
+  "managerId",
+  "projectId",
+] as const
+
+export const EMPLOYEE_FIELD_ALIASES = {
+  departmentId: "department",
+  positionId: "position",
+} as const
+
+export const EMPLOYEE_CODE_FIELD_MAP = {
+  EMAIL_ALREADY_EXISTS: "email",
+} as const
+
+export interface EmailCheckState {
+  email: string
+  isUnique: boolean
+}
+
+/**
+ * Menghitung status keunikan email yang bebas race/stale state:
+ * hasil cek asinkron hanya berlaku jika alamat emailnya persis sama dengan input saat ini.
+ */
+export function resolveEmailUniquenessState(params: {
+  currentEmail: string
+  initialEmail?: string | null
+  debouncedEmail: string
+  checkingEmail: string | null
+  checkResult: EmailCheckState | null
+}): {
+  isSameAsInitialEmail: boolean
+  isEmailFormatValid: boolean
+  isCheckingEmail: boolean
+  isEmailUnique: boolean | null
+} {
+  const normalizedCurrent = params.currentEmail.trim().toLowerCase()
+  const normalizedInitial = (params.initialEmail ?? "").trim().toLowerCase()
+  const normalizedDebounced = params.debouncedEmail.trim().toLowerCase()
+
+  const isSameAsInitialEmail = Boolean(normalizedInitial && normalizedCurrent === normalizedInitial)
+  const isEmailFormatValid = EMAIL_CHECK_FORMAT_REGEX.test(normalizedCurrent)
+  const isCheckingEmail =
+    !isSameAsInitialEmail &&
+    isEmailFormatValid &&
+    params.checkingEmail === normalizedDebounced &&
+    normalizedDebounced === normalizedCurrent
+
+  const isEmailUnique = isSameAsInitialEmail
+    ? true
+    : isEmailFormatValid && params.checkResult?.email === normalizedCurrent
+      ? params.checkResult.isUnique
+      : null
+
+  return {
+    isSameAsInitialEmail,
+    isEmailFormatValid,
+    isCheckingEmail,
+    isEmailUnique,
+  }
+}
 
 export interface EmployeeFormProps {
   /**
@@ -98,8 +170,13 @@ export function EmployeeForm({
     }
   }, [initialData])
 
+  const formSchema = React.useMemo(
+    () => createEmployeeFormSchema(initialData?.id),
+    [initialData?.id],
+  )
+
   const form = useForm<EmployeeFormInput, unknown, EmployeeFormValues>({
-    resolver: zodResolver(employeeFormSchema),
+    resolver: zodResolver(formSchema),
     defaultValues,
     mode: "onTouched",
     reValidateMode: "onChange",
@@ -118,44 +195,57 @@ export function EmployeeForm({
     return ALL_EMPLOYEE_POSITIONS
   }, [selectedDepartment])
 
-  // Pantau input email untuk validasi asinkron dengan debounce
+  // Pantau input email untuk validasi asinkron dengan debounce & guard race/stale state
   const currentEmail = useWatch({
     control: form.control,
     name: "email",
   })
-  const debouncedEmail = useDebounce(currentEmail?.trim(), 400)
-  const [isCheckingEmail, setIsCheckingEmail] = React.useState(false)
-  const [asyncUniqueResult, setAsyncUniqueResult] = React.useState<boolean | null>(null)
+  const normalizedCurrentEmail = (currentEmail ?? "").trim().toLowerCase()
+  const debouncedEmail = useDebounce(normalizedCurrentEmail, 400)
+  const [checkingEmail, setCheckingEmail] = React.useState<string | null>(null)
+  const [emailCheckState, setEmailCheckState] = React.useState<EmailCheckState | null>(null)
+  const emailCheckRequestIdRef = React.useRef(0)
 
-  const isEmailFormatValid = Boolean(
-    debouncedEmail && debouncedEmail.includes("@") && debouncedEmail.includes("."),
-  )
-  const isSameAsInitialEmail = Boolean(
-    initialData?.email &&
-    debouncedEmail &&
-    initialData.email.trim().toLowerCase() === debouncedEmail.toLowerCase(),
-  )
-
-  const isEmailUnique = isSameAsInitialEmail ? true : isEmailFormatValid ? asyncUniqueResult : null
+  const { isSameAsInitialEmail, isCheckingEmail, isEmailUnique } = resolveEmailUniquenessState({
+    currentEmail: normalizedCurrentEmail,
+    initialEmail: initialData?.email,
+    debouncedEmail,
+    checkingEmail,
+    checkResult: emailCheckState,
+  })
+  const isDebouncedFormatValid = EMAIL_CHECK_FORMAT_REGEX.test(debouncedEmail)
 
   React.useEffect(() => {
-    if (!isEmailFormatValid || isSameAsInitialEmail) {
-      if (isSameAsInitialEmail && form.formState.errors.email?.type === "manual") {
-        form.clearErrors("email")
-      }
+    if (
+      form.formState.errors.email?.type === "manual" &&
+      (isSameAsInitialEmail || emailCheckState?.email !== normalizedCurrentEmail)
+    ) {
+      form.clearErrors("email")
+    }
+  }, [emailCheckState?.email, form, isSameAsInitialEmail, normalizedCurrentEmail])
+
+  React.useEffect(() => {
+    if (!isDebouncedFormatValid || isSameAsInitialEmail) {
+      emailCheckRequestIdRef.current += 1
       return
     }
 
     const controller = new AbortController()
+    const targetEmail = debouncedEmail
+    const requestId = ++emailCheckRequestIdRef.current
 
     Promise.resolve().then(() => {
-      if (controller.signal.aborted) return
-      setIsCheckingEmail(true)
+      if (controller.signal.aborted || requestId !== emailCheckRequestIdRef.current) return
+      setCheckingEmail(targetEmail)
 
-      checkEmployeeEmailUnique(debouncedEmail, initialData?.id, { signal: controller.signal })
+      checkEmployeeEmailUnique(targetEmail, initialData?.id, { signal: controller.signal })
         .then((unique) => {
-          if (controller.signal.aborted) return
-          setAsyncUniqueResult(unique)
+          if (controller.signal.aborted || requestId !== emailCheckRequestIdRef.current) return
+          setEmailCheckState({ email: targetEmail, isUnique: unique })
+
+          const latestEmail = (form.getValues("email") ?? "").trim().toLowerCase()
+          if (latestEmail !== targetEmail) return
+
           if (!unique) {
             form.setError("email", {
               type: "manual",
@@ -176,8 +266,8 @@ export function EmployeeForm({
           // Abaikan error jaringan lainnya saat async check agar tidak memblokir pengetikan
         })
         .finally(() => {
-          if (!controller.signal.aborted) {
-            setIsCheckingEmail(false)
+          if (!controller.signal.aborted && requestId === emailCheckRequestIdRef.current) {
+            setCheckingEmail((prev) => (prev === targetEmail ? null : prev))
           }
         })
     })
@@ -185,10 +275,10 @@ export function EmployeeForm({
     return () => {
       controller.abort()
     }
-  }, [debouncedEmail, initialData?.id, isSameAsInitialEmail, isEmailFormatValid, form])
+  }, [debouncedEmail, initialData?.id, isSameAsInitialEmail, isDebouncedFormatValid, form])
 
   const handleValid = async (values: EmployeeFormValues) => {
-    // Jika hasil pemeriksaan menunjukkan email duplikat, cegah submit
+    // Jika hasil pemeriksaan untuk email aktif saat ini menunjukkan duplikat, cegah submit
     if (isEmailUnique === false) {
       form.setError("email", {
         type: "manual",
@@ -200,23 +290,22 @@ export function EmployeeForm({
     try {
       await onSubmit(values)
     } catch (err) {
-      if (
-        err instanceof ApiError &&
-        (err.status === 409 ||
-          (typeof err.data === "object" &&
-            err.data &&
-            "error" in err.data &&
-            (err.data as { error: { code: string } }).error?.code === "EMAIL_ALREADY_EXISTS"))
-      ) {
-        form.setError("email", {
-          type: "manual",
-          message: "Email sudah digunakan oleh karyawan lain",
-        })
-      }
-      toast.error("Gagal Menyimpan Data Karyawan", {
-        description:
-          err instanceof Error ? err.message : "Terjadi kesalahan pada sistem saat menyimpan data.",
+      const mapping = applyServerValidationErrors(err, form.setError, {
+        allowedFields: EMPLOYEE_FORM_FIELDS,
+        fieldAliases: EMPLOYEE_FIELD_ALIASES,
+        codeFieldMap: EMPLOYEE_CODE_FIELD_MAP,
       })
+
+      if (mapping.mappedCount === 0 || mapping.unmappedMessages.length > 0) {
+        const description =
+          mapping.unmappedMessages.length > 0
+            ? mapping.unmappedMessages.join(" ")
+            : err instanceof Error
+              ? err.message
+              : "Terjadi kesalahan pada sistem saat menyimpan data."
+
+        toast.error("Gagal Menyimpan Data Karyawan", { description })
+      }
     }
   }
 
@@ -526,7 +615,7 @@ export function EmployeeForm({
                       disabled={isSubmitting}
                     />
                   </FormControl>
-                  <FormDescription>ID pegawai atasan langsung</FormDescription>
+                  <FormDescription>ID numerik pegawai atasan langsung</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

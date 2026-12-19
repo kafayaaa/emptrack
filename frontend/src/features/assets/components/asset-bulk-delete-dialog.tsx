@@ -89,6 +89,7 @@ export function AssetBulkDeleteDialog({
   const handleConfirmDelete = React.useCallback(
     async (e: React.MouseEvent<HTMLButtonElement>) => {
       e.preventDefault()
+      if (isPending || assetIds.length === 0) return
       try {
         await mutateAsync(assetIds)
         setIsOpen(false)
@@ -96,7 +97,7 @@ export function AssetBulkDeleteDialog({
         // Rollback dan notifikasi kegagalan ditangani di hook useBulkDeleteAssets
       }
     },
-    [assetIds, mutateAsync, setIsOpen],
+    [assetIds, isPending, mutateAsync, setIsOpen],
   )
 
   const count = assetIds.length
@@ -132,12 +133,12 @@ export function AssetBulkDeleteDialog({
             <AlertTriangle className="size-6" aria-hidden="true" />
           </AlertDialogMedia>
 
-          <AlertDialogTitle>Hapus {count} Aset Terpilih?</AlertDialogTitle>
+          <AlertDialogTitle>Arsipkan {count} Aset Terpilih?</AlertDialogTitle>
           <AlertDialogDescription>
-            Apakah Anda yakin ingin menghapus{" "}
+            Apakah Anda yakin ingin mengarsipkan{" "}
             <span className="font-semibold text-foreground">{count} data aset</span> yang telah
-            dipilih? Seluruh record inventaris dan relasi penugasan hardware ini akan dihapus secara
-            permanen. Tindakan ini tidak dapat dibatalkan.
+            dipilih? Proses berjalan dalam satu transaksi atomik (soft-delete). Jika ada aset yang
+            masih ditugaskan, seluruh pengarsipan akan dibatalkan.
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -150,7 +151,7 @@ export function AssetBulkDeleteDialog({
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5 font-medium text-foreground">
                 <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden="true" />
-                Menghapus aset...
+                Mengarsipkan aset...
               </span>
               <span className="font-mono text-[11px] font-semibold text-foreground">
                 {progress.current} / {progress.total} ({progress.percentage}%)
@@ -170,7 +171,7 @@ export function AssetBulkDeleteDialog({
             data-testid="confirm-bulk-delete-asset-button"
           >
             {isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
-            {isPending ? "Memproses..." : `Hapus ${count} Aset`}
+            {isPending ? "Memproses..." : `Arsipkan ${count} Aset`}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

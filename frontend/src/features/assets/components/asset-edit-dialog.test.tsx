@@ -1,17 +1,30 @@
 import React from "react"
-import { describe, it, expect, vi } from "vitest"
+import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { AssetEditDialog } from "./asset-edit-dialog"
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { AssetForm } from "./asset-form"
 import type { Asset } from "../types"
 
+const mockUseUpdateAsset = vi.fn()
+const mockMutateAsync = vi.fn()
+const mockSetIsOpen = vi.fn()
+
 vi.mock("../hooks/use-update-asset", () => ({
-  useUpdateAsset: () => ({
-    mutateAsync: vi.fn(),
-    isPending: false,
-  }),
+  useUpdateAsset: (...args: unknown[]) => mockUseUpdateAsset(...args),
 }))
+
+vi.mock("@/hooks/use-controllable-state", () => ({
+  useControllableState: () => [true, mockSetIsOpen],
+}))
+
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>()
+  return {
+    ...actual,
+    useCallback: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+  }
+})
 
 vi.mock("@/features/employees/hooks/use-employees", () => ({
   useEmployees: () => ({
@@ -21,6 +34,13 @@ vi.mock("@/features/employees/hooks/use-employees", () => ({
 }))
 
 describe("AssetEditDialog component (EMPTRACK-91)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseUpdateAsset.mockReturnValue({
+      mutateAsync: mockMutateAsync,
+      isPending: false,
+    })
+  })
   const dummyAsset: Asset = {
     id: "ast-99",
     assetTag: "AST-00099",
@@ -78,5 +98,49 @@ describe("AssetEditDialog component (EMPTRACK-91)", () => {
     expect(html).toContain('value="U3223QE"')
     expect(html).toContain('value="SN-DEL-32"')
     expect(html).toContain("Simpan Perubahan")
+  })
+
+  it("keeps dialog open and rethrows error when mutateAsync rejects, and blocks close while isPending", async () => {
+    const serverError = new Error("422 Validation failed")
+    mockMutateAsync.mockRejectedValueOnce(serverError)
+
+    let capturedOnSubmit: ((values: unknown) => Promise<void>) | undefined
+
+    const dialogEl = AssetEditDialog({ asset: dummyAsset })
+    const findFormOnSubmit = (node: unknown): void => {
+      if (!React.isValidElement(node)) return
+      if (node.type === AssetForm) {
+        capturedOnSubmit = (node.props as { onSubmit?: (values: unknown) => Promise<void> })
+          .onSubmit
+        return
+      }
+      const children = (node.props as { children?: React.ReactNode }).children
+      React.Children.forEach(children, findFormOnSubmit)
+    }
+    findFormOnSubmit(dialogEl)
+
+    expect(mockUseUpdateAsset).toHaveBeenCalledWith(dummyAsset.id, {
+      suppressErrorToast: true,
+    })
+    expect(capturedOnSubmit).toBeDefined()
+    await expect(capturedOnSubmit!({})).rejects.toThrow("422 Validation failed")
+    expect(mockSetIsOpen).not.toHaveBeenCalledWith(false)
+
+    // When mutation succeeds, dialog closes after awaiting mutateAsync
+    mockMutateAsync.mockResolvedValueOnce(dummyAsset)
+    await capturedOnSubmit!({})
+    expect(mockSetIsOpen).toHaveBeenCalledWith(false)
+
+    // When isPending is true, attempting to close is blocked
+    mockSetIsOpen.mockClear()
+    mockUseUpdateAsset.mockReturnValue({
+      mutateAsync: mockMutateAsync,
+      isPending: true,
+    })
+    const pendingEl = AssetEditDialog({ asset: dummyAsset })
+    const onOpenChange = (pendingEl.props as { onOpenChange?: (open: boolean) => void })
+      .onOpenChange
+    onOpenChange?.(false)
+    expect(mockSetIsOpen).not.toHaveBeenCalled()
   })
 })

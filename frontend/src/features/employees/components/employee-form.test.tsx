@@ -1,7 +1,7 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
-import { EmployeeForm } from "./employee-form"
+import { EmployeeForm, resolveEmailUniquenessState } from "./employee-form"
 import type { Employee } from "../types"
 
 vi.mock("../api/employees.api", () => ({
@@ -99,5 +99,49 @@ describe("EmployeeForm component", () => {
     const html = renderToStaticMarkup(<EmployeeForm onSubmit={vi.fn()} />)
     expect(html).toContain('name="email"')
     expect(html).toContain('type="email"')
+  })
+
+  it("prevents stale or out-of-order check-email results from leaking to a different email", () => {
+    // Email lama sudah dicek tidak unik, user mengetik email baru sebelum debounce selesai
+    const staleTaken = resolveEmailUniquenessState({
+      currentEmail: "baru@perusahaan.com",
+      debouncedEmail: "lama@perusahaan.com",
+      checkingEmail: "lama@perusahaan.com",
+      checkResult: { email: "lama@perusahaan.com", isUnique: false },
+    })
+    expect(staleTaken.isEmailUnique).toBeNull()
+    expect(staleTaken.isCheckingEmail).toBe(false)
+
+    // Email lama tersedia, user mengubah input menjadi email baru yang belum dicek
+    const staleAvailable = resolveEmailUniquenessState({
+      currentEmail: "duplikat@perusahaan.com",
+      debouncedEmail: "duplikat@perusahaan.com",
+      checkingEmail: "duplikat@perusahaan.com",
+      checkResult: { email: "lama@perusahaan.com", isUnique: true },
+    })
+    expect(staleAvailable.isEmailUnique).toBeNull()
+    expect(staleAvailable.isCheckingEmail).toBe(true)
+
+    // Saat hasil cocok dengan input aktif saat ini, nilai akurat dikembalikan
+    const matchedTaken = resolveEmailUniquenessState({
+      currentEmail: "DUP@perusahaan.com",
+      debouncedEmail: "dup@perusahaan.com",
+      checkingEmail: null,
+      checkResult: { email: "dup@perusahaan.com", isUnique: false },
+    })
+    expect(matchedTaken.isEmailUnique).toBe(false)
+    expect(matchedTaken.isCheckingEmail).toBe(false)
+
+    // Pada mode edit, email sama dengan initialEmail dianggap unik tanpa cek jaringan
+    const sameInitial = resolveEmailUniquenessState({
+      currentEmail: "siti.rahma@perusahaan.com",
+      initialEmail: "siti.rahma@perusahaan.com",
+      debouncedEmail: "siti.rahma@perusahaan.com",
+      checkingEmail: "siti.rahma@perusahaan.com",
+      checkResult: { email: "other@perusahaan.com", isUnique: false },
+    })
+    expect(sameInitial.isSameAsInitialEmail).toBe(true)
+    expect(sameInitial.isEmailUnique).toBe(true)
+    expect(sameInitial.isCheckingEmail).toBe(false)
   })
 })

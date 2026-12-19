@@ -40,7 +40,21 @@ import {
   type AssetFormInput,
 } from "../schema/asset-form.schema"
 import { useEmployees } from "@/features/employees/hooks/use-employees"
+import { applyServerValidationErrors } from "@/lib/form"
 import type { Asset } from "../types"
+
+export const ASSET_FORM_FIELDS = [
+  "assetTag",
+  "name",
+  "category",
+  "model",
+  "serialNumber",
+  "status",
+  "purchaseDate",
+  "purchaseCost",
+  "assignedToId",
+  "notes",
+] as const
 
 export interface AssetFormProps {
   /**
@@ -125,10 +139,20 @@ export function AssetForm({
     try {
       await onSubmit(values)
     } catch (err) {
-      toast.error("Gagal Menyimpan Data Aset", {
-        description:
-          err instanceof Error ? err.message : "Terjadi kesalahan sistem saat menyimpan data aset.",
+      const mapping = applyServerValidationErrors(err, form.setError, {
+        allowedFields: ASSET_FORM_FIELDS,
       })
+
+      if (mapping.mappedCount === 0 || mapping.unmappedMessages.length > 0) {
+        const description =
+          mapping.unmappedMessages.length > 0
+            ? mapping.unmappedMessages.join(" ")
+            : err instanceof Error
+              ? err.message
+              : "Terjadi kesalahan sistem saat menyimpan data aset."
+
+        toast.error("Gagal Menyimpan Data Aset", { description })
+      }
     }
   }
 
@@ -401,7 +425,7 @@ export function AssetForm({
                     <Input
                       type="number"
                       min={0}
-                      step={10000}
+                      step={1}
                       placeholder="0"
                       disabled={isSubmitting}
                       value={
@@ -409,7 +433,15 @@ export function AssetForm({
                           ? field.value
                           : 0
                       }
-                      onChange={(e) => field.onChange(e.target.valueAsNumber || 0)}
+                      onChange={(e) => {
+                        const raw = e.target.value
+                        if (raw === "") {
+                          field.onChange(0)
+                          return
+                        }
+                        const parsed = Number(raw)
+                        field.onChange(Number.isNaN(parsed) ? raw : parsed)
+                      }}
                     />
                   </FormControl>
                   <FormMessage />

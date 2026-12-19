@@ -54,7 +54,17 @@ export function EmployeeCreateDialog({
     onChange: setControlledOpen,
   })
 
-  const { mutateAsync, isPending } = useCreateEmployee()
+  const { mutateAsync, isPending } = useCreateEmployee({
+    suppressErrorToast: true,
+  })
+
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (isPending && !nextOpen) return
+      setIsOpen(nextOpen)
+    },
+    [isPending, setIsOpen],
+  )
 
   const handleSubmit = React.useCallback(
     async (values: EmployeeFormValues) => {
@@ -66,7 +76,7 @@ export function EmployeeCreateDialog({
   )
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
           trigger ? (
@@ -81,6 +91,7 @@ export function EmployeeCreateDialog({
       />
 
       <DialogContent
+        showCloseButton={!isPending}
         className={cn("max-h-[90vh] w-full max-w-2xl overflow-hidden p-0 sm:max-w-2xl", className)}
       >
         <div className="flex max-h-[90vh] flex-col">
@@ -95,7 +106,9 @@ export function EmployeeCreateDialog({
           <div className="flex-1 overflow-y-auto px-6 py-4">
             <EmployeeForm
               onSubmit={handleSubmit}
-              onCancel={() => setIsOpen(false)}
+              onCancel={() => {
+                if (!isPending) setIsOpen(false)
+              }}
               isSubmitting={isPending}
             />
           </div>

@@ -73,9 +73,18 @@ export function EmployeeDeleteDialog({
     redirectToIndex,
   })
 
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (isPending && !nextOpen) return
+      setIsOpen(nextOpen)
+    },
+    [isPending, setIsOpen],
+  )
+
   const handleConfirmDelete = React.useCallback(
     async (e: React.MouseEvent<HTMLButtonElement>) => {
       e.preventDefault()
+      if (isPending) return
       try {
         await mutateAsync(employee.id)
         setIsOpen(false)
@@ -83,11 +92,11 @@ export function EmployeeDeleteDialog({
         // Error telah ditangani dan dinotifikasikan via toast oleh useDeleteEmployee
       }
     },
-    [employee.id, mutateAsync, setIsOpen],
+    [employee.id, isPending, mutateAsync, setIsOpen],
   )
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
+    <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger
         render={
           trigger ? (
@@ -111,12 +120,13 @@ export function EmployeeDeleteDialog({
           <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20">
             <Trash2 className="size-6" aria-hidden="true" />
           </AlertDialogMedia>
-          <AlertDialogTitle>Hapus Data Karyawan</AlertDialogTitle>
+          <AlertDialogTitle>Arsipkan Data Karyawan</AlertDialogTitle>
           <AlertDialogDescription>
-            Apakah Anda yakin ingin menghapus data karyawan{" "}
+            Apakah Anda yakin ingin mengarsipkan data karyawan{" "}
             <strong className="font-semibold text-foreground">{employee.fullName}</strong> (
-            <span className="font-mono">{employee.employeeNumber}</span>)? Tindakan ini bersifat
-            permanen dan data tidak dapat dipulihkan.
+            <span className="font-mono">{employee.employeeNumber}</span>)? Data karyawan akan
+            diarsipkan (soft-delete), akun terkait akan dinonaktifkan, dan aset yang sedang dipinjam
+            akan otomatis dikembalikan ke inventaris.
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -131,10 +141,10 @@ export function EmployeeDeleteDialog({
             {isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                <span>Menghapus...</span>
+                <span>Mengarsipkan...</span>
               </>
             ) : (
-              <span>Ya, Hapus Karyawan</span>
+              <span>Ya, Arsipkan Karyawan</span>
             )}
           </AlertDialogAction>
         </AlertDialogFooter>

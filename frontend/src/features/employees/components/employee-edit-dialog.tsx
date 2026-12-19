@@ -59,24 +59,29 @@ export function EmployeeEditDialog({
     onChange: setControlledOpen,
   })
 
-  const { mutateAsync, isPending } = useUpdateEmployee(employee.id)
+  const { mutateAsync, isPending } = useUpdateEmployee(employee.id, {
+    suppressErrorToast: true,
+  })
+
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (isPending && !nextOpen) return
+      setIsOpen(nextOpen)
+    },
+    [isPending, setIsOpen],
+  )
 
   const handleSubmit = React.useCallback(
     async (values: EmployeeFormValues) => {
       if (isPending) return
-      // Tutup modal seketika untuk memberikan feedback responsif instan (optimistic UI)
+      await mutateAsync(values)
       setIsOpen(false)
-      try {
-        await mutateAsync(values)
-      } catch {
-        // Error, rollback, dan toast error ditangani oleh hook useUpdateEmployee
-      }
     },
     [isPending, mutateAsync, setIsOpen],
   )
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
           trigger ? (
@@ -96,6 +101,7 @@ export function EmployeeEditDialog({
       />
 
       <DialogContent
+        showCloseButton={!isPending}
         className={cn("max-h-[90vh] w-full max-w-2xl overflow-hidden p-0 sm:max-w-2xl", className)}
       >
         <div className="flex max-h-[90vh] flex-col">
@@ -111,7 +117,9 @@ export function EmployeeEditDialog({
             <EmployeeForm
               initialData={employee}
               onSubmit={handleSubmit}
-              onCancel={() => setIsOpen(false)}
+              onCancel={() => {
+                if (!isPending) setIsOpen(false)
+              }}
               isSubmitting={isPending}
             />
           </div>

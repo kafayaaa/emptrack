@@ -1,19 +1,39 @@
 import React from "react"
-import { describe, it, expect, vi } from "vitest"
+import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { EmployeeEditDialog } from "./employee-edit-dialog"
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { EmployeeForm } from "./employee-form"
 import type { Employee } from "../types"
 
+const mockUseUpdateEmployee = vi.fn()
+const mockMutateAsync = vi.fn()
+const mockSetIsOpen = vi.fn()
+
 vi.mock("../hooks/use-update-employee", () => ({
-  useUpdateEmployee: () => ({
-    mutateAsync: vi.fn(),
-    isPending: false,
-  }),
+  useUpdateEmployee: (...args: unknown[]) => mockUseUpdateEmployee(...args),
 }))
 
+vi.mock("@/hooks/use-controllable-state", () => ({
+  useControllableState: () => [true, mockSetIsOpen],
+}))
+
+vi.mock("react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react")>()
+  return {
+    ...actual,
+    useCallback: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+  }
+})
+
 describe("EmployeeEditDialog component", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseUpdateEmployee.mockReturnValue({
+      mutateAsync: mockMutateAsync,
+      isPending: false,
+    })
+  })
   const dummyEmployee: Employee = {
     id: "emp-99",
     employeeNumber: "EMP-00099",
@@ -72,5 +92,54 @@ describe("EmployeeEditDialog component", () => {
     expect(html).toContain('value="EMP-00099"')
     expect(html).toContain('value="rendra.kusuma@perusahaan.com"')
     expect(html).toContain("Simpan Perubahan")
+  })
+
+  it("keeps dialog open and rethrows error when mutateAsync rejects, and blocks close while isPending", async () => {
+    const serverError = new Error("422 Validation failed")
+    mockMutateAsync.mockRejectedValueOnce(serverError)
+
+    let capturedOnSubmit: ((values: unknown) => Promise<void>) | undefined
+    let capturedOnOpenChange: ((open: boolean) => void) | undefined
+
+    const dialogEl = EmployeeEditDialog({ employee: dummyEmployee })
+    capturedOnOpenChange = (dialogEl.props as { onOpenChange?: (open: boolean) => void })
+      .onOpenChange
+
+    // Traverse JSX element tree returned by EmployeeEditDialog to capture EmployeeForm onSubmit
+    const findFormOnSubmit = (node: unknown): void => {
+      if (!React.isValidElement(node)) return
+      if (node.type === EmployeeForm) {
+        capturedOnSubmit = (node.props as { onSubmit?: (values: unknown) => Promise<void> })
+          .onSubmit
+        return
+      }
+      const children = (node.props as { children?: React.ReactNode }).children
+      React.Children.forEach(children, findFormOnSubmit)
+    }
+    findFormOnSubmit(dialogEl)
+
+    expect(mockUseUpdateEmployee).toHaveBeenCalledWith(dummyEmployee.id, {
+      suppressErrorToast: true,
+    })
+    expect(capturedOnSubmit).toBeDefined()
+    await expect(capturedOnSubmit!({})).rejects.toThrow("422 Validation failed")
+    expect(mockSetIsOpen).not.toHaveBeenCalledWith(false)
+
+    // When mutation succeeds, dialog closes after awaiting mutateAsync
+    mockMutateAsync.mockResolvedValueOnce(dummyEmployee)
+    await capturedOnSubmit!({})
+    expect(mockSetIsOpen).toHaveBeenCalledWith(false)
+
+    // When isPending is true, attempting to close is blocked
+    mockSetIsOpen.mockClear()
+    mockUseUpdateEmployee.mockReturnValue({
+      mutateAsync: mockMutateAsync,
+      isPending: true,
+    })
+    const pendingEl = EmployeeEditDialog({ employee: dummyEmployee })
+    capturedOnOpenChange = (pendingEl.props as { onOpenChange?: (open: boolean) => void })
+      .onOpenChange
+    capturedOnOpenChange?.(false)
+    expect(mockSetIsOpen).not.toHaveBeenCalled()
   })
 })

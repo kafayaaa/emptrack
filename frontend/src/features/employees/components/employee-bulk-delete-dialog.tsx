@@ -89,7 +89,7 @@ export function EmployeeBulkDeleteDialog({
   const handleConfirmDelete = React.useCallback(
     async (e: React.MouseEvent<HTMLButtonElement>) => {
       e.preventDefault()
-      if (employeeIds.length === 0) return
+      if (isPending || employeeIds.length === 0) return
 
       try {
         await mutateAsync(employeeIds)
@@ -99,7 +99,7 @@ export function EmployeeBulkDeleteDialog({
         // Error telah ditangani dan dinotifikasikan via toast oleh useBulkDeleteEmployees
       }
     },
-    [employeeIds, mutateAsync, resetProgress, setIsOpen],
+    [employeeIds, isPending, mutateAsync, resetProgress, setIsOpen],
   )
 
   const count = employeeIds.length
@@ -137,17 +137,17 @@ export function EmployeeBulkDeleteDialog({
             )}
           </AlertDialogMedia>
           <AlertDialogTitle>
-            {isPending ? "Menghapus Karyawan..." : "Hapus Karyawan Terpilih"}
+            {isPending ? "Mengarsipkan Karyawan..." : "Arsipkan Karyawan Terpilih"}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {isPending ? (
-              "Mohon tunggu, sistem sedang memproses penghapusan karyawan terpilih..."
+              "Mohon tunggu, sistem sedang memproses pengarsipan karyawan terpilih..."
             ) : (
               <>
-                Apakah Anda yakin ingin menghapus{" "}
+                Apakah Anda yakin ingin mengarsipkan{" "}
                 <strong className="font-semibold text-foreground">{count} karyawan terpilih</strong>
-                ? Tindakan ini bersifat permanen dan data yang dihapus tidak dapat dipulihkan
-                kembali.
+                ? Proses berjalan dalam satu transaksi atomik (soft-delete): akun terkait akan
+                dinonaktifkan dan aset yang sedang dipinjam akan otomatis dikembalikan.
               </>
             )}
           </AlertDialogDescription>
@@ -158,7 +158,7 @@ export function EmployeeBulkDeleteDialog({
           <div className="space-y-2 py-2" data-slot="bulk-delete-progress">
             <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
               <span>
-                Menghapus {progress.current} dari {progress.total} karyawan...
+                Mengarsipkan {progress.current} dari {progress.total} karyawan...
               </span>
               <span className="font-semibold text-foreground">{progress.percentage}%</span>
             </div>
@@ -177,12 +177,10 @@ export function EmployeeBulkDeleteDialog({
             {isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                <span>
-                  Menghapus ({progress.current}/{progress.total})...
-                </span>
+                <span>Mengarsipkan...</span>
               </>
             ) : (
-              <span>Ya, Hapus ({count}) Karyawan</span>
+              <span>Ya, Arsipkan ({count}) Karyawan</span>
             )}
           </AlertDialogAction>
         </AlertDialogFooter>
