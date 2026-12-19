@@ -37,6 +37,14 @@ export interface AssetEditDialogProps {
    */
   onOpenChange?: (open: boolean) => void
   /**
+   * Callback opsional untuk menutup dialog edit dan membuka dialog penugasan aset.
+   */
+  onRequestAssign?: () => void
+  /**
+   * Callback opsional untuk menutup dialog edit dan membuka dialog pengembalian aset.
+   */
+  onRequestReturn?: () => void
+  /**
    * CSS class tambahan untuk dialog content.
    */
   className?: string
@@ -51,6 +59,8 @@ export function AssetEditDialog({
   trigger,
   open: controlledOpen,
   onOpenChange: setControlledOpen,
+  onRequestAssign,
+  onRequestReturn,
   className,
 }: AssetEditDialogProps) {
   const [isOpen, setIsOpen] = useControllableState({
@@ -79,6 +89,18 @@ export function AssetEditDialog({
     },
     [isPending, mutateAsync, setIsOpen],
   )
+
+  const handleRequestAssign = React.useCallback(() => {
+    if (isPending) return
+    setIsOpen(false)
+    onRequestAssign?.()
+  }, [isPending, onRequestAssign, setIsOpen])
+
+  const handleRequestReturn = React.useCallback(() => {
+    if (isPending) return
+    setIsOpen(false)
+    onRequestReturn?.()
+  }, [isPending, onRequestReturn, setIsOpen])
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
@@ -120,6 +142,8 @@ export function AssetEditDialog({
             onCancel={() => {
               if (!isPending) setIsOpen(false)
             }}
+            onRequestAssign={onRequestAssign ? handleRequestAssign : undefined}
+            onRequestReturn={onRequestReturn ? handleRequestReturn : undefined}
             isSubmitting={isPending}
           />
         </div>

@@ -16,6 +16,18 @@ vi.mock("./asset-delete-dialog", () => ({
   AssetDeleteDialog: () => <button>Hapus Aset</button>,
 }))
 
+vi.mock("./asset-assign-dialog", () => ({
+  AssetAssignDialog: () => <button>Tugaskan Aset Ini</button>,
+}))
+
+vi.mock("./asset-return-dialog", () => ({
+  AssetReturnDialog: () => <button>Kembalikan Aset</button>,
+}))
+
+vi.mock("./asset-assignment-history", () => ({
+  AssetAssignmentHistory: () => <div data-testid="asset-assignment-history-mock" />,
+}))
+
 const sampleAsset: Asset = {
   id: "ast-1",
   assetTag: "AST-00001",

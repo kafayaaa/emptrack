@@ -128,6 +128,81 @@ export const jsonServerAssetListSchema = z.object({
 export type JsonServerAssetList = z.infer<typeof jsonServerAssetListSchema>
 
 /**
+ * Schema ID fleksibel untuk snapshot JSONB lama (seeder integer) maupun baru (Action string).
+ */
+const snapshotIdSchema = z.union([z.string(), z.number()]).transform(String)
+
+export const assetAssignmentEmployeeSnapshotSchema = z.object({
+  id: snapshotIdSchema,
+  employeeNumber: z.string(),
+  fullName: z.string(),
+  department: z.string(),
+  position: z.string(),
+  email: z.string().optional(),
+})
+
+export type AssetAssignmentEmployeeSnapshot = z.infer<typeof assetAssignmentEmployeeSnapshotSchema>
+
+export const assetAssignmentAssetSnapshotSchema = z.object({
+  id: snapshotIdSchema,
+  assetTag: z.string(),
+  name: z.string(),
+  category: z.string(),
+  model: z.string(),
+  serialNumber: z.string(),
+})
+
+export type AssetAssignmentAssetSnapshot = z.infer<typeof assetAssignmentAssetSnapshotSchema>
+
+export const assetAssignmentActorSnapshotSchema = z.object({
+  id: snapshotIdSchema,
+  name: z.string(),
+  email: z.string().optional(),
+})
+
+export type AssetAssignmentActorSnapshot = z.infer<typeof assetAssignmentActorSnapshotSchema>
+
+/**
+ * Schema riwayat penugasan aset (asset_assignments) beserta JSONB snapshots (EMPTRACK-194).
+ */
+export const assetAssignmentSchema = z.object({
+  id: z.string(),
+  assetId: z.string(),
+  employeeId: z.string(),
+  assignedById: z.string().nullable().optional(),
+  assignedAt: z.string(),
+  returnedAt: z.string().nullable().optional(),
+  employeeSnapshot: assetAssignmentEmployeeSnapshotSchema,
+  assetSnapshot: assetAssignmentAssetSnapshotSchema,
+  assignedBySnapshot: assetAssignmentActorSnapshotSchema.nullable().optional(),
+  notes: z.string().nullable().optional(),
+  returnNotes: z.string().nullable().optional(),
+  createdAt: z.string().nullable().optional(),
+})
+
+export type AssetAssignment = z.infer<typeof assetAssignmentSchema>
+
+export const assetHistoryQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+})
+
+export type AssetHistoryQuery = z.infer<typeof assetHistoryQuerySchema>
+export type AssetHistoryInputQuery = z.input<typeof assetHistoryQuerySchema>
+
+export const assetHistoryResponseSchema = z.object({
+  data: z.array(assetAssignmentSchema),
+  meta: z.object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    total: z.number().int().nonnegative(),
+    totalPages: z.number().int().nonnegative(),
+  }),
+})
+
+export type AssetHistoryResponse = z.infer<typeof assetHistoryResponseSchema>
+
+/**
  * Kontrak response list data aset yang dikonsumsi oleh frontend.
  */
 export type AssetListResponse = {

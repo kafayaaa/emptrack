@@ -28,6 +28,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatDate } from "@/lib/date"
 import { formatCurrency } from "./columns"
 import { AssetStatusBadge } from "./asset-status-badge"
+import { AssetAssignmentHistory } from "./asset-assignment-history"
 import type { Asset, AssetCategory } from "../types"
 import { usePrefetchEmployee } from "@/features/employees/hooks"
 import { Can, PERMISSIONS, useAuth } from "@/features/auth"
@@ -36,6 +37,14 @@ const AssetEditDialog = dynamic(() => import("./asset-edit-dialog").then((m) => 
 
 const AssetDeleteDialog = dynamic(() =>
   import("./asset-delete-dialog").then((m) => m.AssetDeleteDialog),
+)
+
+const AssetAssignDialog = dynamic(() =>
+  import("./asset-assign-dialog").then((m) => m.AssetAssignDialog),
+)
+
+const AssetReturnDialog = dynamic(() =>
+  import("./asset-return-dialog").then((m) => m.AssetReturnDialog),
 )
 
 export interface AssetDetailViewProps {
@@ -68,12 +77,18 @@ function getInitials(name?: string | null): string {
  * Menyajikan informasi spesifikasi, relasi penugasan karyawan, dan lifecycle hardware.
  */
 export function AssetDetailView({ asset }: AssetDetailViewProps) {
-  const { user, isEmployeeSelfScoped } = useAuth()
+  const { user, hasPermission, isEmployeeSelfScoped } = useAuth()
   const { prefetchEmployee } = usePrefetchEmployee()
+  const [isAssignOpen, setIsAssignOpen] = React.useState(false)
+  const [isReturnOpen, setIsReturnOpen] = React.useState(false)
   const assigned = asset.assignedTo
   const assignedId = asset.assignedToId
   const canLinkAssignedEmployee =
     Boolean(assignedId) && (!isEmployeeSelfScoped || user.employeeId === assignedId)
+  const isAvailable = asset.status === "available"
+  const isAssigned = asset.status === "assigned"
+  const canAssignAsset = isAvailable && hasPermission(PERMISSIONS.assetsAssign)
+  const canReturnAsset = isAssigned && hasPermission(PERMISSIONS.assetsReturn)
 
   return (
     <div data-testid="asset-detail-view" className="flex flex-col gap-6">
@@ -120,6 +135,8 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
             <Can permission={PERMISSIONS.assetsUpdate}>
               <AssetEditDialog
                 asset={asset}
+                onRequestAssign={canAssignAsset ? () => setIsAssignOpen(true) : undefined}
+                onRequestReturn={canReturnAsset ? () => setIsReturnOpen(true) : undefined}
                 trigger={
                   <Button
                     variant="outline"
@@ -314,15 +331,40 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                     </div>
                   </div>
 
-                  {canLinkAssignedEmployee && assignedId && (
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canLinkAssignedEmployee && assignedId && (
                       <Link href={`/employees/${assignedId}`}>
                         <Button variant="outline" size="sm" className="w-full text-xs sm:w-auto">
                           {isEmployeeSelfScoped ? "Buka Data Saya" : "Buka Profil Karyawan"}
                         </Button>
                       </Link>
-                    </div>
-                  )}
+                    )}
+                    {isAssigned && (
+                      <Can permission={PERMISSIONS.assetsReturn}>
+                        <AssetReturnDialog
+                          asset={asset}
+                          open={isReturnOpen}
+                          onOpenChange={setIsReturnOpen}
+                        />
+                      </Can>
+                    )}
+                  </div>
+                </div>
+              ) : isAssigned ? (
+                <div
+                  data-testid="asset-assigned-info"
+                  className="flex flex-col items-center justify-center gap-3 rounded-lg border border-primary/20 bg-primary/5 p-6 text-center"
+                >
+                  <p className="text-sm font-medium text-foreground">
+                    Aset sedang berstatus Assigned
+                  </p>
+                  <Can permission={PERMISSIONS.assetsReturn}>
+                    <AssetReturnDialog
+                      asset={asset}
+                      open={isReturnOpen}
+                      onOpenChange={setIsReturnOpen}
+                    />
+                  </Can>
                 </div>
               ) : (
                 <div
@@ -334,30 +376,27 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                   </div>
                   <div className="flex flex-col gap-1">
                     <p className="text-sm font-medium text-foreground">
-                      Aset Belum Ditugaskan (Available)
+                      {isAvailable
+                        ? "Aset Belum Ditugaskan (Available)"
+                        : `Aset Tidak Tersedia untuk Penugasan (${asset.status === "maintenance" ? "Maintenance" : "Retired"})`}
                     </p>
                     <p className="max-w-md text-xs text-muted-foreground">
-                      Aset ini saat ini berada di pool inventaris dan siap dialokasikan kepada
-                      karyawan yang membutuhkan.
+                      {isAvailable
+                        ? "Aset ini saat ini berada di pool inventaris dan siap dialokasikan kepada karyawan aktif."
+                        : "Ubah status aset menjadi Available terlebih dahulu sebelum menugaskan perangkat ini kepada karyawan."}
                     </p>
                   </div>
-                  <Can permission={PERMISSIONS.assetsAssign}>
-                    <div className="mt-3">
-                      <AssetEditDialog
-                        asset={asset}
-                        trigger={
-                          <Button
-                            size="sm"
-                            className="gap-1.5 text-xs"
-                            data-testid="asset-assign-button"
-                          >
-                            <UserCheck className="size-3.5" />
-                            <span>Tugaskan Aset Ini</span>
-                          </Button>
-                        }
-                      />
-                    </div>
-                  </Can>
+                  {isAvailable && (
+                    <Can permission={PERMISSIONS.assetsAssign}>
+                      <div className="mt-3">
+                        <AssetAssignDialog
+                          asset={asset}
+                          open={isAssignOpen}
+                          onOpenChange={setIsAssignOpen}
+                        />
+                      </div>
+                    </Can>
+                  )}
                 </div>
               )}
             </CardContent>
@@ -365,7 +404,7 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
         </TabsContent>
 
         {/* Tab 3: Status & Siklus */}
-        <TabsContent value="lifecycle" keepMounted className="mt-0">
+        <TabsContent value="lifecycle" keepMounted className="mt-0 space-y-4">
           <Card className="flex flex-col gap-4 p-4 shadow-2xs sm:p-5">
             <CardHeader className="flex flex-row items-center gap-2 border-b border-border/60 p-0 pb-3">
               <RotateCcw className="size-4 text-primary" aria-hidden="true" />
@@ -408,6 +447,8 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
               </div>
             </CardContent>
           </Card>
+
+          <AssetAssignmentHistory assetId={asset.id} />
         </TabsContent>
       </Tabs>
     </div>

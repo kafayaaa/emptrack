@@ -18,6 +18,30 @@ vi.mock("./asset-delete-dialog", () => ({
   ),
 }))
 
+vi.mock("./asset-assign-dialog", () => ({
+  AssetAssignDialog: () => (
+    <button type="button" data-testid="asset-assign-button">
+      Tugaskan Aset Ini
+    </button>
+  ),
+}))
+
+vi.mock("./asset-return-dialog", () => ({
+  AssetReturnDialog: () => (
+    <button type="button" data-testid="asset-return-button">
+      Kembalikan Aset
+    </button>
+  ),
+}))
+
+vi.mock("./asset-assignment-history", () => ({
+  AssetAssignmentHistory: ({ assetId }: { assetId: string }) => (
+    <div data-testid="asset-assignment-history-mock" data-asset-id={assetId}>
+      Riwayat Penugasan
+    </div>
+  ),
+}))
+
 describe("AssetDetailView component (EMPTRACK-92)", () => {
   const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
   const dummyAsset: Asset = {
@@ -110,6 +134,47 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
 
     expect(html).toContain('data-testid="asset-unassigned-info"')
     expect(html).toContain("Aset Belum Ditugaskan (Available)")
+    expect(html).toContain('data-testid="asset-assign-button"')
     expect(html).toContain("Tugaskan Aset Ini")
+    expect(html).not.toContain('data-testid="asset-return-button"')
+    expect(html).toContain('data-testid="asset-assignment-history-mock"')
+  })
+
+  it("merender tombol Kembalikan Aset saat status assigned dan menyembunyikannya untuk role tanpa assets.return", () => {
+    const inventoryUser = createTestUser(ROLE_NAMES.InventoryStaff)
+    const hrUser = createTestUser(ROLE_NAMES.HrStaff)
+
+    const inventoryHtml = renderToStaticMarkup(
+      <AuthProvider user={inventoryUser}>
+        <AssetDetailView asset={dummyAsset} />
+      </AuthProvider>,
+    )
+    expect(inventoryHtml).toContain('data-testid="asset-return-button"')
+    expect(inventoryHtml).toContain("Kembalikan Aset")
+    expect(inventoryHtml).toContain('data-testid="asset-assignment-history-mock"')
+
+    const hrHtml = renderToStaticMarkup(
+      <AuthProvider user={hrUser}>
+        <AssetDetailView asset={dummyAsset} />
+      </AuthProvider>,
+    )
+    expect(hrHtml).not.toContain('data-testid="asset-return-button"')
+  })
+
+  it("tidak merender tombol Tugaskan Aset untuk aset maintenance atau retired", () => {
+    const maintenanceAsset: Asset = {
+      ...dummyAsset,
+      status: "maintenance",
+      assignedToId: null,
+      assignedTo: null,
+    }
+
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <AssetDetailView asset={maintenanceAsset} />
+      </AuthProvider>,
+    )
+    expect(html).not.toContain('data-testid="asset-assign-button"')
+    expect(html).not.toContain('data-testid="asset-return-button"')
   })
 })
