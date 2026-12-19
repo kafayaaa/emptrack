@@ -45,6 +45,14 @@ vi.mock("./employee-delete-dialog", () => ({
   ),
 }))
 
+vi.mock("@/features/approvals/components/approval-request-dialog", () => ({
+  ApprovalRequestDialog: ({ trigger }: { trigger?: React.ReactNode }) => (
+    <div data-testid="approval-request-dialog-mock">
+      {trigger || <button>Ajukan Approval</button>}
+    </div>
+  ),
+}))
+
 const mockEmployee: Employee = {
   id: "1",
   employeeNumber: "EMP-00001",
