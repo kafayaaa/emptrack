@@ -1,7 +1,12 @@
-import { NextResponse, type NextRequest } from "next/server"
+import { type NextRequest } from "next/server"
 import { z } from "zod"
 import { isEmployeeEmailUniqueServer } from "@/features/employees/api/employees.server"
-import { bffErrorResponse, handleLaravelException, requireServerAuthToken } from "@/lib/bff-proxy"
+import {
+  bffErrorResponse,
+  bffPrivateResponse,
+  handleLaravelException,
+  requireServerAuthToken,
+} from "@/lib/bff-proxy"
 
 const checkEmailQuerySchema = z.object({
   email: z.string().trim().email("Format email tidak valid."),
@@ -35,14 +40,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const isUnique = await isEmployeeEmailUniqueServer(email, excludeId, auth.token)
-    return NextResponse.json(
-      { isUnique },
-      {
-        headers: {
-          "Cache-Control": "no-store",
-        },
-      },
-    )
+    return await bffPrivateResponse({ isUnique })
   } catch (error) {
     return handleLaravelException(error)
   }

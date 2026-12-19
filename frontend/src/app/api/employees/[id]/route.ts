@@ -1,10 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server"
+import { type NextRequest } from "next/server"
 import { z } from "zod"
 import { laravelEmployeeItemSchema } from "@/features/employees/schema/employee.schema"
 import { employeeFormSchema } from "@/features/employees/schema/employee-form.schema"
 import { isEmployeeEmailUniqueServer } from "@/features/employees/api/employees.server"
 import {
   bffErrorResponse,
+  bffPrivateResponse,
   fetchLaravelBackend,
   handleLaravelException,
   handleLaravelUpstreamFailure,
@@ -45,11 +46,7 @@ export async function GET(_request: NextRequest, segmentData: { params: Promise<
       return bffErrorResponse(502, "UPSTREAM_INVALID", "Format data backend tidak sesuai.")
     }
 
-    return NextResponse.json(parsed.data.data, {
-      headers: {
-        "Cache-Control": "private, max-age=60, stale-while-revalidate=120",
-      },
-    })
+    return await bffPrivateResponse(parsed.data.data)
   } catch (error) {
     return handleLaravelException(error)
   }
@@ -128,7 +125,7 @@ export async function PATCH(
       )
     }
 
-    return NextResponse.json(validated.data.data, { status: 200 })
+    return await bffPrivateResponse(validated.data.data, { status: 200 })
   } catch (error) {
     return handleLaravelException(error)
   }
@@ -168,7 +165,7 @@ export async function DELETE(
       })
     }
 
-    return NextResponse.json(
+    return await bffPrivateResponse(
       { success: true, message: "Karyawan berhasil dihapus." },
       { status: 200 },
     )

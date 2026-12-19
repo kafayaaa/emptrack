@@ -1,6 +1,11 @@
-import { NextResponse } from "next/server"
 import { getDashboardSummaryServer } from "@/features/dashboard/api/dashboard.server"
-import { bffErrorResponse, requireServerAuthToken } from "@/lib/bff-proxy"
+import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
+import {
+  bffErrorResponse,
+  bffPrivateResponse,
+  handleLaravelException,
+  requireServerAuthToken,
+} from "@/lib/bff-proxy"
 
 export async function GET() {
   const auth = await requireServerAuthToken()
@@ -10,13 +15,11 @@ export async function GET() {
 
   try {
     const summary = await getDashboardSummaryServer(auth.token)
-
-    return NextResponse.json(summary, {
-      headers: {
-        "Cache-Control": "private, max-age=60, stale-while-revalidate=120",
-      },
-    })
-  } catch {
+    return await bffPrivateResponse(summary)
+  } catch (error) {
+    if (error instanceof ServerAuthError || error instanceof ServerUpstreamError) {
+      return handleLaravelException(error)
+    }
     return bffErrorResponse(500, "DASHBOARD_ERROR", "Gagal memuat ringkasan data dashboard.")
   }
 }

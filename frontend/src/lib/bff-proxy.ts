@@ -3,10 +3,14 @@ import { NextResponse } from "next/server"
 import { serverEnv } from "@/env.server"
 import { AUTH_CACHE_CONTROL_HEADER } from "@/lib/auth-cookie"
 import {
+  ServerAuthError,
+  ServerUpstreamError,
   clearAuthCookie,
   extractUpstreamError,
+  getServerAuthActivityCookie,
   getServerAuthToken,
   isAbortOrTimeoutError,
+  touchAuthActivityCookie,
   upstreamAuthHeaders,
 } from "@/lib/auth-server"
 
@@ -27,9 +31,27 @@ export function bffErrorResponse(
     },
     {
       status,
-      ...(headers ? { headers } : {}),
+      headers: {
+        "Cache-Control": AUTH_CACHE_CONTROL_HEADER,
+        ...headers,
+      },
     },
   )
+}
+
+export async function bffPrivateResponse<T>(
+  body: T,
+  init?: Omit<ResponseInit, "headers"> & { headers?: Record<string, string> },
+): Promise<NextResponse> {
+  const response = NextResponse.json(body, {
+    ...init,
+    headers: {
+      "Cache-Control": AUTH_CACHE_CONTROL_HEADER,
+      ...init?.headers,
+    },
+  })
+  touchAuthActivityCookie(response, await getServerAuthActivityCookie())
+  return response
 }
 
 export async function requireServerAuthToken(): Promise<
@@ -42,8 +64,6 @@ export async function requireServerAuthToken(): Promise<
       401,
       "UNAUTHENTICATED",
       "Sesi autentikasi tidak ditemukan atau sudah berakhir.",
-      undefined,
-      { "Cache-Control": AUTH_CACHE_CONTROL_HEADER },
     )
     clearAuthCookie(response)
     return { response }
@@ -57,18 +77,18 @@ interface FetchLaravelOptions {
   method?: string
   body?: unknown
   timeoutMs?: number
-  revalidate?: number
 }
 
 export async function fetchLaravelBackend(
   pathOrUrl: string | URL,
-  { token, method = "GET", body, timeoutMs = 5000, revalidate }: FetchLaravelOptions,
+  { token, method = "GET", body, timeoutMs = 5000 }: FetchLaravelOptions,
 ): Promise<Response> {
   const url = pathOrUrl instanceof URL ? pathOrUrl : new URL(pathOrUrl, serverEnv.BACKEND_URL)
 
+  // Selalu no-store agar Data Cache Next.js tidak pernah membagikan respons antar pengguna.
   return fetch(url, {
     method,
-    ...(revalidate !== undefined ? { next: { revalidate } } : { cache: "no-store" }),
+    cache: "no-store",
     signal: AbortSignal.timeout(timeoutMs),
     headers: {
       ...upstreamAuthHeaders(token),
@@ -112,6 +132,16 @@ export async function handleLaravelUpstreamFailure(
 }
 
 export function handleLaravelException(error: unknown): NextResponse {
+  if (error instanceof ServerAuthError) {
+    const response = bffErrorResponse(401, "UNAUTHENTICATED", error.message)
+    clearAuthCookie(response)
+    return response
+  }
+
+  if (error instanceof ServerUpstreamError) {
+    return bffErrorResponse(error.status, error.code, error.message, error.details)
+  }
+
   if (isAbortOrTimeoutError(error)) {
     return bffErrorResponse(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons.")
   }

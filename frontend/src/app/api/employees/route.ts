@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server"
+import { type NextRequest } from "next/server"
 import { z } from "zod"
 import { serverEnv } from "@/env.server"
 import {
@@ -11,6 +11,7 @@ import { employeeFormSchema } from "@/features/employees/schema/employee-form.sc
 import { isEmployeeEmailUniqueServer } from "@/features/employees/api/employees.server"
 import {
   bffErrorResponse,
+  bffPrivateResponse,
   fetchLaravelBackend,
   handleLaravelException,
   handleLaravelUpstreamFailure,
@@ -70,11 +71,7 @@ export async function GET(request: NextRequest) {
     }
 
     const body: EmployeeListResponse = { data, meta }
-    return NextResponse.json(body, {
-      headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate",
-      },
-    })
+    return await bffPrivateResponse(body)
   } catch (error) {
     return handleLaravelException(error)
   }
@@ -137,7 +134,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    return NextResponse.json(validatedData.data.data, { status: 201 })
+    return await bffPrivateResponse(validatedData.data.data, { status: 201 })
   } catch (error) {
     return handleLaravelException(error)
   }
