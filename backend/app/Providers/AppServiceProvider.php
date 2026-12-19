@@ -60,6 +60,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ApprovalRequest::class, ApprovalRequestPolicy::class);
 
         Gate::before(function ($user, string $ability): ?bool {
+            if ($user instanceof User && ! $user->is_active) {
+                return false;
+            }
+
             if ($user instanceof User && $user->hasRole(RoleName::SuperAdmin->value)) {
                 return true;
             }
@@ -90,8 +94,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
-        RateLimiter::for('login', function (Request $request): Limit {
-            return Limit::perMinute(5)->by($request->ip());
+        RateLimiter::for('login', function (Request $request): array {
+            $email = mb_strtolower(trim((string) $request->input('email', '')));
+            $ip = (string) ($request->ip() ?? 'unknown');
+
+            return [
+                Limit::perMinute(5)->by("login:{$ip}:{$email}"),
+                Limit::perMinute(30)->by("login-ip:{$ip}"),
+            ];
         });
     }
 }
