@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\SqlLike;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function (): void {
@@ -46,9 +47,11 @@ test('non-numeric route parameters return 404 instead of 500 on guarded resource
 ]);
 
 test('sql like helper escapes wildcard characters and picks driver-appropriate operator', function () {
+    $expectedOperator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
+
     expect(SqlLike::escape('100%_match\\test'))->toBe('100\\%\\_match\\\\test')
         ->and(SqlLike::containsPattern('a%b_c\\d'))->toBe('%a\\%b\\_c\\\\d%')
-        ->and(SqlLike::operator())->toBe('like');
+        ->and(SqlLike::operator())->toBe($expectedOperator);
 });
 
 test('search endpoints escape LIKE wildcards so literal percent and underscore do not match everything', function () {
