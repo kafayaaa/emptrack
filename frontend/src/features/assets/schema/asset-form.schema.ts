@@ -55,12 +55,17 @@ export const baseAssetFormSchema = z.object({
     ),
   purchaseCost: z.coerce
     .number({ error: "Biaya pembelian harus berupa angka" })
+    .int("Biaya pembelian harus berupa bilangan bulat")
     .min(0, "Biaya pembelian tidak boleh negatif")
     .max(1_000_000_000_000, "Biaya pembelian maksimal Rp 1 triliun"),
   assignedToId: z
     .string()
     .trim()
-    .max(50, "ID Karyawan penerima maksimal 50 karakter")
+    .max(20, "ID Karyawan penerima maksimal 20 digit")
+    .refine(
+      (val) => !val || /^[1-9]\d*$/.test(val),
+      "ID Karyawan penerima harus berupa angka positif",
+    )
     .nullable()
     .optional(),
   notes: z
@@ -93,7 +98,23 @@ export const assetFormSchema = baseAssetFormSchema.refine(
   },
 )
 
-export const patchAssetFormSchema = baseAssetFormSchema.partial()
+export const patchAssetFormSchema = baseAssetFormSchema.partial().superRefine((data, ctx) => {
+  if (data.status === "assigned" && data.assignedToId !== undefined && !data.assignedToId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["assignedToId"],
+      message: "Aset dengan status 'assigned' wajib memiliki karyawan penerima",
+    })
+  }
+
+  if (data.status !== undefined && data.status !== "assigned" && Boolean(data.assignedToId)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["assignedToId"],
+      message: "Karyawan penerima harus kosong jika status aset bukan 'assigned'",
+    })
+  }
+})
 
 export type AssetFormValues = z.infer<typeof assetFormSchema>
 export type AssetFormInput = z.input<typeof assetFormSchema>

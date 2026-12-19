@@ -89,9 +89,11 @@ export const assetListQuerySchema = z.object({
   assignedToId: z
     .string()
     .trim()
-    .max(50, "assignedToId maksimal 50 karakter")
+    .max(20, "assignedToId maksimal 20 digit")
     .optional()
-    .transform((val) => (val === "" ? undefined : val)),
+    .transform((val) => (val === "" ? undefined : val))
+    .refine((val) => !val || /^[1-9]\d*$/.test(val), "assignedToId harus berupa angka positif"),
+  isAssigned: z.enum(["true", "false"]).optional(),
 })
 
 export type AssetListQuery = z.infer<typeof assetListQuerySchema>
