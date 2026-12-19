@@ -73,9 +73,18 @@ export function AssetDeleteDialog({
     redirectToIndex,
   })
 
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (isPending && !nextOpen) return
+      setIsOpen(nextOpen)
+    },
+    [isPending, setIsOpen],
+  )
+
   const handleConfirmDelete = React.useCallback(
     async (e: React.MouseEvent<HTMLButtonElement>) => {
       e.preventDefault()
+      if (isPending) return
       try {
         await mutateAsync(asset.id)
         setIsOpen(false)
@@ -83,11 +92,11 @@ export function AssetDeleteDialog({
         // Rollback dan notifikasi toast kegagalan ditangani di dalam hook useDeleteAsset
       }
     },
-    [asset.id, mutateAsync, setIsOpen],
+    [asset.id, isPending, mutateAsync, setIsOpen],
   )
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
+    <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger
         render={
           trigger ? (
@@ -116,12 +125,13 @@ export function AssetDeleteDialog({
             <Trash2 className="size-6" aria-hidden="true" />
           </AlertDialogMedia>
 
-          <AlertDialogTitle>Hapus Data Aset</AlertDialogTitle>
+          <AlertDialogTitle>Arsipkan Data Aset</AlertDialogTitle>
           <AlertDialogDescription>
-            Apakah Anda yakin ingin menghapus data aset{" "}
+            Apakah Anda yakin ingin mengarsipkan data aset{" "}
             <span className="font-semibold text-foreground">&quot;{asset.name}&quot;</span> (
-            <span className="font-mono font-medium text-foreground">{asset.assetTag}</span>)?
-            Tindakan ini bersifat permanen dan data inventaris akan dihapus dari sistem.
+            <span className="font-mono font-medium text-foreground">{asset.assetTag}</span>)? Data
+            aset akan diarsipkan (soft-delete) dari daftar inventaris aktif. Aset yang sedang
+            ditugaskan harus dikembalikan terlebih dahulu sebelum diarsipkan.
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -135,7 +145,7 @@ export function AssetDeleteDialog({
             data-testid="confirm-delete-asset-button"
           >
             {isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
-            {isPending ? "Menghapus..." : "Hapus Aset"}
+            {isPending ? "Mengarsipkan..." : "Arsipkan Aset"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

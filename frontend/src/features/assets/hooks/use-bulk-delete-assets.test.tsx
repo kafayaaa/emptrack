@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
   useBulkDeleteAssets,
@@ -8,6 +8,7 @@ import {
 } from "./use-bulk-delete-assets"
 import * as apiModule from "../api/assets.api"
 import { assetKeys } from "../api/assets.api"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { AssetListResponse } from "../schema/asset.schema"
 import type { Asset } from "../types"
 
@@ -54,10 +55,11 @@ vi.mock("sonner", () => ({
   },
 }))
 
-describe("useBulkDeleteAssets (EMPTRACK-93)", () => {
+describe("useBulkDeleteAssets (atomic - EMPTRACK-193)", () => {
   const mockCancelQueries = vi.fn().mockResolvedValue(undefined)
   const mockInvalidateQueries = vi.fn().mockResolvedValue(undefined)
   const mockRemoveQueries = vi.fn()
+  const mockGetQueryData = vi.fn()
   const mockGetQueriesData = vi.fn()
   const mockSetQueryData = vi.fn()
   const mockSetQueriesData = vi.fn()
@@ -65,7 +67,7 @@ describe("useBulkDeleteAssets (EMPTRACK-93)", () => {
   const mockMutateAsync = vi.fn()
 
   const dummyAsset1: Asset = {
-    id: "ast-1",
+    id: "1",
     assetTag: "AST-00001",
     name: "MacBook Pro 16",
     category: "Laptop",
@@ -78,7 +80,7 @@ describe("useBulkDeleteAssets (EMPTRACK-93)", () => {
   }
 
   const dummyAsset2: Asset = {
-    id: "ast-2",
+    id: "2",
     assetTag: "AST-00002",
     name: "Dell Monitor",
     category: "Monitor",
@@ -101,6 +103,7 @@ describe("useBulkDeleteAssets (EMPTRACK-93)", () => {
       cancelQueries: mockCancelQueries,
       invalidateQueries: mockInvalidateQueries,
       removeQueries: mockRemoveQueries,
+      getQueryData: mockGetQueryData,
       getQueriesData: mockGetQueriesData,
       setQueryData: mockSetQueryData,
       setQueriesData: mockSetQueriesData,
@@ -126,137 +129,87 @@ describe("useBulkDeleteAssets (EMPTRACK-93)", () => {
     expect(typeof hook.resetProgress).toBe("function")
   })
 
-  it("mutationFn handles empty array correctly", async () => {
+  it("mutationFn handles empty array without calling API", async () => {
+    const bulkSpy = vi.spyOn(apiModule, "bulkDeleteAssets")
     useBulkDeleteAssets()
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
 
     const result = await mutationConfig.mutationFn([])
-    expect(result).toEqual({ successfulIds: [], failedIds: [], total: 0 })
+    expect(bulkSpy).not.toHaveBeenCalled()
+    expect(result).toEqual({ successfulIds: [], failedIds: [], total: 0, deletedCount: 0 })
+    bulkSpy.mockRestore()
   })
 
-  it("mutationFn executes deletion with worker concurrency and progress", async () => {
-    const deleteSpy = vi.spyOn(apiModule, "deleteAsset").mockResolvedValue(undefined)
+  it("mutationFn executes single atomic POST bulk-delete request", async () => {
+    const bulkSpy = vi
+      .spyOn(apiModule, "bulkDeleteAssets")
+      .mockResolvedValue({ success: true, deletedCount: 2 })
 
     useBulkDeleteAssets()
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
 
-    const result = await mutationConfig.mutationFn(["ast-1", "ast-2"])
+    const result = await mutationConfig.mutationFn(["1", "2"])
 
-    expect(deleteSpy).toHaveBeenCalledWith("ast-1")
-    expect(deleteSpy).toHaveBeenCalledWith("ast-2")
+    expect(bulkSpy).toHaveBeenCalledTimes(1)
+    expect(bulkSpy).toHaveBeenCalledWith(["1", "2"])
     expect(result).toEqual({
-      successfulIds: ["ast-1", "ast-2"],
+      successfulIds: ["1", "2"],
       failedIds: [],
       total: 2,
+      deletedCount: 2,
     })
 
-    deleteSpy.mockRestore()
+    bulkSpy.mockRestore()
   })
 
-  it("mutationFn handles partial failure correctly", async () => {
-    const deleteSpy = vi.spyOn(apiModule, "deleteAsset").mockImplementation(async (id: string) => {
-      if (id === "ast-2") throw new Error("Server error")
+  it("onMutate snapshots lists and detail caches before optimistic removal", async () => {
+    mockGetQueryData.mockImplementation((key: QueryKey) => {
+      if (key[2] === "1") return dummyAsset1
+      if (key[2] === "2") return dummyAsset2
+      return undefined
     })
+    mockGetQueriesData.mockReturnValue([[assetKeys.lists(), dummyListResponse]])
 
     useBulkDeleteAssets()
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
 
-    const result = await mutationConfig.mutationFn(["ast-1", "ast-2"])
+    const context = await mutationConfig.onMutate(["1", "2"])
 
-    expect(result.successfulIds).toEqual(["ast-1"])
-    expect(result.failedIds).toEqual(["ast-2"])
-    expect(result.total).toBe(2)
-
-    deleteSpy.mockRestore()
-  })
-
-  it("mutationFn throws if all items fail", async () => {
-    const deleteSpy = vi
-      .spyOn(apiModule, "deleteAsset")
-      .mockRejectedValue(new Error("Network failed"))
-
-    useBulkDeleteAssets()
-    const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
-
-    await expect(mutationConfig.mutationFn(["ast-1", "ast-2"])).rejects.toThrow(
-      "Semua proses penghapusan aset terpilih mengalami kegagalan.",
-    )
-
-    deleteSpy.mockRestore()
-  })
-
-  it("onMutate optimistically removes deleted IDs and snapshots cache", async () => {
-    mockGetQueriesData.mockImplementation(() => [[assetKeys.lists(), dummyListResponse]])
-
-    useBulkDeleteAssets()
-    const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
-
-    const context = (await mutationConfig.onMutate([
-      "ast-1",
-      "ast-2",
-    ])) as BulkDeleteAssetMutationContext
-
-    expect(mockCancelQueries).toHaveBeenCalledWith({
-      queryKey: assetKeys.lists(),
-    })
-    expect(mockCancelQueries).toHaveBeenCalledWith({
-      queryKey: assetKeys.detail("ast-1"),
-    })
-    expect(mockCancelQueries).toHaveBeenCalledWith({
-      queryKey: assetKeys.detail("ast-2"),
-    })
     expect(context.previousLists).toBeDefined()
-    expect(mockRemoveQueries).toHaveBeenCalledWith({
-      queryKey: assetKeys.detail("ast-1"),
-    })
-    expect(mockRemoveQueries).toHaveBeenCalledWith({
-      queryKey: assetKeys.detail("ast-2"),
-    })
+    expect(context.previousDetails).toEqual([
+      ["1", dummyAsset1],
+      ["2", dummyAsset2],
+    ])
+    expect(mockRemoveQueries).toHaveBeenCalledWith({ queryKey: assetKeys.detail("1") })
+    expect(mockRemoveQueries).toHaveBeenCalledWith({ queryKey: assetKeys.detail("2") })
   })
 
-  it("onSuccess shows toast with count and calls options.onSuccess", () => {
-    const onSuccessOption = vi.fn()
-    useBulkDeleteAssets({ onSuccess: onSuccessOption })
-    const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
-
-    const result: BulkDeleteAssetResult = {
-      successfulIds: ["ast-1", "ast-2"],
-      failedIds: [],
-      total: 2,
-    }
-
-    mutationConfig.onSuccess(result, ["ast-1", "ast-2"], undefined)
-
-    expect(toast.success).toHaveBeenCalledWith(
-      "Aset Berhasil Dihapus",
-      expect.objectContaining({
-        description: expect.stringContaining("2 aset terpilih"),
-      }),
-    )
-    expect(onSuccessOption).toHaveBeenCalledWith(result)
-  })
-
-  it("onSuccess shows warning toast for partial failure", () => {
+  it("onSuccess rolls back only failedIds for partial failure responses", () => {
     useBulkDeleteAssets()
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
 
-    const result: BulkDeleteAssetResult = {
-      successfulIds: ["ast-1"],
-      failedIds: ["ast-2"],
-      total: 2,
+    const listQueryKey = assetKeys.list({ page: 1 })
+    const context: BulkDeleteAssetMutationContext = {
+      previousLists: [[listQueryKey, dummyListResponse]],
+      previousDetails: [
+        ["1", dummyAsset1],
+        ["2", dummyAsset2],
+      ],
     }
 
-    mutationConfig.onSuccess(result, ["ast-1", "ast-2"], undefined)
-
-    expect(toast.warning).toHaveBeenCalledWith(
-      "Sebagian Aset Gagal Dihapus",
-      expect.objectContaining({
-        description: expect.stringContaining("1 berhasil dihapus, 1 gagal"),
-      }),
+    mutationConfig.onSuccess(
+      { successfulIds: ["1"], failedIds: ["2"], total: 2 },
+      ["1", "2"],
+      context,
     )
+
+    expect(mockSetQueryData).toHaveBeenCalledWith(listQueryKey, dummyListResponse)
+    expect(mockSetQueryData).toHaveBeenCalledWith(assetKeys.detail("2"), dummyAsset2)
+    expect(mockSetQueryData).not.toHaveBeenCalledWith(assetKeys.detail("1"), dummyAsset1)
+    expect(toast.warning).toHaveBeenCalled()
   })
 
-  it("onError restores previous cache on failure and triggers toast.error", () => {
+  it("onError restores lists and detail cache snapshots on atomic failure", () => {
     const onErrorOption = vi.fn()
     useBulkDeleteAssets({ onError: onErrorOption })
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
@@ -264,31 +217,34 @@ describe("useBulkDeleteAssets (EMPTRACK-93)", () => {
     const listQueryKey = assetKeys.list({ page: 1 })
     const context: BulkDeleteAssetMutationContext = {
       previousLists: [[listQueryKey, dummyListResponse]],
+      previousDetails: [
+        ["1", dummyAsset1],
+        ["2", dummyAsset2],
+      ],
     }
 
-    const testError = new Error("Failed to delete")
-    mutationConfig.onError(testError, ["ast-1"], context)
+    const testError = new Error("Assigned asset conflict")
+    mutationConfig.onError(testError, ["1", "2"], context)
 
     expect(mockSetQueryData).toHaveBeenCalledWith(listQueryKey, dummyListResponse)
+    expect(mockSetQueryData).toHaveBeenCalledWith(assetKeys.detail("1"), dummyAsset1)
+    expect(mockSetQueryData).toHaveBeenCalledWith(assetKeys.detail("2"), dummyAsset2)
     expect(toast.error).toHaveBeenCalledWith(
-      "Gagal Menghapus Aset Terpilih",
-      expect.objectContaining({
-        description: "Failed to delete",
-      }),
+      "Gagal Mengarsipkan Aset Terpilih",
+      expect.objectContaining({ description: "Assigned asset conflict" }),
     )
     expect(onErrorOption).toHaveBeenCalledWith(testError)
   })
 
-  it("onSettled invalidates lists queries", async () => {
+  it("onSettled invalidates asset lists and dashboard summary", async () => {
     const onSettledOption = vi.fn()
     useBulkDeleteAssets({ onSettled: onSettledOption })
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
 
-    await mutationConfig.onSettled(undefined, null, ["ast-1"], undefined)
+    await mutationConfig.onSettled(undefined, null, ["1"], undefined)
 
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: assetKeys.lists(),
-    })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: assetKeys.lists() })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: dashboardKeys.summary() })
     expect(onSettledOption).toHaveBeenCalled()
   })
 })

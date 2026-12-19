@@ -4,7 +4,10 @@ import { toast } from "sonner"
 import { useCreateEmployee } from "./use-create-employee"
 import * as apiModule from "../api/employees.api"
 import { employeeKeys } from "../api/employees.api"
+import { assetKeys } from "@/features/assets/api/asset-keys"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { Employee } from "../types"
+import type { EmployeeListResponse } from "../schema/employee.schema"
 
 const mockPush = vi.fn()
 
@@ -32,6 +35,7 @@ vi.mock("sonner", () => ({
 
 describe("useCreateEmployee", () => {
   const mockInvalidateQueries = vi.fn().mockResolvedValue(undefined)
+  const mockGetQueriesData = vi.fn().mockReturnValue([])
   const mockSetQueryData = vi.fn()
   const mockSetQueriesData = vi.fn()
   const mockMutate = vi.fn()
@@ -56,6 +60,7 @@ describe("useCreateEmployee", () => {
     vi.clearAllMocks()
     vi.mocked(useQueryClient).mockReturnValue({
       invalidateQueries: mockInvalidateQueries,
+      getQueriesData: mockGetQueriesData,
       setQueryData: mockSetQueryData,
       setQueriesData: mockSetQueriesData,
     } as unknown as ReturnType<typeof useQueryClient>)
@@ -111,7 +116,30 @@ describe("useCreateEmployee", () => {
     expect(result).toEqual(dummyCreatedEmployee)
   })
 
-  it("mengisi cache detail (cache priming), menginvalidasi query list, dan memicu toast sukses dengan tombol aksi", async () => {
+  it("mengisi cache detail, hanya prepend ke page 1 tanpa filter, dan menginvalidasi list/asset/dashboard", async () => {
+    const unfilteredPage1Key = employeeKeys.list({ page: 1, pageSize: 2 })
+    const page2Key = employeeKeys.list({ page: 2, pageSize: 2 })
+    const filteredKey = employeeKeys.list({ page: 1, pageSize: 2, search: "Budi" })
+
+    const sampleList: EmployeeListResponse = {
+      data: [
+        { ...dummyCreatedEmployee, id: "emp-1" },
+        { ...dummyCreatedEmployee, id: "emp-2" },
+      ],
+      meta: { page: 1, pageSize: 2, total: 2, totalPages: 1 },
+    }
+
+    mockGetQueriesData.mockImplementation(({ queryKey }: { queryKey: readonly unknown[] }) => {
+      if (queryKey[1] === "list") {
+        return [
+          [unfilteredPage1Key, sampleList],
+          [page2Key, { ...sampleList, meta: { page: 2, pageSize: 2, total: 4, totalPages: 2 } }],
+          [filteredKey, sampleList],
+        ]
+      }
+      return []
+    })
+
     const onSuccessCallback = vi.fn()
     useCreateEmployee({ onSuccess: onSuccessCallback })
 
@@ -127,22 +155,29 @@ describe("useCreateEmployee", () => {
       dummyCreatedEmployee,
     )
 
-    // Instant update list queries
-    expect(mockSetQueriesData).toHaveBeenCalledWith(
-      { queryKey: employeeKeys.lists() },
-      expect.any(Function),
+    // Hanya prepend ke page 1 unfiltered & tetap menjaga pageSize
+    expect(mockSetQueryData).toHaveBeenCalledWith(
+      unfilteredPage1Key,
+      expect.objectContaining({
+        data: [dummyCreatedEmployee, sampleList.data[0]],
+        meta: expect.objectContaining({ total: 3, totalPages: 2 }),
+      }),
     )
-    expect(mockSetQueriesData).toHaveBeenCalledWith(
-      { queryKey: employeeKeys.infiniteLists() },
-      expect.any(Function),
-    )
+    expect(mockSetQueryData).not.toHaveBeenCalledWith(page2Key, expect.anything())
+    expect(mockSetQueryData).not.toHaveBeenCalledWith(filteredKey, expect.anything())
 
-    // Invalidation list queries
+    // Invalidation list queries, assetKeys, dan dashboard summary
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
       queryKey: employeeKeys.lists(),
     })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
       queryKey: employeeKeys.infiniteLists(),
+    })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: assetKeys.all,
+    })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: dashboardKeys.summary(),
     })
 
     // Toast notification
@@ -195,6 +230,21 @@ describe("useCreateEmployee", () => {
         description: "Koneksi gagal",
       }),
     )
+    expect(onErrorCallback).toHaveBeenCalledWith(testError)
+  })
+
+  it("menekan toast error di hook ketika suppressErrorToast bernilai true", () => {
+    const onErrorCallback = vi.fn()
+    useCreateEmployee({ onError: onErrorCallback, suppressErrorToast: true })
+
+    const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as {
+      onError: (error: Error) => void
+    }
+
+    const testError = new Error("Validasi gagal")
+    mutationConfig.onError(testError)
+
+    expect(toast.error).not.toHaveBeenCalled()
     expect(onErrorCallback).toHaveBeenCalledWith(testError)
   })
 })

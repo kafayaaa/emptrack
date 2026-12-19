@@ -170,12 +170,14 @@ describe("assetListQuerySchema", () => {
     expect(result.success).toBe(false)
   })
 
-  it("memvalidasi dan mensanitasi parameter assignedToId (EMPTRACK-110)", () => {
-    const valid = assetListQuerySchema.safeParse({ assignedToId: "  EMP-101  " })
+  it("memvalidasi dan mensanitasi parameter assignedToId dan isAssigned (EMPTRACK-110 / EMPTRACK-193)", () => {
+    const valid = assetListQuerySchema.safeParse({ assignedToId: "  101  " })
     expect(valid.success).toBe(true)
     if (valid.success) {
-      expect(valid.data.assignedToId).toBe("EMP-101")
+      expect(valid.data.assignedToId).toBe("101")
     }
+
+    expect(assetListQuerySchema.safeParse({ assignedToId: "EMP-101" }).success).toBe(false)
 
     const empty = assetListQuerySchema.safeParse({ assignedToId: "" })
     expect(empty.success).toBe(true)
@@ -183,8 +185,12 @@ describe("assetListQuerySchema", () => {
       expect(empty.data.assignedToId).toBeUndefined()
     }
 
-    const tooLong = assetListQuerySchema.safeParse({ assignedToId: "a".repeat(51) })
+    const tooLong = assetListQuerySchema.safeParse({ assignedToId: "1".repeat(21) })
     expect(tooLong.success).toBe(false)
+
+    expect(assetListQuerySchema.safeParse({ isAssigned: "true" }).success).toBe(true)
+    expect(assetListQuerySchema.safeParse({ isAssigned: "false" }).success).toBe(true)
+    expect(assetListQuerySchema.safeParse({ isAssigned: "invalid" }).success).toBe(false)
   })
 })
 

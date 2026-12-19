@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { deleteEmployee, employeeKeys, type DeleteEmployeeResponse } from "../api/employees.api"
+import { assetKeys } from "@/features/assets/api/asset-keys"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { Employee } from "../types"
 import {
   snapshotEmployeeLists,
@@ -119,8 +121,12 @@ export function useDeleteEmployee(options?: UseDeleteEmployeeOptions) {
       options?.onSuccess?.(data, id, context)
     },
     onSettled: async (data, error, id, context) => {
-      // Invalidate seluruh query list (paginated & infinite) agar tabel tersinkronisasi
-      await invalidateEmployeeLists(queryClient)
+      // Invalidate list karyawan, data aset (auto-return), dan KPI dashboard
+      await Promise.all([
+        invalidateEmployeeLists(queryClient),
+        queryClient.invalidateQueries({ queryKey: assetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.summary() }),
+      ])
 
       options?.onSettled?.(data, error, id, context)
     },

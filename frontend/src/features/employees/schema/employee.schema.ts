@@ -1,6 +1,21 @@
 import { z } from "zod"
 
-// Bentuk 1 employee persis seperti data seed di json-server.
+export const employeeProjectSummarySchema = z.object({
+  id: z.string(),
+  projectCode: z.string(),
+  name: z.string(),
+})
+
+export const employeeManagerSummarySchema = z.object({
+  id: z.string(),
+  employeeNumber: z.string(),
+  fullName: z.string(),
+})
+
+export type EmployeeProjectSummary = z.infer<typeof employeeProjectSummarySchema>
+export type EmployeeManagerSummary = z.infer<typeof employeeManagerSummarySchema>
+
+// Bentuk 1 employee sesuai EmployeeResource dari Laravel API v1.
 // Dipakai untuk memvalidasi response upstream DAN menurunkan tipe TypeScript.
 export const employeeSchema = z.object({
   id: z.string(),
@@ -15,6 +30,8 @@ export const employeeSchema = z.object({
   isManager: z.boolean(),
   managerId: z.string().nullable(), // manager teratas bernilai null
   projectId: z.string(),
+  project: employeeProjectSummarySchema.nullable().optional(),
+  manager: employeeManagerSummarySchema.nullable().optional(),
 })
 
 // Kolom yang BOLEH dipakai untuk sorting (whitelist).

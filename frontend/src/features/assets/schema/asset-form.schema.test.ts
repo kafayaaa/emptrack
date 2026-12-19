@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { assetFormSchema, type AssetFormValues } from "./asset-form.schema"
+import { assetFormSchema, patchAssetFormSchema, type AssetFormValues } from "./asset-form.schema"
 
 describe("assetFormSchema (EMPTRACK-86 / EMPTRACK-91)", () => {
   const validFormData: AssetFormValues = {
@@ -19,14 +19,49 @@ describe("assetFormSchema (EMPTRACK-86 / EMPTRACK-91)", () => {
     expect(result.success).toBe(true)
   })
 
-  it("berhasil memvalidasi form aset saat status assigned dan assignedToId terisi", () => {
+  it("berhasil memvalidasi form aset saat status assigned dan assignedToId numerik terisi", () => {
     const assignedForm = {
       ...validFormData,
       status: "assigned" as const,
-      assignedToId: "emp-55",
+      assignedToId: "55",
     }
     const result = assetFormSchema.safeParse(assignedForm)
     expect(result.success).toBe(true)
+  })
+
+  it("gagal validasi jika assignedToId bukan angka positif atau purchaseCost bukan bilangan bulat", () => {
+    expect(
+      assetFormSchema.safeParse({
+        ...validFormData,
+        status: "assigned" as const,
+        assignedToId: "emp-55",
+      }).success,
+    ).toBe(false)
+
+    const decimalCost = assetFormSchema.safeParse({
+      ...validFormData,
+      purchaseCost: 15000.5,
+    })
+    expect(decimalCost.success).toBe(false)
+    if (!decimalCost.success) {
+      expect(decimalCost.error.issues[0].message).toContain("bilangan bulat")
+    }
+  })
+
+  it("menerapkan validasi silang status dan assignedToId pada patchAssetFormSchema", () => {
+    expect(patchAssetFormSchema.safeParse({ status: "assigned", assignedToId: null }).success).toBe(
+      false,
+    )
+    expect(patchAssetFormSchema.safeParse({ status: "assigned", assignedToId: "" }).success).toBe(
+      false,
+    )
+    expect(
+      patchAssetFormSchema.safeParse({ status: "available", assignedToId: "12" }).success,
+    ).toBe(false)
+    expect(patchAssetFormSchema.safeParse({ status: "assigned", assignedToId: "12" }).success).toBe(
+      true,
+    )
+    expect(patchAssetFormSchema.safeParse({ notes: "Catatan baru" }).success).toBe(true)
   })
 
   it("gagal validasi jika status assigned namun assignedToId kosong atau null", () => {

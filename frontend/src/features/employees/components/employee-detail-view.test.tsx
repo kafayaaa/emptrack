@@ -58,6 +58,12 @@ const mockEmployee: Employee = {
   isManager: true,
   managerId: null,
   projectId: "1281",
+  project: {
+    id: "1281",
+    projectCode: "CORE-PLATFORM",
+    name: "Core Platform Redesign",
+  },
+  manager: null,
 }
 
 describe("EmployeeDetailSkeleton", () => {
@@ -107,12 +113,15 @@ describe("EmployeeDetailView", () => {
     // Semantic <time> element
     expect(html).toContain('<time dateTime="2017-01-18"')
 
-    // Content verification
+    // Content verification: real project object without hardcoded PRJ- prefix
     expect(html).toContain("EMP-00001")
     expect(html).toContain("Engineering")
     expect(html).toContain("Manager")
     expect(html).toContain("Active")
-    expect(html).toContain("PRJ-1281")
+    expect(html).toContain("Core Platform Redesign")
+    expect(html).toContain("CORE-PLATFORM")
+    expect(html).not.toContain("PRJ-1281")
+    expect(html).not.toContain("Active Assignment")
     expect(html).toContain("None (Top-level)")
     expect(html).toContain(`mailto:${mockEmployee.email}`)
     expect(html).toContain(`tel:${mockEmployee.phone}`)
@@ -141,13 +150,15 @@ describe("EmployeeDetailView", () => {
     expect(html).toContain("Activity")
     expect(html).toContain("Log")
 
-    // Additional tab panels content
-    expect(html).toContain("Active Project Assignment")
+    // Additional tab panels content (no fictitious timeline)
+    expect(html).toContain("Project Assignment")
     expect(html).toContain("Reporting &amp; Team Hierarchy")
     expect(html).toContain("Assigned Assets &amp; Hardware")
     expect(html).toContain("Browse Inventory Catalog")
     expect(html).toContain("Activity &amp; Profile History")
-    expect(html).toContain("Account Created &amp; Onboarded")
+    expect(html).toContain('data-testid="employee-activity-empty"')
+    expect(html).not.toContain("Account Created &amp; Onboarded")
+    expect(html).not.toContain("Record Status Verified")
   })
 
   it("menerapkan kelas tata letak responsif untuk mobile dan desktop (EMPTRACK-57)", () => {
@@ -174,13 +185,19 @@ describe("EmployeeDetailView", () => {
     expect(html).toContain("sm:max-w-[280px]")
   })
 
-  it("merender manajer langsung jika managerId tersedia dan bukan manajer jika isManager: false", () => {
+  it("merender objek manajer asli tanpa prefix EMP- hardcoded dan fallback ID jika relasi belum dimuat", () => {
     const staffEmployee: Employee = {
       ...mockEmployee,
       id: "42",
       fullName: "Staff Member",
       isManager: false,
-      managerId: "1",
+      managerId: "7",
+      manager: {
+        id: "7",
+        employeeNumber: "MGR-77",
+        fullName: "Budi Lead",
+      },
+      project: null,
     }
 
     const html = renderToStaticMarkup(
@@ -190,8 +207,12 @@ describe("EmployeeDetailView", () => {
     )
 
     expect(html).toContain("Individual Contributor")
-    expect(html).toContain("EMP-00001")
-    expect(html).toContain('href="/employees/1"')
+    expect(html).toContain("Budi Lead")
+    expect(html).toContain("MGR-77")
+    expect(html).toContain('href="/employees/7"')
+    expect(html).not.toContain("EMP-00007")
+    expect(html).toContain("ID #1281")
+    expect(html).not.toContain("PRJ-1281")
   })
 })
 

@@ -3,6 +3,8 @@
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { updateEmployee, employeeKeys } from "../api/employees.api"
+import { assetKeys } from "@/features/assets/api/asset-keys"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { EmployeeFormValues } from "../schema/employee-form.schema"
 import type { Employee, EmployeeListResponse } from "../types"
 import {
@@ -20,6 +22,11 @@ export interface UseUpdateEmployeeOptions {
   onSuccess?: (data: Employee) => void
   onError?: (error: Error, context?: UpdateEmployeeMutationContext) => void
   onSettled?: (data: Employee | undefined, error: Error | null) => void
+  /**
+   * Nonaktifkan toast error default di hook saat form pemanggil menangani error sendiri
+   * (mis. mapping 422/409 ke field RHF tanpa toast ganda).
+   */
+  suppressErrorToast?: boolean
 }
 
 /**
@@ -100,12 +107,14 @@ export function useUpdateEmployee(id: string, options?: UseUpdateEmployeeOptions
       // Rollback cache lists (paginated & infinite)
       rollbackEmployeeLists(queryClient, context)
 
-      toast.error("Gagal Memperbarui Data Karyawan", {
-        description:
-          error instanceof Error
-            ? `${error.message}. Perubahan telah dibatalkan.`
-            : "Terjadi kesalahan pada sistem saat memperbarui data. Perubahan telah dibatalkan.",
-      })
+      if (!options?.suppressErrorToast) {
+        toast.error("Gagal Memperbarui Data Karyawan", {
+          description:
+            error instanceof Error
+              ? `${error.message}. Perubahan telah dibatalkan.`
+              : "Terjadi kesalahan pada sistem saat memperbarui data. Perubahan telah dibatalkan.",
+        })
+      }
 
       options?.onError?.(error instanceof Error ? error : new Error(String(error)), context)
     },
@@ -124,6 +133,8 @@ export function useUpdateEmployee(id: string, options?: UseUpdateEmployeeOptions
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: employeeKeys.detail(id) }),
         invalidateEmployeeLists(queryClient),
+        queryClient.invalidateQueries({ queryKey: assetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.summary() }),
       ])
 
       options?.onSettled?.(data, error)

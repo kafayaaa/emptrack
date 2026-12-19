@@ -24,3 +24,24 @@ export const routeIdParamsSchema = z.object({
 })
 
 export type RouteIdParams = z.infer<typeof routeIdParamsSchema>
+
+/**
+ * Schema validasi body untuk endpoint BFF bulk-delete atomik (1..100 ID numerik unik).
+ */
+export const bulkDeleteBodySchema = z.object({
+  ids: z
+    .array(
+      z
+        .string()
+        .trim()
+        .regex(/^[1-9]\d{0,14}$/, "ID harus berupa angka positif yang valid."),
+    )
+    .min(1, "Pilih minimal 1 data untuk diarsipkan.")
+    .max(100, "Maksimal 100 data dapat diarsipkan dalam satu permintaan.")
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "Daftar ID tidak boleh mengandung duplikat.",
+    ),
+})
+
+export type BulkDeleteBody = z.infer<typeof bulkDeleteBodySchema>

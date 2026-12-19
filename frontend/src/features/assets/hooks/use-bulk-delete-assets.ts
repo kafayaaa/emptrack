@@ -3,9 +3,12 @@
 import * as React from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { deleteAsset, assetKeys } from "../api"
+import { bulkDeleteAssets, assetKeys } from "../api"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import {
+  snapshotAssetDetails,
   snapshotAssetLists,
+  rollbackAssetDetails,
   rollbackAssetLists,
   invalidateAssetLists,
   optimisticallyRemoveAssetsFromCache,
@@ -22,6 +25,7 @@ export interface BulkDeleteAssetResult {
   successfulIds: string[]
   failedIds: string[]
   total: number
+  deletedCount?: number
 }
 
 export type BulkDeleteAssetMutationContext = AssetListsCacheSnapshot
@@ -30,7 +34,6 @@ export interface UseBulkDeleteAssetsOptions {
   onSuccess?: (result: BulkDeleteAssetResult) => void
   onError?: (error: Error) => void
   onSettled?: (result?: BulkDeleteAssetResult, error?: Error | null) => void
-  concurrency?: number
 }
 
 const INITIAL_PROGRESS: BulkDeleteProgress = {
@@ -40,12 +43,11 @@ const INITIAL_PROGRESS: BulkDeleteProgress = {
 }
 
 /**
- * Custom hook untuk menghapus banyak aset sekaligus (bulk deletion)
- * disertai pelacakan progress indikator secara real-time (EMPTRACK-93).
+ * Custom hook untuk mengarsipkan banyak aset secara atomik melalui
+ * POST /api/assets/bulk-delete disertai snapshot/rollback detail & list cache.
  */
 export function useBulkDeleteAssets(options?: UseBulkDeleteAssetsOptions) {
   const queryClient = useQueryClient()
-  const concurrency = options?.concurrency ?? 3
 
   const [progress, setProgress] = React.useState<BulkDeleteProgress>(INITIAL_PROGRESS)
 
@@ -61,7 +63,7 @@ export function useBulkDeleteAssets(options?: UseBulkDeleteAssetsOptions) {
   >({
     mutationFn: async (ids: string[]) => {
       if (ids.length === 0) {
-        return { successfulIds: [], failedIds: [], total: 0 }
+        return { successfulIds: [], failedIds: [], total: 0, deletedCount: 0 }
       }
 
       setProgress({
@@ -70,96 +72,83 @@ export function useBulkDeleteAssets(options?: UseBulkDeleteAssetsOptions) {
         percentage: 0,
       })
 
-      const successfulIds: string[] = []
-      const failedIds: string[] = []
+      const response = await bulkDeleteAssets(ids)
 
-      let index = 0
-      let completed = 0
-
-      const worker = async () => {
-        while (index < ids.length) {
-          const currentIndex = index++
-          const id = ids[currentIndex]
-          try {
-            await deleteAsset(id)
-            successfulIds.push(id)
-          } catch {
-            failedIds.push(id)
-          } finally {
-            completed++
-            const currentPercentage = Math.round((completed / ids.length) * 100)
-            setProgress({
-              current: completed,
-              total: ids.length,
-              percentage: currentPercentage,
-            })
-          }
-        }
-      }
-
-      const workerCount = Math.min(concurrency, ids.length)
-      const workers = Array.from({ length: workerCount }, () => worker())
-      await Promise.all(workers)
-
-      const result: BulkDeleteAssetResult = {
-        successfulIds,
-        failedIds,
+      setProgress({
+        current: ids.length,
         total: ids.length,
-      }
+        percentage: 100,
+      })
 
-      if (failedIds.length === ids.length) {
-        throw new Error("Semua proses penghapusan aset terpilih mengalami kegagalan.")
+      return {
+        successfulIds: ids,
+        failedIds: [],
+        total: ids.length,
+        deletedCount: response.deletedCount,
       }
-
-      return result
     },
     onMutate: async (ids: string[]) => {
-      // 1. Cancel query list agar tidak menimpa optimistic state
+      // 1. Cancel query list dan detail agar tidak menimpa optimistic state
       await Promise.all([
         queryClient.cancelQueries({ queryKey: assetKeys.lists() }),
         ...ids.map((id) => queryClient.cancelQueries({ queryKey: assetKeys.detail(id) })),
       ])
 
-      // 2. Snapshot cache
-      const snapshots = snapshotAssetLists(queryClient)
+      // 2. Snapshot cache lists & detail untuk rollback jika mutasi gagal
+      const snapshots: BulkDeleteAssetMutationContext = {
+        ...snapshotAssetLists(queryClient),
+        previousDetails: snapshotAssetDetails(queryClient, ids),
+      }
 
       // 3. Optimistic remove dari list
       optimisticallyRemoveAssetsFromCache(queryClient, ids)
 
-      // 4. Bersihkan detail cache untuk IDs yang dihapus
+      // 4. Bersihkan detail cache untuk IDs yang diarsipkan
       for (const id of ids) {
         queryClient.removeQueries({ queryKey: assetKeys.detail(id) })
       }
 
       return snapshots
     },
-    onError: (error, _ids, context) => {
+    onError: (error, ids, context) => {
       rollbackAssetLists(queryClient, context)
+      rollbackAssetDetails(queryClient, context?.previousDetails, ids)
+      resetProgress()
 
-      toast.error("Gagal Menghapus Aset Terpilih", {
+      toast.error("Gagal Mengarsipkan Aset Terpilih", {
         description:
           error instanceof Error
             ? error.message
-            : "Terjadi kesalahan sistem saat menghapus aset terpilih.",
+            : "Terjadi kesalahan sistem saat mengarsipkan aset terpilih.",
       })
 
       options?.onError?.(error)
     },
-    onSuccess: (result) => {
+    onSuccess: (result, _ids, context) => {
       if (result.failedIds.length > 0) {
-        toast.warning("Sebagian Aset Gagal Dihapus", {
-          description: `${result.successfulIds.length} berhasil dihapus, ${result.failedIds.length} gagal dihapus.`,
+        rollbackAssetLists(queryClient, context)
+        if (result.successfulIds.length > 0) {
+          optimisticallyRemoveAssetsFromCache(queryClient, result.successfulIds)
+        }
+        rollbackAssetDetails(queryClient, context?.previousDetails, result.failedIds)
+
+        toast.warning("Sebagian Aset Gagal Diarsipkan", {
+          description: `${result.successfulIds.length} berhasil diarsipkan, ${result.failedIds.length} gagal diarsipkan.`,
         })
       } else {
-        toast.success("Aset Berhasil Dihapus", {
-          description: `${result.successfulIds.length} aset terpilih telah berhasil dihapus dari inventaris.`,
+        const count = result.deletedCount ?? result.successfulIds.length
+        toast.success("Aset Berhasil Diarsipkan", {
+          description: `${count} aset terpilih telah berhasil diarsipkan dari inventaris.`,
         })
       }
 
       options?.onSuccess?.(result)
     },
     onSettled: async (result, error) => {
-      await invalidateAssetLists(queryClient)
+      await Promise.all([
+        invalidateAssetLists(queryClient),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.summary() }),
+      ])
       options?.onSettled?.(result, error)
     },
   })

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { deleteAsset, assetKeys } from "../api"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { Asset } from "../types"
 import {
   snapshotAssetLists,
@@ -98,7 +99,10 @@ export function useDeleteAsset(options?: UseDeleteAssetOptions) {
       options?.onSuccess?.(id, context)
     },
     onSettled: async (_data, error, id, context) => {
-      await invalidateAssetLists(queryClient)
+      await Promise.all([
+        invalidateAssetLists(queryClient),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.summary() }),
+      ])
       options?.onSettled?.(error, id, context)
     },
   })

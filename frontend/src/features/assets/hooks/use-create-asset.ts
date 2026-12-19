@@ -4,14 +4,21 @@ import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { createAsset, assetKeys } from "../api"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { AssetFormValues } from "../schema/asset-form.schema"
 import type { AssetListResponse } from "../schema/asset.schema"
 import type { Asset } from "../types"
+import { isUnfilteredFirstPageAssetQuery } from "./asset-cache-utils"
 
 export interface UseCreateAssetOptions {
   onSuccess?: (data: Asset) => void
   onError?: (error: Error) => void
   redirectToDetail?: boolean
+  /**
+   * Nonaktifkan toast error default di hook saat form pemanggil menangani error sendiri
+   * (mis. mapping 422/409 ke field RHF tanpa toast ganda).
+   */
+  suppressErrorToast?: boolean
 }
 
 /**
@@ -29,25 +36,29 @@ export function useCreateAsset(options?: UseCreateAssetOptions) {
       // 1. Cache priming: simpan detail aset baru ke cache
       queryClient.setQueryData(assetKeys.detail(newAsset.id), newAsset)
 
-      // 2. Perbarui cache paginated lists seketika
-      queryClient.setQueriesData<AssetListResponse>({ queryKey: assetKeys.lists() }, (old) => {
-        if (!old?.data) return old
-        const hasItem = old.data.some((ast) => ast.id === newAsset.id)
-        if (hasItem) return old
+      // 2. Optimistic prepend hanya ke query list halaman 1 tanpa filter/sort aktif
+      for (const [queryKey, old] of queryClient.getQueriesData<AssetListResponse>({
+        queryKey: assetKeys.lists(),
+      })) {
+        if (!old?.data || !isUnfilteredFirstPageAssetQuery(queryKey)) continue
+        if (old.data.some((ast) => ast.id === newAsset.id)) continue
         const nextTotal = old.meta.total + 1
-        return {
+        queryClient.setQueryData<AssetListResponse>(queryKey, {
           ...old,
-          data: [newAsset, ...old.data],
+          data: [newAsset, ...old.data].slice(0, old.meta.pageSize),
           meta: {
             ...old.meta,
             total: nextTotal,
             totalPages: Math.ceil(nextTotal / old.meta.pageSize),
           },
-        }
-      })
+        })
+      }
 
-      // 3. Invalidate query list agar sinkron penuh dengan server
-      await queryClient.invalidateQueries({ queryKey: assetKeys.lists() })
+      // 3. Invalidate query list dan ringkasan dashboard agar sinkron penuh dengan server
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: assetKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.summary() }),
+      ])
 
       // 4. Toast notifikasi sukses dengan action button
       toast.success(`Aset "${newAsset.name}" berhasil ditambahkan`, {
@@ -66,9 +77,11 @@ export function useCreateAsset(options?: UseCreateAssetOptions) {
       options?.onSuccess?.(newAsset)
     },
     onError: (error: Error) => {
-      toast.error("Gagal menambahkan aset baru", {
-        description: error.message || "Terjadi kesalahan sistem saat menyimpan aset.",
-      })
+      if (!options?.suppressErrorToast) {
+        toast.error("Gagal menambahkan aset baru", {
+          description: error.message || "Terjadi kesalahan sistem saat menyimpan aset.",
+        })
+      }
       options?.onError?.(error)
     },
   })

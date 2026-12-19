@@ -252,16 +252,35 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
 
                 <div className="flex items-start justify-between gap-2">
                   <dt className="shrink-0 text-muted-foreground">Direct Manager</dt>
-                  <dd className="text-right font-mono text-sm font-medium text-foreground">
-                    {employee.managerId ? (
+                  <dd className="text-right text-sm font-medium text-foreground">
+                    {employee.manager ? (
                       isEmployeeSelfScoped ? (
-                        <span>EMP-{employee.managerId.padStart(5, "0")}</span>
+                        <span>
+                          {employee.manager.fullName}{" "}
+                          <span className="font-mono text-xs text-muted-foreground">
+                            ({employee.manager.employeeNumber})
+                          </span>
+                        </span>
+                      ) : (
+                        <Link
+                          href={`/employees/${employee.manager.id}`}
+                          className="text-primary hover:underline"
+                        >
+                          {employee.manager.fullName}{" "}
+                          <span className="font-mono text-xs">
+                            ({employee.manager.employeeNumber})
+                          </span>
+                        </Link>
+                      )
+                    ) : employee.managerId ? (
+                      isEmployeeSelfScoped ? (
+                        <span className="font-mono">ID #{employee.managerId}</span>
                       ) : (
                         <Link
                           href={`/employees/${employee.managerId}`}
-                          className="text-primary hover:underline"
+                          className="font-mono text-primary hover:underline"
                         >
-                          EMP-{employee.managerId.padStart(5, "0")}
+                          ID #{employee.managerId}
                         </Link>
                       )
                     ) : (
@@ -274,9 +293,20 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
 
                 <div className="flex items-start justify-between gap-2">
                   <dt className="shrink-0 text-muted-foreground">Assigned Project</dt>
-                  <dd className="flex items-center gap-1 text-right font-mono font-medium text-foreground">
+                  <dd className="flex items-center gap-1 text-right font-medium text-foreground">
                     <FolderGit2 className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    PRJ-{employee.projectId}
+                    {employee.project ? (
+                      <span>
+                        {employee.project.name}{" "}
+                        <span className="font-mono text-xs text-muted-foreground">
+                          ({employee.project.projectCode})
+                        </span>
+                      </span>
+                    ) : employee.projectId ? (
+                      <span className="font-mono">ID #{employee.projectId}</span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Not assigned</span>
+                    )}
                   </dd>
                 </div>
               </dl>
@@ -343,7 +373,7 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
                 <FolderGit2 className="size-4 text-primary" aria-hidden="true" />
                 <div>
                   <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-                    Active Project Assignment
+                    Project Assignment
                   </CardTitle>
                   <CardDescription className="text-xs">
                     Current operational allocation and project scope
@@ -353,9 +383,29 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
               <CardContent className="p-0">
                 <dl className="flex flex-col gap-3 text-sm">
                   <div className="flex items-start justify-between gap-2">
+                    <dt className="shrink-0 text-muted-foreground">Project Name</dt>
+                    <dd className="text-right font-medium text-foreground">
+                      {employee.project ? (
+                        employee.project.name
+                      ) : employee.projectId ? (
+                        <span className="font-mono text-muted-foreground">
+                          ID #{employee.projectId}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Not assigned</span>
+                      )}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-2">
                     <dt className="shrink-0 text-muted-foreground">Project Code</dt>
                     <dd className="font-mono font-medium text-foreground">
-                      PRJ-{employee.projectId}
+                      {employee.project ? (
+                        employee.project.projectCode
+                      ) : employee.projectId ? (
+                        `ID #${employee.projectId}`
+                      ) : (
+                        <span className="font-sans text-xs text-muted-foreground">-</span>
+                      )}
                     </dd>
                   </div>
                   <div className="flex items-start justify-between gap-2">
@@ -369,14 +419,9 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
                     <dd className="text-right font-medium text-foreground">{employee.position}</dd>
                   </div>
                   <div className="flex items-start justify-between gap-2">
-                    <dt className="shrink-0 text-muted-foreground">Assignment Status</dt>
+                    <dt className="shrink-0 text-muted-foreground">Employee Status</dt>
                     <dd>
-                      <Badge
-                        variant="outline"
-                        className="border-success/30 bg-success/10 text-xs font-normal text-success"
-                      >
-                        Active Assignment
-                      </Badge>
+                      <EmployeeStatusBadge status={employee.status} />
                     </dd>
                   </div>
                 </dl>
@@ -405,16 +450,35 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
                   </div>
                   <div className="flex items-start justify-between gap-2">
                     <dt className="shrink-0 text-muted-foreground">Reporting To</dt>
-                    <dd className="text-right font-mono text-sm font-medium text-foreground">
-                      {employee.managerId ? (
+                    <dd className="text-right text-sm font-medium text-foreground">
+                      {employee.manager ? (
                         isEmployeeSelfScoped ? (
-                          <span>EMP-{employee.managerId.padStart(5, "0")}</span>
+                          <span>
+                            {employee.manager.fullName}{" "}
+                            <span className="font-mono text-xs text-muted-foreground">
+                              ({employee.manager.employeeNumber})
+                            </span>
+                          </span>
+                        ) : (
+                          <Link
+                            href={`/employees/${employee.manager.id}`}
+                            className="text-primary hover:underline"
+                          >
+                            {employee.manager.fullName}{" "}
+                            <span className="font-mono text-xs">
+                              ({employee.manager.employeeNumber})
+                            </span>
+                          </Link>
+                        )
+                      ) : employee.managerId ? (
+                        isEmployeeSelfScoped ? (
+                          <span className="font-mono">ID #{employee.managerId}</span>
                         ) : (
                           <Link
                             href={`/employees/${employee.managerId}`}
-                            className="text-primary hover:underline"
+                            className="font-mono text-primary hover:underline"
                           >
-                            EMP-{employee.managerId.padStart(5, "0")}
+                            ID #{employee.managerId}
                           </Link>
                         )
                       ) : (
@@ -456,49 +520,27 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              <ol className="relative flex flex-col gap-4 border-l border-border pl-4 text-xs">
-                <li className="relative flex flex-col gap-1">
-                  <div
-                    className="absolute top-0.5 -left-[21px] size-2.5 rounded-full bg-primary"
-                    aria-hidden="true"
-                  />
-                  <span className="font-medium text-foreground">Account Created & Onboarded</span>
-                  <span className="text-muted-foreground">
-                    Officially joined {employee.department} as {employee.position}.
-                  </span>
-                  <time dateTime={employee.hireDate} className="text-[11px] text-muted-foreground">
-                    {formatDate(employee.hireDate)}
-                  </time>
-                </li>
-
-                <li className="relative flex flex-col gap-1">
-                  <div
-                    className="absolute top-0.5 -left-[21px] size-2.5 rounded-full bg-muted-foreground/40"
-                    aria-hidden="true"
-                  />
-                  <span className="font-medium text-foreground">Project Allocation</span>
-                  <span className="text-muted-foreground">
-                    Assigned to project PRJ-{employee.projectId} as primary contributor.
-                  </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    PRJ-{employee.projectId}
-                  </span>
-                </li>
-
-                <li className="relative flex flex-col gap-1">
-                  <div
-                    className="absolute top-0.5 -left-[21px] size-2.5 rounded-full bg-muted-foreground/40"
-                    aria-hidden="true"
-                  />
-                  <span className="font-medium text-foreground">Record Status Verified</span>
-                  <span className="text-muted-foreground">
-                    Employee status recorded as {employee.status}.
-                  </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    {employee.employeeNumber}
-                  </span>
-                </li>
-              </ol>
+              <div
+                data-testid="employee-activity-empty"
+                className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 p-8 text-center"
+              >
+                <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Clock className="size-5" aria-hidden="true" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <p className="text-sm font-medium text-foreground">
+                    Riwayat aktivitas belum tersedia
+                  </p>
+                  <p className="max-w-md text-xs text-muted-foreground">
+                    Endpoint audit log karyawan belum tersedia dari server. Data tanggal mulai kerja
+                    tercatat pada{" "}
+                    <time dateTime={employee.hireDate} className="font-medium text-foreground">
+                      {formatDate(employee.hireDate)}
+                    </time>
+                    .
+                  </p>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

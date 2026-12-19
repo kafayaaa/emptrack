@@ -83,6 +83,28 @@ export async function deleteEmployee(
   })
 }
 
+export const bulkDeleteEmployeesResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string().optional(),
+  deletedCount: z.number().int().nonnegative(),
+})
+
+export type BulkDeleteEmployeesResponse = z.infer<typeof bulkDeleteEmployeesResponseSchema>
+
+export async function bulkDeleteEmployees(
+  ids: string[],
+  options?: RequestSignalOptions,
+): Promise<BulkDeleteEmployeesResponse> {
+  return apiClient.post<BulkDeleteEmployeesResponse>(
+    "/api/employees/bulk-delete",
+    { ids },
+    {
+      schema: bulkDeleteEmployeesResponseSchema,
+      signal: options?.signal,
+    },
+  )
+}
+
 export const checkEmailResponseSchema = z.object({
   isUnique: z.boolean(),
 })

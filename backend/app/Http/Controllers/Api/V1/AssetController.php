@@ -86,6 +86,19 @@ class AssetController extends Controller
                 AllowedFilter::exact('category'),
                 AllowedFilter::exact('status'),
                 AllowedFilter::exact('assignedToId', 'assigned_to_id'),
+                AllowedFilter::callback('isAssigned', function (Builder $query, mixed $value): void {
+                    $bool = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+                    if ($bool === null) {
+                        return;
+                    }
+
+                    if ($bool) {
+                        $query->whereNotNull('assets.assigned_to_id');
+                    } else {
+                        $query->whereNull('assets.assigned_to_id');
+                    }
+                }),
                 AllowedFilter::callback('search', function (Builder $query, mixed $value): void {
                     $term = is_scalar($value) ? trim((string) $value) : '';
 
@@ -96,6 +109,8 @@ class AssetController extends Controller
                     $query->where(function (Builder $q) use ($term): void {
                         SqlLike::applyContains($q, 'assets.name', $term);
                         SqlLike::orApplyContains($q, 'assets.asset_tag', $term);
+                        SqlLike::orApplyContains($q, 'assets.model', $term);
+                        SqlLike::orApplyContains($q, 'assets.serial_number', $term);
                     });
                 }),
             )

@@ -81,6 +81,15 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
 
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>(initialRowSelection)
 
+  const selectionScopeKey = `${page}|${search}|${category}|${status}|${assignedTo}|${assignedToId}`
+  const [prevSelectionScopeKey, setPrevSelectionScopeKey] = React.useState(selectionScopeKey)
+  if (prevSelectionScopeKey !== selectionScopeKey) {
+    setPrevSelectionScopeKey(selectionScopeKey)
+    if (Object.keys(rowSelection).length > 0) {
+      setRowSelection({})
+    }
+  }
+
   const selectedAssetIds = React.useMemo(
     () => (canDeleteAssets ? Object.keys(rowSelection).filter((id) => rowSelection[id]) : []),
     [canDeleteAssets, rowSelection],
@@ -124,18 +133,18 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
       category?: AssetCategory
       status?: AssetStatus
       assignedToId?: string
+      isAssigned?: "true" | "false"
     } = {}
 
     if (search) filters.search = search
     if (category) filters.category = category as AssetCategory
     if (assignedToId) filters.assignedToId = assignedToId
+    if (status) filters.status = status as AssetStatus
 
-    if (status) {
-      filters.status = status as AssetStatus
-    } else if (assignedTo === "assigned") {
-      filters.status = "assigned"
+    if (assignedTo === "assigned") {
+      filters.isAssigned = "true"
     } else if (assignedTo === "unassigned") {
-      filters.status = "available"
+      filters.isAssigned = "false"
     }
 
     return Object.keys(filters).length > 0 ? filters : undefined

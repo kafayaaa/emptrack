@@ -54,7 +54,17 @@ export function AssetCreateDialog({
     onChange: setControlledOpen,
   })
 
-  const { mutateAsync, isPending } = useCreateAsset()
+  const { mutateAsync, isPending } = useCreateAsset({
+    suppressErrorToast: true,
+  })
+
+  const handleOpenChange = React.useCallback(
+    (nextOpen: boolean) => {
+      if (isPending && !nextOpen) return
+      setIsOpen(nextOpen)
+    },
+    [isPending, setIsOpen],
+  )
 
   const handleSubmit = React.useCallback(
     async (values: AssetFormValues) => {
@@ -66,7 +76,7 @@ export function AssetCreateDialog({
   )
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
           trigger ? (
@@ -81,6 +91,7 @@ export function AssetCreateDialog({
       />
 
       <DialogContent
+        showCloseButton={!isPending}
         data-testid="asset-create-dialog"
         className={cn("max-h-[90vh] overflow-y-auto sm:max-w-2xl", className)}
       >
@@ -94,7 +105,9 @@ export function AssetCreateDialog({
         <div className="pt-2">
           <AssetForm
             onSubmit={handleSubmit}
-            onCancel={() => setIsOpen(false)}
+            onCancel={() => {
+              if (!isPending) setIsOpen(false)
+            }}
             isSubmitting={isPending}
           />
         </div>

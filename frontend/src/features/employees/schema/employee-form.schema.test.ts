@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest"
-import { employeeFormSchema, defaultEmployeeFormValues } from "./employee-form.schema"
+import {
+  createEmployeeFormSchema,
+  employeeFormSchema,
+  defaultEmployeeFormValues,
+} from "./employee-form.schema"
 
 describe("employeeFormSchema validation & error messages", () => {
   const validData = {
@@ -12,7 +16,7 @@ describe("employeeFormSchema validation & error messages", () => {
     status: "active" as const,
     hireDate: "2024-01-15",
     isManager: false,
-    managerId: "EMP-00001",
+    managerId: "1",
     projectId: "101",
   }
 
@@ -21,8 +25,46 @@ describe("employeeFormSchema validation & error messages", () => {
     expect(result.success).toBe(true)
     if (result.success) {
       expect(result.data.fullName).toBe("Budi Santoso, S.Kom.")
-      expect(result.data.managerId).toBe("EMP-00001")
+      expect(result.data.managerId).toBe("1")
     }
+  })
+
+  it("accepts Unicode letters in fullName and backend-aligned max lengths", () => {
+    const result = employeeFormSchema.safeParse({
+      ...validData,
+      employeeNumber: "E".repeat(30),
+      fullName: "José Müller-François, S.Kom.",
+      phone: "+62 812-3456-7890",
+    })
+    expect(result.success).toBe(true)
+
+    expect(
+      employeeFormSchema.safeParse({
+        ...validData,
+        fullName: "A".repeat(150),
+      }).success,
+    ).toBe(true)
+
+    expect(
+      employeeFormSchema.safeParse({
+        ...validData,
+        fullName: "A".repeat(151),
+      }).success,
+    ).toBe(false)
+
+    expect(
+      employeeFormSchema.safeParse({
+        ...validData,
+        employeeNumber: "E".repeat(31),
+      }).success,
+    ).toBe(false)
+
+    expect(
+      employeeFormSchema.safeParse({
+        ...validData,
+        email: `${"a".repeat(250)}@x.com`,
+      }).success,
+    ).toBe(false)
   })
 
   it("transforms empty string managerId to null", () => {
@@ -120,18 +162,35 @@ describe("employeeFormSchema validation & error messages", () => {
     }
   })
 
-  it("fails cross-field validation when managerId is the same as employeeNumber", () => {
-    const result = employeeFormSchema.safeParse({
+  it("fails cross-field validation when managerId equals current employee.id", () => {
+    const editSchema = createEmployeeFormSchema("42")
+    const result = editSchema.safeParse({
       ...validData,
       employeeNumber: "EMP-00100",
-      managerId: "EMP-00100",
+      managerId: "42",
     })
     expect(result.success).toBe(false)
     if (!result.success) {
       const issue = result.error.issues.find((i) => i.path[0] === "managerId")
       expect(issue).toBeDefined()
-      expect(issue?.message).toBe("ID Manajer tidak boleh sama dengan Nomor Pegawai sendiri")
+      expect(issue?.message).toBe("Karyawan tidak boleh menjadi manajer untuk dirinya sendiri")
     }
+
+    // Berbeda dengan employee.id (walaupun employeeNumber memiliki angka yang sama) harus lolos
+    expect(
+      editSchema.safeParse({
+        ...validData,
+        employeeNumber: "100",
+        managerId: "100",
+      }).success,
+    ).toBe(true)
+  })
+
+  it("rejects non-numeric managerId values", () => {
+    expect(employeeFormSchema.safeParse({ ...validData, managerId: "EMP-00001" }).success).toBe(
+      false,
+    )
+    expect(employeeFormSchema.safeParse({ ...validData, managerId: "0" }).success).toBe(false)
   })
 
   it("fails validation when hireDate is in the distant future", () => {
