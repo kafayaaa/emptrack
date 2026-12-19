@@ -1,8 +1,7 @@
 import { type NextRequest } from "next/server"
 import { z } from "zod"
 import { laravelEmployeeItemSchema } from "@/features/employees/schema/employee.schema"
-import { employeeFormSchema } from "@/features/employees/schema/employee-form.schema"
-import { isEmployeeEmailUniqueServer } from "@/features/employees/api/employees.server"
+import { createEmployeeFormSchema } from "@/features/employees/schema/employee-form.schema"
 import {
   assertSameOrigin,
   bffErrorResponse,
@@ -95,7 +94,7 @@ export async function PATCH(
     return bodyResult.response
   }
 
-  const parsed = employeeFormSchema.safeParse(bodyResult.data)
+  const parsed = createEmployeeFormSchema(id).safeParse(bodyResult.data)
   if (!parsed.success) {
     return bffErrorResponse(
       400,
@@ -106,20 +105,6 @@ export async function PATCH(
   }
 
   const clientIp = getTrustedClientIp(request)
-
-  try {
-    const isUnique = await isEmployeeEmailUniqueServer(parsed.data.email, id, auth.token, clientIp)
-    if (!isUnique) {
-      return bffErrorResponse(
-        409,
-        "EMAIL_ALREADY_EXISTS",
-        "Email perusahaan sudah digunakan oleh karyawan lain.",
-        { email: ["Email perusahaan sudah digunakan oleh karyawan lain."] },
-      )
-    }
-  } catch (error) {
-    return handleLaravelException(error)
-  }
 
   try {
     const res = await fetchLaravelBackend(`/api/v1/employees/${encodeURIComponent(id)}`, {

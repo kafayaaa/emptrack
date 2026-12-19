@@ -68,3 +68,25 @@ export async function deleteAsset(id: string, options?: RequestSignalOptions): P
     signal: options?.signal,
   })
 }
+
+export const bulkDeleteAssetsResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string().optional(),
+  deletedCount: z.number().int().nonnegative(),
+})
+
+export type BulkDeleteAssetsResponse = z.infer<typeof bulkDeleteAssetsResponseSchema>
+
+export async function bulkDeleteAssets(
+  ids: string[],
+  options?: RequestSignalOptions,
+): Promise<BulkDeleteAssetsResponse> {
+  return apiClient.post<BulkDeleteAssetsResponse>(
+    "/api/assets/bulk-delete",
+    { ids },
+    {
+      schema: bulkDeleteAssetsResponseSchema,
+      signal: options?.signal,
+    },
+  )
+}

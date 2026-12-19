@@ -162,13 +162,34 @@ describe("PATCH /api/employees/[id]", () => {
     expect(badBodyRes.status).toBe(400)
   })
 
-  it("mengembalikan 409 EMAIL_ALREADY_EXISTS jika email sudah dipakai karyawan lain", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ isUnique: false }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
+  it("menolak self-manager saat managerId sama dengan route id", async () => {
+    const res = await PATCH(
+      new NextRequest("http://localhost:3000/api/employees/1", {
+        method: "PATCH",
+        body: JSON.stringify({ ...updateBody, managerId: "1" }),
       }),
+      { params: Promise.resolve({ id: "1" }) },
     )
+    expect(res.status).toBe(400)
+    const json = await res.json()
+    expect(json.error.code).toBe("INVALID_BODY")
+    expect(json.error.details.managerId).toBeDefined()
+  })
+
+  it("meneruskan error 422 dari Laravel langsung saat email sudah dipakai karyawan lain", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          message: "The email has already been taken.",
+          errors: { email: ["The email has already been taken."] },
+        }),
+        {
+          status: 422,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    )
+    globalThis.fetch = fetchMock
 
     const res = await PATCH(
       new NextRequest("http://localhost:3000/api/employees/1", {
@@ -177,36 +198,27 @@ describe("PATCH /api/employees/[id]", () => {
       }),
       { params: Promise.resolve({ id: "1" }) },
     )
-    expect(res.status).toBe(409)
-    expect((await res.json()).error.code).toBe("EMAIL_ALREADY_EXISTS")
+    expect(res.status).toBe(422)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const json = await res.json()
+    expect(json.error.code).toBe("VALIDATION_ERROR")
+    expect(json.error.details.email).toEqual(["The email has already been taken."])
   })
 
-  it("mengembalikan 200 dengan data terupdate saat upstream Laravel berhasil", async () => {
+  it("mengembalikan 200 dengan data terupdate dalam 1 request tanpa pre-flight check-email", async () => {
     const updatedEmployee = {
       ...validEmployee,
       fullName: "Daruna Updated",
       email: updateBody.email,
     }
 
-    globalThis.fetch = vi.fn().mockImplementation((url: URL | string, options?: RequestInit) => {
-      if (url.toString().includes("/check-email")) {
-        return Promise.resolve(
-          new Response(JSON.stringify({ isUnique: true }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          }),
-        )
-      }
-      if (options?.method === "PATCH") {
-        return Promise.resolve(
-          new Response(JSON.stringify({ data: updatedEmployee }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          }),
-        )
-      }
-      return Promise.resolve(new Response(null, { status: 404 }))
-    })
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: updatedEmployee }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    )
+    globalThis.fetch = fetchMock
 
     const res = await PATCH(
       new NextRequest("http://localhost:3000/api/employees/1", {
@@ -217,6 +229,8 @@ describe("PATCH /api/employees/[id]", () => {
     )
 
     expect(res.status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect((fetchMock.mock.calls[0][0] as URL).pathname).toBe("/api/v1/employees/1")
     expect(res.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
     expect(await res.json()).toEqual(updatedEmployee)
   })

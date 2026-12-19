@@ -8,7 +8,6 @@ import {
   type EmployeeListResponse,
 } from "@/features/employees/schema/employee.schema"
 import { employeeFormSchema } from "@/features/employees/schema/employee-form.schema"
-import { isEmployeeEmailUniqueServer } from "@/features/employees/api/employees.server"
 import {
   assertSameOrigin,
   bffErrorResponse,
@@ -119,25 +118,6 @@ export async function POST(request: NextRequest) {
   }
 
   const clientIp = getTrustedClientIp(request)
-
-  try {
-    const isUnique = await isEmployeeEmailUniqueServer(
-      parsed.data.email,
-      undefined,
-      auth.token,
-      clientIp,
-    )
-    if (!isUnique) {
-      return bffErrorResponse(
-        409,
-        "EMAIL_ALREADY_EXISTS",
-        "Email perusahaan sudah digunakan oleh karyawan lain.",
-        { email: ["Email perusahaan sudah digunakan oleh karyawan lain."] },
-      )
-    }
-  } catch (error) {
-    return handleLaravelException(error)
-  }
 
   try {
     const res = await fetchLaravelBackend("/api/v1/employees", {

@@ -146,32 +146,18 @@ describe("POST /api/employees", () => {
     expect(json.error.details.email).toBeDefined()
   })
 
-  it("mengembalikan 201 dengan data baru saat upstream Laravel berhasil menyimpan", async () => {
+  it("mengembalikan 201 dengan data baru dalam 1 request tanpa pre-flight check-email", async () => {
     const upstreamEmployee = {
       id: "999",
       ...validPayload,
     }
 
-    const fetchMock = vi.fn().mockImplementation((url: URL | string, options?: RequestInit) => {
-      const urlStr = url.toString()
-      if (urlStr.includes("/api/v1/employees/check-email")) {
-        return Promise.resolve(
-          new Response(JSON.stringify({ isUnique: true }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          }),
-        )
-      }
-      if (options?.method === "POST") {
-        return Promise.resolve(
-          new Response(JSON.stringify({ data: upstreamEmployee }), {
-            status: 201,
-            headers: { "Content-Type": "application/json" },
-          }),
-        )
-      }
-      return Promise.resolve(new Response(null, { status: 404 }))
-    })
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: upstreamEmployee }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      }),
+    )
     globalThis.fetch = fetchMock
 
     const request = new NextRequest("http://localhost:3000/api/employees", {
@@ -182,19 +168,28 @@ describe("POST /api/employees", () => {
 
     const response = await POST(request)
     expect(response.status).toBe(201)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect((fetchMock.mock.calls[0][0] as URL).pathname).toBe("/api/v1/employees")
     expect(response.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
     const json = await response.json()
     expect(json.id).toBe("999")
     expect(json.email).toBe(validPayload.email)
   })
 
-  it("mengembalikan 409 EMAIL_ALREADY_EXISTS jika email sudah digunakan karyawan lain", async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ isUnique: false }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
+  it("meneruskan error 422 dari Laravel langsung saat email sudah digunakan karyawan lain", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          message: "The email has already been taken.",
+          errors: { email: ["The email has already been taken."] },
+        }),
+        {
+          status: 422,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
     )
+    globalThis.fetch = fetchMock
 
     const request = new NextRequest("http://localhost:3000/api/employees", {
       method: "POST",
@@ -203,26 +198,15 @@ describe("POST /api/employees", () => {
     })
 
     const response = await POST(request)
-    expect(response.status).toBe(409)
+    expect(response.status).toBe(422)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     const json = await response.json()
-    expect(json.error.code).toBe("EMAIL_ALREADY_EXISTS")
+    expect(json.error.code).toBe("VALIDATION_ERROR")
+    expect(json.error.details.email).toEqual(["The email has already been taken."])
   })
 
   it("mengembalikan 502 jika upstream backend mengembalikan error saat menyimpan", async () => {
-    globalThis.fetch = vi.fn().mockImplementation((url: URL | string, options?: RequestInit) => {
-      if (url.toString().includes("/check-email")) {
-        return Promise.resolve(
-          new Response(JSON.stringify({ isUnique: true }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          }),
-        )
-      }
-      if (options?.method === "POST") {
-        return Promise.resolve(new Response("Server Error", { status: 500 }))
-      }
-      return Promise.resolve(new Response(null, { status: 404 }))
-    })
+    globalThis.fetch = vi.fn().mockResolvedValue(new Response("Server Error", { status: 500 }))
 
     const request = new NextRequest("http://localhost:3000/api/employees", {
       method: "POST",
