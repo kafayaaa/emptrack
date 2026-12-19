@@ -16,6 +16,7 @@ use App\Http\Resources\AssetResource;
 use App\Models\Asset;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -56,11 +57,9 @@ class AssetController extends Controller
                         return;
                     }
 
-                    $operator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
-
-                    $query->where(function (Builder $q) use ($operator, $term): void {
-                        $q->where('assets.name', $operator, "%{$term}%")
-                            ->orWhere('assets.asset_tag', $operator, "%{$term}%");
+                    $query->where(function (Builder $q) use ($term): void {
+                        SqlLike::applyContains($q, 'assets.name', $term);
+                        SqlLike::orApplyContains($q, 'assets.asset_tag', $term);
                     });
                 }),
             )

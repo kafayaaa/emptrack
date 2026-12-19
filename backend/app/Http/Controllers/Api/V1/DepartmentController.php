@@ -7,6 +7,8 @@ use App\Http\Requests\Departments\StoreDepartmentRequest;
 use App\Http\Requests\Departments\UpdateDepartmentRequest;
 use App\Http\Resources\DepartmentResource;
 use App\Models\Department;
+use App\Support\SqlLike;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -30,9 +32,9 @@ class DepartmentController extends Controller
             ->orderBy('name');
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search): void {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%");
+            $query->where(function (Builder $q) use ($search): void {
+                SqlLike::applyContains($q, 'name', $search);
+                SqlLike::orApplyContains($q, 'code', $search);
             });
         }
 

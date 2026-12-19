@@ -16,6 +16,7 @@ vi.mock("@/env.server", () => ({
 }))
 
 import { GET, POST } from "./route"
+import { resetRateLimitStore } from "@/lib/rate-limit"
 
 const mockAsset = {
   id: "1",
@@ -38,6 +39,7 @@ describe("GET /api/assets", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
@@ -141,6 +143,7 @@ describe("POST /api/assets", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
@@ -194,5 +197,43 @@ describe("POST /api/assets", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
     const json = await response.json()
     expect(json.assetTag).toBe("AST-00001")
+  })
+
+  it("tidak membocorkan Zod fieldErrors pada respons 502 UPSTREAM_INVALID dan menolak CSRF/payload besar (EMPTRACK-189)", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: 123, unexpected: true } }),
+    })
+
+    const invalidUpstreamRes = await POST(
+      new NextRequest("http://localhost:3000/api/assets", {
+        method: "POST",
+        body: JSON.stringify(validBody),
+      }),
+    )
+    expect(invalidUpstreamRes.status).toBe(502)
+    const invalidJson = await invalidUpstreamRes.json()
+    expect(invalidJson.error.code).toBe("UPSTREAM_INVALID")
+    expect(invalidJson.error.details).toBeUndefined()
+
+    const csrfRes = await POST(
+      new NextRequest("http://localhost:3000/api/assets", {
+        method: "POST",
+        headers: { Origin: "https://evil.example" },
+        body: JSON.stringify(validBody),
+      }),
+    )
+    expect(csrfRes.status).toBe(403)
+    expect((await csrfRes.json()).error.code).toBe("CSRF_FORBIDDEN")
+
+    const hugeRes = await POST(
+      new NextRequest("http://localhost:3000/api/assets", {
+        method: "POST",
+        body: JSON.stringify({ ...validBody, notes: "x".repeat(65 * 1024) }),
+      }),
+    )
+    expect(hugeRes.status).toBe(413)
+    expect((await hugeRes.json()).error.code).toBe("PAYLOAD_TOO_LARGE")
   })
 })

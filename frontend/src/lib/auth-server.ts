@@ -139,10 +139,14 @@ export function clearAuthCookie(response: NextResponse): void {
   response.cookies.set(AUTH_ACTIVITY_COOKIE_NAME, "", buildAuthCookieOptions(0))
 }
 
-export function upstreamAuthHeaders(token?: string): Record<string, string> {
+export function upstreamAuthHeaders(
+  token?: string,
+  clientIp?: string | null,
+): Record<string, string> {
   return {
     Accept: "application/json",
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(clientIp ? { "X-Forwarded-For": clientIp } : {}),
   }
 }
 

@@ -4,6 +4,8 @@ import { isEmployeeEmailUniqueServer } from "@/features/employees/api/employees.
 import {
   bffErrorResponse,
   bffPrivateResponse,
+  enforceBffRateLimit,
+  getTrustedClientIp,
   handleLaravelException,
   requireServerAuthToken,
 } from "@/lib/bff-proxy"
@@ -24,6 +26,14 @@ export async function GET(request: NextRequest) {
     return auth.response
   }
 
+  const rateLimitError = enforceBffRateLimit(request, "employees:check-email", {
+    limit: 20,
+    windowMs: 60_000,
+  })
+  if (rateLimitError) {
+    return rateLimitError
+  }
+
   const searchParams = Object.fromEntries(request.nextUrl.searchParams)
   const parsed = checkEmailQuerySchema.safeParse(searchParams)
 
@@ -39,7 +49,12 @@ export async function GET(request: NextRequest) {
   const { email, excludeId } = parsed.data
 
   try {
-    const isUnique = await isEmployeeEmailUniqueServer(email, excludeId, auth.token)
+    const isUnique = await isEmployeeEmailUniqueServer(
+      email,
+      excludeId,
+      auth.token,
+      getTrustedClientIp(request),
+    )
     return await bffPrivateResponse({ isUnique })
   } catch (error) {
     return handleLaravelException(error)

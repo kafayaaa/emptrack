@@ -16,8 +16,12 @@ describe("robots.txt metadata route", () => {
     expect(mainRule.userAgent).toBe("*")
     expect(mainRule.allow).toBe("/")
     expect(mainRule.disallow).toContain("/api")
+    expect(mainRule.disallow).toContain("/dashboard")
+    expect(mainRule.disallow).toContain("/employees")
     expect(mainRule.disallow).toContain("/employees/benchmark")
-    expect(mainRule.disallow).not.toContain("/dashboard")
+    expect(mainRule.disallow).toContain("/assets")
+    expect(mainRule.disallow).toContain("/approvals")
+    expect(mainRule.disallow).toContain("/login")
   })
 
   it("menghasilkan URL sitemap yang valid berdasarkan NEXT_PUBLIC_APP_URL tanpa trailing slash ganda", () => {

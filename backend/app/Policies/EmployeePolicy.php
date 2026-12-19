@@ -25,6 +25,17 @@ class EmployeePolicy
     }
 
     /**
+     * Determine whether the user can check employee email availability.
+     */
+    public function checkEmail(User $user): bool
+    {
+        return $user->hasAnyPermission([
+            'employees.create',
+            'employees.update',
+        ]);
+    }
+
+    /**
      * Determine whether the user can create employees.
      */
     public function create(User $user): bool

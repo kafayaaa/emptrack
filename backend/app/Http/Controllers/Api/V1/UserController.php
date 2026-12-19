@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\RoleName;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\StoreUserRequest;
 use App\Http\Requests\Users\UpdateUserRoleRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Support\SqlLike;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -14,7 +17,10 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class UserController extends Controller
 {
@@ -29,14 +35,21 @@ class UserController extends Controller
         $search = trim($request->string('search')->value());
         $role = trim($request->string('role')->value());
 
+        if ($role !== '') {
+            Validator::make(
+                ['role' => $role],
+                ['role' => ['string', Rule::in(RoleName::values())]],
+            )->validate();
+        }
+
         $query = User::query()
             ->with(['roles.permissions', 'permissions'])
             ->orderByDesc('id');
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search): void {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
+            $query->where(function (Builder $q) use ($search): void {
+                SqlLike::applyContains($q, 'name', $search);
+                SqlLike::orApplyContains($q, 'email', $search);
             });
         }
 
@@ -108,14 +121,37 @@ class UserController extends Controller
 
         $role = $request->string('role')->value();
 
-        DB::transaction(function () use ($user, $role): void {
-            $user->syncRoles([$role]);
+        $updatedUser = DB::transaction(function () use ($user, $role): User {
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+            $previousRoles = $lockedUser->getRoleNames()->values()->all();
+            $isCurrentlySuperAdmin = in_array(RoleName::SuperAdmin->value, $previousRoles, true);
+
+            if ($isCurrentlySuperAdmin && $role !== RoleName::SuperAdmin->value) {
+                // Lock ordered rows (avoiding aggregate FOR UPDATE, which PostgreSQL rejects).
+                $superAdminIds = User::role(RoleName::SuperAdmin->value)
+                    ->orderBy('users.id')
+                    ->lockForUpdate()
+                    ->pluck('users.id')
+                    ->all();
+
+                if (count($superAdminIds) <= 1) {
+                    throw new HttpException(409, 'Cannot demote the last Super Admin.');
+                }
+            }
+
+            $lockedUser->syncRoles([$role]);
+
+            if ($previousRoles !== [$role]) {
+                $lockedUser->tokens()->delete();
+            }
+
+            return $lockedUser;
         });
 
-        $user->load(['roles.permissions', 'permissions']);
-        $this->attachEmployeeIds(collect([$user]));
+        $updatedUser->load(['roles.permissions', 'permissions']);
+        $this->attachEmployeeIds(collect([$updatedUser]));
 
-        return new UserResource($user);
+        return new UserResource($updatedUser);
     }
 
     /**

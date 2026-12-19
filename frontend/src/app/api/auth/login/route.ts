@@ -12,17 +12,26 @@ import {
   setAuthCookie,
   upstreamAuthHeaders,
 } from "@/lib/auth-server"
-import { handleLaravelException } from "@/lib/bff-proxy"
+import {
+  assertSameOrigin,
+  enforceBffRateLimit,
+  getTrustedClientIp,
+  handleLaravelException,
+  readJsonBodyWithLimit,
+} from "@/lib/bff-proxy"
 
 export async function POST(request: NextRequest) {
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return authErrorResponse(400, "INVALID_JSON", "Payload JSON tidak valid.")
+  const csrfError = assertSameOrigin(request)
+  if (csrfError) {
+    return csrfError
   }
 
-  const parsed = loginCredentialsSchema.safeParse(body)
+  const bodyResult = await readJsonBodyWithLimit(request)
+  if ("response" in bodyResult) {
+    return bodyResult.response
+  }
+
+  const parsed = loginCredentialsSchema.safeParse(bodyResult.data)
   if (!parsed.success) {
     return authErrorResponse(
       400,
@@ -32,6 +41,26 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  const normalizedEmail = parsed.data.email.trim().toLowerCase()
+  const emailLimitError = enforceBffRateLimit(request, "auth:login:email", {
+    limit: 5,
+    windowMs: 60_000,
+    keySuffix: normalizedEmail,
+  })
+  if (emailLimitError) {
+    return emailLimitError
+  }
+
+  const ipLimitError = enforceBffRateLimit(request, "auth:login:ip", {
+    limit: 30,
+    windowMs: 60_000,
+  })
+  if (ipLimitError) {
+    return ipLimitError
+  }
+
+  const clientIp = getTrustedClientIp(request)
+
   try {
     const upstreamUrl = new URL("/api/v1/auth/login", serverEnv.BACKEND_URL)
     const upstreamRes = await fetch(upstreamUrl, {
@@ -39,7 +68,7 @@ export async function POST(request: NextRequest) {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
       headers: {
-        ...upstreamAuthHeaders(),
+        ...upstreamAuthHeaders(undefined, clientIp),
         "Content-Type": "application/json",
       },
       body: JSON.stringify(parsed.data),

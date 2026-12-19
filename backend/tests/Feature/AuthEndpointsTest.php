@@ -144,9 +144,13 @@ test('login denies inactive account with 403 forbidden', function () {
     $this->assertDatabaseCount('personal_access_tokens', 0);
 });
 
-test('login enforces brute-force rate limit of 5 requests per minute', function () {
+test('login enforces brute-force rate limit of 5 requests per minute per email and IP', function () {
     User::factory()->create([
         'email' => 'locked@emptrack.test',
+        'password' => Hash::make('SecretPass123!'),
+    ]);
+    User::factory()->create([
+        'email' => 'other@emptrack.test',
         'password' => Hash::make('SecretPass123!'),
     ]);
 
@@ -161,6 +165,59 @@ test('login enforces brute-force rate limit of 5 requests per minute', function 
         'email' => 'locked@emptrack.test',
         'password' => 'SecretPass123!',
     ])
+        ->assertTooManyRequests()
+        ->assertJsonPath('error.code', 'RATE_LIMIT_EXCEEDED');
+
+    // Another user sharing the same IP must not be locked out by someone else's failures.
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'other@emptrack.test',
+        'password' => 'SecretPass123!',
+    ])->assertOk();
+});
+
+test('login applies loose per-IP cap across distinct emails and isolates forwarded client IPs behind trusted proxy', function () {
+    // Requests from default loopback proxy (127.0.0.1) trust X-Forwarded-For.
+    for ($i = 0; $i < 30; $i++) {
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->postJson('/api/v1/auth/login', [
+                'email' => "user{$i}@emptrack.test",
+                'password' => 'WrongPassword!',
+            ], ['X-Forwarded-For' => '203.0.113.10'])
+            ->assertUnauthorized();
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+        ->postJson('/api/v1/auth/login', [
+            'email' => 'user30@emptrack.test',
+            'password' => 'WrongPassword!',
+        ], ['X-Forwarded-For' => '203.0.113.10'])
+        ->assertTooManyRequests()
+        ->assertJsonPath('error.code', 'RATE_LIMIT_EXCEEDED');
+
+    // A different client IP behind the same trusted proxy is unaffected.
+    $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+        ->postJson('/api/v1/auth/login', [
+            'email' => 'user30@emptrack.test',
+            'password' => 'WrongPassword!',
+        ], ['X-Forwarded-For' => '203.0.113.20'])
+        ->assertUnauthorized();
+});
+
+test('untrusted proxy cannot spoof X-Forwarded-For to bypass login rate limiter', function () {
+    for ($i = 0; $i < 5; $i++) {
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.99'])
+            ->postJson('/api/v1/auth/login', [
+                'email' => 'spoof@emptrack.test',
+                'password' => 'WrongPassword!',
+            ], ['X-Forwarded-For' => "192.0.2.{$i}"])
+            ->assertUnauthorized();
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.99'])
+        ->postJson('/api/v1/auth/login', [
+            'email' => 'spoof@emptrack.test',
+            'password' => 'WrongPassword!',
+        ], ['X-Forwarded-For' => '192.0.2.99'])
         ->assertTooManyRequests()
         ->assertJsonPath('error.code', 'RATE_LIMIT_EXCEEDED');
 });

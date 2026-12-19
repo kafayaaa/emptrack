@@ -111,4 +111,43 @@ describe("auth-cookie helpers (EMPTRACK-188)", () => {
     )
     expect(sanitizeRedirectPath("/\\evil.com")).toBe("/dashboard")
   })
+
+  it("menolak control character, backslash, origin berbeda, encoding berbahaya, dan loop /login (EMPTRACK-189)", () => {
+    const decodedFromQuery = new URL(
+      "http://localhost:3000/login?redirect=%2F%09%2Fevil.com",
+    ).searchParams.get("redirect")
+    expect(sanitizeRedirectPath(decodedFromQuery)).toBe("/dashboard")
+
+    const bypassPayloads = [
+      "/\t/evil.com",
+      "%2F%09%2Fevil.com",
+      "/%09/evil.com",
+      "/\r/evil.com",
+      "/\n/evil.com",
+      "/\0/evil.com",
+      "\t/employees",
+      "/\\evil.com",
+      "/%5cevil.com",
+      "/foo\\bar",
+      "//evil.com",
+      "/%2Fevil.com",
+      "https://evil.com",
+      "http://evil.com/dashboard",
+      "javascript:alert(1)",
+      "/login",
+      "/login/",
+      "/login?reason=idle",
+      "/login/callback",
+      "/LOGIN?redirect=/dashboard",
+    ]
+
+    for (const payload of bypassPayloads) {
+      expect(sanitizeRedirectPath(payload)).toBe("/dashboard")
+    }
+
+    expect(sanitizeRedirectPath("/employees/42?tab=assets#info")).toBe(
+      "/employees/42?tab=assets#info",
+    )
+    expect(sanitizeRedirectPath(" /dashboard ")).toBe("/dashboard")
+  })
 })

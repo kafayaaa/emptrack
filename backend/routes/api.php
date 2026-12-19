@@ -35,13 +35,13 @@ Route::middleware(['auth:sanctum', EnsureTokenAndUserValid::class])->group(funct
     Route::prefix('users')->group(function (): void {
         Route::get('/', [UserController::class, 'index']);
         Route::post('/', [UserController::class, 'store']);
-        Route::patch('/{user}/role', [UserController::class, 'updateRole']);
+        Route::patch('/{user}/role', [UserController::class, 'updateRole'])->whereNumber('user');
     });
 
-    Route::apiResource('departments', DepartmentController::class);
-    Route::apiResource('positions', PositionController::class);
-    Route::apiResource('projects', ProjectController::class);
-    Route::get('employees/check-email', [EmployeeController::class, 'checkEmail']);
+    Route::apiResource('departments', DepartmentController::class)->whereNumber('department');
+    Route::apiResource('positions', PositionController::class)->whereNumber('position');
+    Route::apiResource('projects', ProjectController::class)->whereNumber('project');
+    Route::get('employees/check-email', [EmployeeController::class, 'checkEmail'])->middleware('throttle:20,1');
     Route::post('employees/bulk-delete', [EmployeeController::class, 'bulkDelete']);
     Route::get('employees', [EmployeeController::class, 'index']);
     Route::post('employees', [EmployeeController::class, 'store']);
@@ -49,7 +49,7 @@ Route::middleware(['auth:sanctum', EnsureTokenAndUserValid::class])->group(funct
     Route::patch('employees/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee');
     Route::delete('employees/{employee}', [EmployeeController::class, 'destroy'])->whereNumber('employee');
 
-    Route::apiResource('assets', AssetController::class);
+    Route::apiResource('assets', AssetController::class)->whereNumber('asset');
     Route::post('assets/{asset}/assign', [AssetController::class, 'assign'])->whereNumber('asset');
     Route::post('assets/{asset}/return', [AssetController::class, 'returnAsset'])->whereNumber('asset');
     Route::get('assets/{asset}/history', [AssetController::class, 'history'])->whereNumber('asset');

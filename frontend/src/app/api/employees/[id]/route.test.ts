@@ -16,6 +16,7 @@ vi.mock("@/env.server", () => ({
 }))
 
 import { GET, PATCH, DELETE } from "./route"
+import { resetRateLimitStore } from "@/lib/rate-limit"
 
 const validEmployee = {
   id: "1",
@@ -37,6 +38,7 @@ describe("GET /api/employees/[id]", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
@@ -118,6 +120,7 @@ describe("PATCH /api/employees/[id]", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
@@ -224,6 +227,7 @@ describe("DELETE /api/employees/[id]", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 

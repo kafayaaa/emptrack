@@ -360,3 +360,36 @@ test('scoped listing enforces my-requests, pending-my-approval step authority, a
         ->assertOk()
         ->assertJsonPath('data.id', $req2Id);
 });
+
+test('approval submission enforces payload size, key count, depth, key name, and string caps', function (array $payload) {
+    $dept = Department::factory()->create();
+    $pos = Position::factory()->create(['department_id' => $dept->id, 'level' => 1]);
+    $proj = Project::factory()->create(['department_id' => $dept->id]);
+
+    $empUser = User::factory()->create();
+    $empUser->assignRole(RoleName::Employee->value);
+    Employee::factory()->create([
+        'user_id' => $empUser->id,
+        'department_id' => $dept->id,
+        'position_id' => $pos->id,
+        'project_id' => $proj->id,
+        'status' => EmployeeStatus::Active,
+    ]);
+
+    Sanctum::actingAs($empUser);
+
+    $this->postJson('/api/v1/approvals', [
+        'requestType' => ApprovalRequestType::Leave->value,
+        'payload' => $payload,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+        ->assertJsonStructure(['error' => ['details' => ['payload']]]);
+})->with([
+    'oversized payload bytes' => [array_fill_keys(array_map(fn (int $i): string => "k{$i}", range(1, 10)), str_repeat('a', 450))],
+    'too many keys' => [array_fill_keys(array_map(fn (int $i): string => "key_{$i}", range(1, 21)), 'ok')],
+    'depth exceeds 2' => [['nested' => ['deeper' => ['tooDeep' => true]]]],
+    'forbidden proto key' => [['__proto__' => ['admin' => true]]],
+    'invalid key characters' => [['bad key!' => 'value']],
+    'string value exceeds 500 chars' => [['note' => str_repeat('x', 501)]],
+]);

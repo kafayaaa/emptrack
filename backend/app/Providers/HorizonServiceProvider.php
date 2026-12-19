@@ -33,7 +33,7 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
                 return true;
             }
 
-            if ($user === null) {
+            if ($user === null || ! $user->is_active) {
                 return false;
             }
 

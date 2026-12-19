@@ -1,10 +1,25 @@
-import { NextResponse } from "next/server"
+import { NextResponse, type NextRequest } from "next/server"
 import { serverEnv } from "@/env.server"
 import { AUTH_CACHE_CONTROL_HEADER } from "@/lib/auth-cookie"
 import { clearAuthCookie, getServerAuthToken, upstreamAuthHeaders } from "@/lib/auth-server"
+import { assertSameOrigin, enforceBffRateLimit, getTrustedClientIp } from "@/lib/bff-proxy"
 
-export async function POST() {
+export async function POST(request: NextRequest) {
+  const csrfError = assertSameOrigin(request)
+  if (csrfError) {
+    return csrfError
+  }
+
+  const rateLimitError = enforceBffRateLimit(request, "auth:logout", {
+    limit: 30,
+    windowMs: 60_000,
+  })
+  if (rateLimitError) {
+    return rateLimitError
+  }
+
   const token = await getServerAuthToken()
+  const clientIp = getTrustedClientIp(request)
 
   if (token) {
     try {
@@ -13,7 +28,7 @@ export async function POST() {
         method: "POST",
         cache: "no-store",
         signal: AbortSignal.timeout(5000),
-        headers: upstreamAuthHeaders(token),
+        headers: upstreamAuthHeaders(token, clientIp),
       })
     } catch {
       // Tetap lanjutkan penghapusan cookie HttpOnly meski upstream logout gagal atau timeout.

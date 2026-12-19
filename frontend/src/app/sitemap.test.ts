@@ -3,12 +3,12 @@ import sitemap from "./sitemap"
 import { env } from "@/lib/env"
 
 describe("sitemap.xml metadata route", () => {
-  it("menghasilkan daftar entri sitemap yang valid dengan atribut SEO lengkap", () => {
+  it("hanya menyertakan route publik dan mengecualikan route terproteksi (EMPTRACK-189)", () => {
     const result = sitemap()
     const expectedBase = env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")
 
     expect(Array.isArray(result)).toBe(true)
-    expect(result.length).toBeGreaterThanOrEqual(2)
+    expect(result).toHaveLength(1)
 
     // Entri root (home)
     const homeEntry = result.find((entry) => entry.url === expectedBase)
@@ -17,19 +17,13 @@ describe("sitemap.xml metadata route", () => {
     expect(homeEntry?.changeFrequency).toBe("daily")
     expect(homeEntry?.lastModified).toBeInstanceOf(Date)
 
-    // Entri employees index
-    const employeesEntry = result.find((entry) => entry.url === `${expectedBase}/employees`)
-    expect(employeesEntry).toBeDefined()
-    expect(employeesEntry?.priority).toBe(0.8)
-    expect(employeesEntry?.changeFrequency).toBe("daily")
-    expect(employeesEntry?.lastModified).toBeInstanceOf(Date)
-
-    // Entri assets index
-    const assetsEntry = result.find((entry) => entry.url === `${expectedBase}/assets`)
-    expect(assetsEntry).toBeDefined()
-    expect(assetsEntry?.priority).toBe(0.8)
-    expect(assetsEntry?.changeFrequency).toBe("daily")
-    expect(assetsEntry?.lastModified).toBeInstanceOf(Date)
+    // Route terproteksi tidak boleh terdaftar di sitemap.xml
+    const urls = result.map((entry) => entry.url)
+    expect(urls).not.toContain(`${expectedBase}/dashboard`)
+    expect(urls).not.toContain(`${expectedBase}/employees`)
+    expect(urls).not.toContain(`${expectedBase}/employees/benchmark`)
+    expect(urls).not.toContain(`${expectedBase}/assets`)
+    expect(urls).not.toContain(`${expectedBase}/approvals`)
   })
 
   it("memastikan URL di sitemap tidak memiliki double-slash", () => {

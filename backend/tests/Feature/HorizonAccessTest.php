@@ -28,6 +28,19 @@ test('denies authenticated user without super admin role access to horizon dashb
         ->assertForbidden();
 });
 
+test('denies inactive super admin user access to horizon dashboard in non-local environments', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+
+    $inactiveAdmin = User::factory()->inactive()->create();
+    $inactiveAdmin->assignRole(RoleName::SuperAdmin->value);
+
+    expect(Gate::forUser($inactiveAdmin)->allows('viewHorizon'))->toBeFalse();
+
+    $this->actingAs($inactiveAdmin)
+        ->get('/horizon')
+        ->assertForbidden();
+});
+
 test('allows super admin user access to horizon dashboard in non-local environments', function () {
     $this->seed(RoleAndPermissionSeeder::class);
 

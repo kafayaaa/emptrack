@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextRequest } from "next/server"
 import * as serverApi from "@/features/employees/api/employees.server"
+import { resetRateLimitStore } from "@/lib/rate-limit"
 
 const mockCookieGet = vi.fn()
 
@@ -19,6 +20,7 @@ import { GET } from "./route"
 describe("GET /api/employees/check-email", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
@@ -76,6 +78,7 @@ describe("GET /api/employees/check-email", () => {
       "baru@perusahaan.com",
       undefined,
       "test-sanctum-token",
+      null,
     )
   })
 
@@ -94,6 +97,7 @@ describe("GET /api/employees/check-email", () => {
       "edit@perusahaan.com",
       "5",
       "test-sanctum-token",
+      null,
     )
   })
 
@@ -118,5 +122,33 @@ describe("GET /api/employees/check-email", () => {
     )
     const res = await GET(req)
     expect(res.status).toBe(502)
+  })
+
+  it("membatasi laju check-email sebanyak 20 permintaan per menit dan meneruskan X-Real-IP (EMPTRACK-189)", async () => {
+    vi.mocked(serverApi.isEmployeeEmailUniqueServer).mockResolvedValue(true)
+
+    for (let i = 0; i < 20; i += 1) {
+      const req = new NextRequest(
+        `http://localhost:3000/api/employees/check-email?email=u${i}@perusahaan.com`,
+        { headers: { "X-Real-IP": "203.0.113.77" } },
+      )
+      const res = await GET(req)
+      expect(res.status).toBe(200)
+    }
+
+    expect(serverApi.isEmployeeEmailUniqueServer).toHaveBeenCalledWith(
+      "u0@perusahaan.com",
+      undefined,
+      "test-sanctum-token",
+      "203.0.113.77",
+    )
+
+    const limitedRes = await GET(
+      new NextRequest("http://localhost:3000/api/employees/check-email?email=u20@perusahaan.com", {
+        headers: { "X-Real-IP": "203.0.113.77" },
+      }),
+    )
+    expect(limitedRes.status).toBe(429)
+    expect((await limitedRes.json()).error.code).toBe("RATE_LIMITED")
   })
 })

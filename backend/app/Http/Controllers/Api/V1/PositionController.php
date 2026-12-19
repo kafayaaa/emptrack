@@ -7,6 +7,7 @@ use App\Http\Requests\Positions\StorePositionRequest;
 use App\Http\Requests\Positions\UpdatePositionRequest;
 use App\Http\Resources\PositionResource;
 use App\Models\Position;
+use App\Support\SqlLike;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -38,7 +39,7 @@ class PositionController extends Controller
         }
 
         if ($search !== '') {
-            $query->where('title', 'like', "%{$search}%");
+            SqlLike::applyContains($query, 'title', $search);
         }
 
         return PositionResource::collection($query->paginate($perPage));

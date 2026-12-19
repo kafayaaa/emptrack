@@ -16,12 +16,14 @@ vi.mock("@/env.server", () => ({
 }))
 
 import { GET, POST } from "./route"
+import { resetRateLimitStore } from "@/lib/rate-limit"
 
 describe("GET /api/employees", () => {
   const originalFetch = globalThis.fetch
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
@@ -92,6 +94,7 @@ describe("POST /api/employees", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 

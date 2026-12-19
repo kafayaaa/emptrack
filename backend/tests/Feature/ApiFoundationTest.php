@@ -92,20 +92,25 @@ test('enforces api rate limit of 60 requests per minute with standard error enve
         ->assertJsonPath('error.code', 'RATE_LIMIT_EXCEEDED');
 });
 
-test('enforces login rate limit of 5 requests per minute with standard error envelope', function () {
+test('enforces login rate limit per email and IP without locking out other emails', function () {
     Route::middleware('throttle:login')->post('/api/v1/_test/login', fn () => response()->json(['ok' => true]));
 
     for ($i = 0; $i < 5; $i++) {
-        $this->postJson('/api/v1/_test/login')->assertOk();
+        $this->postJson('/api/v1/_test/login', ['email' => 'alice@emptrack.test'])->assertOk();
     }
 
-    $this->postJson('/api/v1/_test/login')
+    $this->postJson('/api/v1/_test/login', ['email' => 'alice@emptrack.test'])
         ->assertTooManyRequests()
         ->assertJsonPath('error.code', 'RATE_LIMIT_EXCEEDED');
+
+    $this->postJson('/api/v1/_test/login', ['email' => 'bob@emptrack.test'])
+        ->assertOk();
 });
 
-test('allows cors requests from configured frontend url', function () {
-    $this->getJson('/api/v1/health', ['Origin' => 'http://localhost:3000'])
+test('allows cors requests from configured frontend url without credentials', function () {
+    $response = $this->getJson('/api/v1/health', ['Origin' => 'http://localhost:3000'])
         ->assertOk()
         ->assertHeader('Access-Control-Allow-Origin', 'http://localhost:3000');
+
+    expect($response->headers->get('Access-Control-Allow-Credentials'))->toBeNull();
 });

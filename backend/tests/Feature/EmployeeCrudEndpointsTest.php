@@ -112,6 +112,35 @@ test('check-email endpoint validates email and handles excludeId and soft-delete
         ->assertJsonPath('error.code', 'VALIDATION_ERROR');
 });
 
+test('check-email denies roles without employees.create or employees.update permission', function (string $roleName) {
+    $actor = User::factory()->create();
+    $actor->assignRole($roleName);
+    Sanctum::actingAs($actor);
+
+    $this->getJson('/api/v1/employees/check-email?email=probe@emptrack.test')
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
+})->with([
+    RoleName::InventoryStaff->value,
+    RoleName::Manager->value,
+    RoleName::Employee->value,
+]);
+
+test('check-email enforces throttle limit of 20 requests per minute', function () {
+    $hr = User::factory()->create();
+    $hr->assignRole(RoleName::HrStaff->value);
+    Sanctum::actingAs($hr);
+
+    for ($i = 0; $i < 20; $i++) {
+        $this->getJson("/api/v1/employees/check-email?email=check{$i}@emptrack.test")
+            ->assertOk();
+    }
+
+    $this->getJson('/api/v1/employees/check-email?email=check20@emptrack.test')
+        ->assertTooManyRequests()
+        ->assertJsonPath('error.code', 'RATE_LIMIT_EXCEEDED');
+});
+
 test('non-hr non-super-admin roles receive 403 on employee create and update', function (string $roleName) {
     $employee = Employee::factory()->create();
 

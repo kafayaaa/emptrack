@@ -6,6 +6,7 @@ import {
   AUTH_TOKEN_COOKIE_NAME,
   parseAuthActivityCookie,
 } from "@/lib/auth-cookie"
+import { resetRateLimitStore } from "@/lib/rate-limit"
 
 vi.mock("@/env.server", () => ({
   serverEnv: {
@@ -18,6 +19,7 @@ describe("POST /api/auth/login", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
   })
 
   afterEach(() => {
@@ -175,5 +177,86 @@ describe("POST /api/auth/login", () => {
     )
     expect(timeoutResponse.status).toBe(504)
     expect((await timeoutResponse.json()).error.code).toBe("UPSTREAM_TIMEOUT")
+  })
+
+  it("menolak CSRF lintas origin, payload > 64KB, menerapkan rate limiter BFF, dan meneruskan client IP tervalidasi (EMPTRACK-189)", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: async () => ({
+        error: { code: "UNAUTHENTICATED", message: "Invalid email or password." },
+      }),
+    })
+    globalThis.fetch = fetchMock
+
+    const csrfRes = await POST(
+      new NextRequest("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://evil.example",
+        },
+        body: JSON.stringify({ email: "admin@emptrack.test", password: "secret" }),
+      }),
+    )
+    expect(csrfRes.status).toBe(403)
+    expect((await csrfRes.json()).error.code).toBe("CSRF_FORBIDDEN")
+
+    const hugeBody = JSON.stringify({
+      email: "admin@emptrack.test",
+      password: "a".repeat(65 * 1024),
+    })
+    const oversizedRes = await POST(
+      new NextRequest("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: hugeBody,
+      }),
+    )
+    expect(oversizedRes.status).toBe(413)
+    expect((await oversizedRes.json()).error.code).toBe("PAYLOAD_TOO_LARGE")
+
+    for (let i = 0; i < 5; i += 1) {
+      const res = await POST(
+        new NextRequest("http://localhost:3000/api/auth/login", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Forwarded-For": "198.51.100.10, 203.0.113.42",
+          },
+          body: JSON.stringify({ email: "target@emptrack.test", password: "wrong" }),
+        }),
+      )
+      expect(res.status).toBe(401)
+    }
+
+    const firstInit = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect((firstInit.headers as Record<string, string>)["X-Forwarded-For"]).toBe("203.0.113.42")
+
+    const blockedRes = await POST(
+      new NextRequest("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "203.0.113.42",
+        },
+        body: JSON.stringify({ email: "target@emptrack.test", password: "wrong" }),
+      }),
+    )
+    expect(blockedRes.status).toBe(429)
+    expect((await blockedRes.json()).error.code).toBe("RATE_LIMITED")
+    expect(blockedRes.headers.get("Retry-After")).toBeTruthy()
+
+    const otherEmailRes = await POST(
+      new NextRequest("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Forwarded-For": "203.0.113.42",
+        },
+        body: JSON.stringify({ email: "other@emptrack.test", password: "wrong" }),
+      }),
+    )
+    expect(otherEmailRes.status).toBe(401)
   })
 })
