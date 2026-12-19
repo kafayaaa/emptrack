@@ -45,12 +45,37 @@ return [
     |--------------------------------------------------------------------------
     |
     | This value controls the number of minutes until an issued token will be
-    | considered expired. This will override any values set in the token's
-    | "expires_at" attribute, but first-party sessions are not affected.
+    | considered expired (absolute lifetime cap). This will override any values
+    | set in the token's "expires_at" attribute, while first-party sessions are
+    | not affected. Defaults to 1440 minutes (24 hours).
     |
     */
 
-    'expiration' => null,
+    'expiration' => (int) env('SANCTUM_TOKEN_EXPIRATION', 1440),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Idle Timeout Minutes
+    |--------------------------------------------------------------------------
+    |
+    | Maximum number of minutes a personal access token may remain unused before
+    | EnsureTokenAndUserValid revokes it and rejects the request with 401.
+    |
+    */
+
+    'idle_timeout_minutes' => (int) env('SANCTUM_IDLE_TIMEOUT_MINUTES', 60),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Track Last Used At
+    |--------------------------------------------------------------------------
+    |
+    | Disabled inside Sanctum's Guard so EnsureTokenAndUserValid inspects the
+    | prior last_used_at timestamp before updating it on valid requests only.
+    |
+    */
+
+    'last_used_at' => false,
 
     /*
     |--------------------------------------------------------------------------
