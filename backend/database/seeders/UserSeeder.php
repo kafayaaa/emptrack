@@ -49,6 +49,12 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            $this->command?->warn('Skipping UserSeeder in production environment.');
+
+            return;
+        }
+
         foreach (self::accounts() as $account) {
             $user = User::query()->firstOrCreate(
                 ['email' => $account['email']],
