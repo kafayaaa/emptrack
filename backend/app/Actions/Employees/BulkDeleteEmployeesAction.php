@@ -2,15 +2,16 @@
 
 namespace App\Actions\Employees;
 
+use App\Actions\Employees\Concerns\CleansUpDeletedEmployees;
 use App\Events\EmployeeMutated;
-use App\Models\Employee;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class BulkDeleteEmployeesAction
 {
+    use CleansUpDeletedEmployees;
+
     /**
-     * Atomically soft-delete multiple employees, clean up subordinate manager references, and dispatch EmployeeMutated.
+     * Atomically soft-delete multiple employees with offboarding cleanup and dispatch events after commit.
      *
      * @param  list<int>  $ids
      */
@@ -18,24 +19,14 @@ class BulkDeleteEmployeesAction
     {
         $uniqueIds = array_values(array_unique($ids));
 
-        $deletedCount = DB::transaction(static function () use ($uniqueIds): int {
-            Employee::query()
-                ->whereIn('manager_id', $uniqueIds)
-                ->update(['manager_id' => null]);
+        return DB::transaction(function () use ($uniqueIds): int {
+            $deleted = $this->lockAndSoftDeleteEmployees($uniqueIds);
 
-            $deleted = Employee::query()
-                ->whereIn('id', $uniqueIds)
-                ->delete();
-
-            if ($deleted !== count($uniqueIds)) {
-                throw new RuntimeException('One or more employees could not be deleted.');
-            }
+            DB::afterCommit(static function (): void {
+                EmployeeMutated::dispatch(null, 'bulk_deleted');
+            });
 
             return $deleted;
         });
-
-        EmployeeMutated::dispatch(null, 'bulk_deleted');
-
-        return $deletedCount;
     }
 }

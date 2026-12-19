@@ -8,15 +8,19 @@ use App\Http\Requests\Projects\StoreProjectRequest;
 use App\Http\Requests\Projects\UpdateProjectRequest;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
+use App\Support\DatabaseConstraint;
 use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class ProjectController extends Controller
 {
@@ -130,13 +134,27 @@ class ProjectController extends Controller
     }
 
     /**
-     * Remove the specified project.
+     * Remove the specified project if it has no associated employees.
      */
     public function destroy(Project $project): JsonResponse
     {
         Gate::authorize('delete', $project);
 
-        $project->delete();
+        if ($project->employees()->withTrashed()->exists()) {
+            throw new HttpException(409, 'Cannot delete project with associated employees.');
+        }
+
+        try {
+            DB::transaction(static function () use ($project): void {
+                $project->delete();
+            });
+        } catch (QueryException $e) {
+            if (DatabaseConstraint::isForeignKeyViolation($e)) {
+                throw new HttpException(409, 'Cannot delete project because it is still referenced by other records.');
+            }
+
+            throw $e;
+        }
 
         return response()->json([
             'message' => 'Project deleted successfully.',

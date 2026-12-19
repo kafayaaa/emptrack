@@ -41,7 +41,14 @@ class UpdateAssetRequest extends FormRequest
         $asset = $this->route('asset');
 
         return [
-            'assetTag' => ['sometimes', 'required', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]+$/', Rule::unique('assets', 'asset_tag')->ignore($asset)],
+            'assetTag' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:30',
+                'regex:/^[A-Za-z0-9-]+$/',
+                Rule::unique('assets', 'asset_tag')->whereNull('deleted_at')->ignore($asset),
+            ],
             'name' => ['sometimes', 'required', 'string', 'min:3', 'max:100'],
             'category' => ['sometimes', 'required', 'string', Rule::in(AssetCategory::values())],
             'model' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
@@ -59,13 +66,30 @@ class UpdateAssetRequest extends FormRequest
         $validator->after(function (Validator $validator): void {
             /** @var Asset|null $asset */
             $asset = $this->route('asset');
-            $effectiveStatus = $this->input('status', $asset?->status->value);
-            $effectiveAssignedToId = $this->has('assignedToId')
-                ? $this->input('assignedToId')
-                : $asset?->assigned_to_id;
 
-            if ($effectiveStatus === AssetStatus::Assigned->value && empty($effectiveAssignedToId)) {
-                $validator->errors()->add('assignedToId', "An asset with status 'assigned' requires an assigned employee.");
+            if ($asset === null) {
+                return;
+            }
+
+            $isCurrentlyAssigned = $asset->status === AssetStatus::Assigned || $asset->assigned_to_id !== null;
+
+            if ($this->has('status') && ! $validator->errors()->has('status')) {
+                $nextStatus = $this->input('status');
+
+                if (! $isCurrentlyAssigned && $nextStatus === AssetStatus::Assigned->value) {
+                    $validator->errors()->add('status', "Asset status cannot be changed to 'assigned' directly. Use the assign endpoint.");
+                } elseif ($isCurrentlyAssigned && $nextStatus !== AssetStatus::Assigned->value) {
+                    $validator->errors()->add('status', "Assigned asset status cannot be changed directly. Use the return endpoint first.");
+                }
+            }
+
+            if ($this->has('assignedToId') && ! $validator->errors()->has('assignedToId')) {
+                $rawAssignedToId = $this->input('assignedToId');
+                $nextAssignedToId = $rawAssignedToId === null ? null : (int) $rawAssignedToId;
+
+                if ($nextAssignedToId !== $asset->assigned_to_id) {
+                    $validator->errors()->add('assignedToId', 'assignedToId cannot be modified directly. Use the assign or return endpoint.');
+                }
             }
         });
     }

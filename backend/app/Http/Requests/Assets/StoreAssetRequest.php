@@ -37,7 +37,13 @@ class StoreAssetRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'assetTag' => ['nullable', 'string', 'max:30', 'regex:/^[A-Za-z0-9-]+$/', 'unique:assets,asset_tag'],
+            'assetTag' => [
+                'nullable',
+                'string',
+                'max:30',
+                'regex:/^[A-Za-z0-9-]+$/',
+                Rule::unique('assets', 'asset_tag')->whereNull('deleted_at'),
+            ],
             'name' => ['required', 'string', 'min:3', 'max:100'],
             'category' => ['required', 'string', Rule::in(AssetCategory::values())],
             'model' => ['required', 'string', 'min:2', 'max:100'],
@@ -53,8 +59,12 @@ class StoreAssetRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            if ($this->input('status') === AssetStatus::Assigned->value && ! $this->filled('assignedToId')) {
-                $validator->errors()->add('assignedToId', "An asset with status 'assigned' requires an assigned employee.");
+            if ($this->input('status') === AssetStatus::Assigned->value) {
+                $validator->errors()->add('status', "Assets cannot be created with status 'assigned'. Use the assign endpoint after creating the asset.");
+            }
+
+            if ($this->input('assignedToId') !== null && ! $validator->errors()->has('assignedToId')) {
+                $validator->errors()->add('assignedToId', 'assignedToId cannot be set directly when creating an asset. Use the assign endpoint.');
             }
         });
     }

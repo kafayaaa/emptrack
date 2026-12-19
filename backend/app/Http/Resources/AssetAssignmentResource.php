@@ -45,6 +45,7 @@ class AssetAssignmentResource extends JsonResource
             'assetSnapshot' => $this->asset_snapshot,
             'assignedBySnapshot' => $assignedBySnapshot,
             'notes' => $this->when(! $maskSensitive, $this->notes),
+            'returnNotes' => $this->when(! $maskSensitive, $this->return_notes),
             'createdAt' => $this->created_at?->toISOString(),
         ];
     }

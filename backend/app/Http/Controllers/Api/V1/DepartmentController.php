@@ -7,11 +7,14 @@ use App\Http\Requests\Departments\StoreDepartmentRequest;
 use App\Http\Requests\Departments\UpdateDepartmentRequest;
 use App\Http\Resources\DepartmentResource;
 use App\Models\Department;
+use App\Support\DatabaseConstraint;
 use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -81,17 +84,35 @@ class DepartmentController extends Controller
     }
 
     /**
-     * Remove the specified department if it has no associated projects.
+     * Remove the specified department if it has no associated positions, projects, or employees.
      */
     public function destroy(Department $department): JsonResponse
     {
         Gate::authorize('delete', $department);
 
+        if ($department->positions()->exists()) {
+            throw new HttpException(409, 'Cannot delete department with associated positions.');
+        }
+
         if ($department->projects()->exists()) {
             throw new HttpException(409, 'Cannot delete department with associated projects.');
         }
 
-        $department->delete();
+        if ($department->employees()->withTrashed()->exists()) {
+            throw new HttpException(409, 'Cannot delete department with associated employees.');
+        }
+
+        try {
+            DB::transaction(static function () use ($department): void {
+                $department->delete();
+            });
+        } catch (QueryException $e) {
+            if (DatabaseConstraint::isForeignKeyViolation($e)) {
+                throw new HttpException(409, 'Cannot delete department because it is still referenced by other records.');
+            }
+
+            throw $e;
+        }
 
         return response()->json([
             'message' => 'Department deleted successfully.',

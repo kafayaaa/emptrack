@@ -49,6 +49,7 @@ Route::middleware(['auth:sanctum', EnsureTokenAndUserValid::class])->group(funct
     Route::patch('employees/{employee}', [EmployeeController::class, 'update'])->whereNumber('employee');
     Route::delete('employees/{employee}', [EmployeeController::class, 'destroy'])->whereNumber('employee');
 
+    Route::post('assets/bulk-delete', [AssetController::class, 'bulkDelete']);
     Route::apiResource('assets', AssetController::class)->whereNumber('asset');
     Route::post('assets/{asset}/assign', [AssetController::class, 'assign'])->whereNumber('asset');
     Route::post('assets/{asset}/return', [AssetController::class, 'returnAsset'])->whereNumber('asset');
