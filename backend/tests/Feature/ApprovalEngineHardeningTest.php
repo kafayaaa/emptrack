@@ -29,8 +29,10 @@ use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Database\QueryException;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 
@@ -219,11 +221,12 @@ test('prevents duplicate pending or in_progress requests for the same request_ty
         ->assertJsonPath('error.code', 'CONFLICT');
 
     // Partial unique index directly rejects duplicate insert on DB level.
-    expect(fn () => ApprovalRequest::factory()->create([
+    // Wrap in a nested transaction (savepoint) so PostgreSQL does not abort the outer RefreshDatabase transaction.
+    expect(fn () => DB::transaction(static fn () => ApprovalRequest::factory()->create([
         'request_type' => ApprovalRequestType::AssetAssignment,
         'target_id' => $asset->id,
         'status' => ApprovalRequestStatus::InProgress,
-    ]))->toThrow(QueryException::class);
+    ])))->toThrow(QueryException::class);
 
     // Advance to in_progress -> still blocked with 409.
     Sanctum::actingAs($leadUser);
@@ -701,6 +704,10 @@ test('approval notifications configure retry backoff afterCommit, handle null-sa
 });
 
 test('in-app notifications persist via database channel and support scoped listing, read, and read-all endpoints', function () {
+    // Force sync queue so the database channel executes deterministically even when CI sets QUEUE_CONNECTION=redis.
+    config()->set('queue.default', 'sync');
+    Mail::fake();
+
     $this->getJson('/api/v1/notifications')->assertUnauthorized();
 
     $dept = Department::factory()->create();
