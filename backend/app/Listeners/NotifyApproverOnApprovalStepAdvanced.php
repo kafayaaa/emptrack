@@ -13,6 +13,7 @@ class NotifyApproverOnApprovalStepAdvanced
     public function handle(ApprovalStepAdvanced $event): void
     {
         $this->notifyStepApprovers(
+            $event->approvalRequest,
             $event->nextStep,
             new ApprovalStepAdvancedNotification(
                 $event->approvalRequest,

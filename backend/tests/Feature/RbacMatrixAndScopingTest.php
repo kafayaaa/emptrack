@@ -50,11 +50,10 @@ test('5-role permission matrix matches RoleAndPermissionSeeder across read and w
     $department = Department::factory()->create(['name' => 'Engineering', 'code' => 'ENG']);
     $position = Position::factory()->create(['department_id' => $department->id, 'title' => 'Developer', 'level' => 1]);
     $project = Project::factory()->create(['department_id' => $department->id]);
-    $chain = ApprovalChain::factory()->create([
-        'request_type' => ApprovalRequestType::AssetReturn,
-        'step_order' => 1,
-        'required_role' => RoleName::Manager->value,
-    ]);
+    $chain = ApprovalChain::query()
+        ->where('request_type', ApprovalRequestType::AssetReturn->value)
+        ->orderBy('step_order')
+        ->firstOrFail();
 
     $actor = User::factory()->create();
     $actor->assignRole($roleName);

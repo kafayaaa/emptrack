@@ -54,7 +54,7 @@ class UpdateApprovalChainRequest extends FormRequest
                     ->where(fn ($query) => $query->where('request_type', $effectiveRequestType))
                     ->ignore($chain?->id),
             ],
-            'requiredPositionLevel' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10'],
+            'requiredPositionLevel' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:4'],
             'requiredRole' => ['sometimes', 'nullable', 'string', Rule::in(RoleName::values())],
             'isActive' => ['sometimes', 'boolean'],
         ];

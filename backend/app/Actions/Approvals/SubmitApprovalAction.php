@@ -15,8 +15,11 @@ use App\Models\ApprovalStep;
 use App\Models\Asset;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\DatabaseConstraint;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class SubmitApprovalAction
 {
@@ -27,6 +30,7 @@ class SubmitApprovalAction
      *
      * @param  array<string, mixed>  $details
      *
+     * @throws ConflictHttpException
      * @throws ValidationException
      */
     public function execute(
@@ -35,90 +39,121 @@ class SubmitApprovalAction
         ApprovalRequestType $requestType,
         ?int $targetId = null,
         array $details = [],
+        bool $submittedOnBehalf = false,
     ): ApprovalRequest {
-        $approvalRequest = DB::transaction(function () use ($requester, $submittedBy, $requestType, $targetId, $details): ApprovalRequest {
-            /** @var Employee $lockedRequester */
-            $lockedRequester = Employee::query()
-                ->with(['department:id,name', 'position:id,title,level'])
-                ->lockForUpdate()
-                ->findOrFail($requester->id);
+        try {
+            $approvalRequest = DB::transaction(function () use ($requester, $submittedBy, $requestType, $targetId, $details, $submittedOnBehalf): ApprovalRequest {
+                /** @var Employee $lockedRequester */
+                $lockedRequester = Employee::query()
+                    ->with(['department:id,name', 'position:id,title,level'])
+                    ->lockForUpdate()
+                    ->findOrFail($requester->id);
 
-            if ($lockedRequester->status !== EmployeeStatus::Active) {
-                throw ValidationException::withMessages([
-                    'requesterEmployeeId' => ['Only active employees can submit approval requests.'],
+                if ($lockedRequester->status !== EmployeeStatus::Active) {
+                    throw ValidationException::withMessages([
+                        'requesterEmployeeId' => ['Only active employees can submit approval requests.'],
+                    ]);
+                }
+
+                $chainSteps = ApprovalChain::query()
+                    ->where('request_type', $requestType->value)
+                    ->where('is_active', true)
+                    ->orderBy('step_order')
+                    ->orderBy('id')
+                    ->get();
+
+                if ($chainSteps->isEmpty()) {
+                    throw ValidationException::withMessages([
+                        'requestType' => ['No active approval chain is configured for this request type.'],
+                    ]);
+                }
+
+                $targetSnapshot = $this->resolveAndValidateTargetSnapshot(
+                    $requestType,
+                    $targetId,
+                    $lockedRequester,
+                    $submittedOnBehalf,
+                );
+
+                if ($targetId !== null) {
+                    $hasActiveDuplicate = ApprovalRequest::query()
+                        ->where('request_type', $requestType->value)
+                        ->where('target_id', $targetId)
+                        ->whereIn('status', [
+                            ApprovalRequestStatus::Pending->value,
+                            ApprovalRequestStatus::InProgress->value,
+                        ])
+                        ->lockForUpdate()
+                        ->exists();
+
+                    if ($hasActiveDuplicate) {
+                        throw new ConflictHttpException('An active approval request already exists for this request type and target.');
+                    }
+                }
+
+                $payloadSnapshot = [
+                    'requestType' => $requestType->value,
+                    'targetId' => $targetId !== null ? (string) $targetId : null,
+                    'submittedOnBehalf' => $submittedOnBehalf,
+                    'requester' => [
+                        'id' => (string) $lockedRequester->id,
+                        'employeeNumber' => $lockedRequester->employee_number,
+                        'fullName' => $lockedRequester->full_name,
+                        'email' => $lockedRequester->email,
+                        'department' => $lockedRequester->department->name,
+                        'position' => $lockedRequester->position->title,
+                        'positionLevel' => $lockedRequester->position->level,
+                    ],
+                    'target' => $targetSnapshot,
+                    'submittedBy' => [
+                        'id' => (string) $submittedBy->id,
+                        'name' => $submittedBy->name,
+                        'email' => $submittedBy->email,
+                    ],
+                    'details' => $details,
+                ];
+
+                $approvalRequest = ApprovalRequest::query()->create([
+                    'requester_employee_id' => $lockedRequester->id,
+                    'request_type' => $requestType,
+                    'target_id' => $targetId,
+                    'status' => ApprovalRequestStatus::Pending,
+                    'current_step_order' => 1,
+                    'payload_snapshot' => $payloadSnapshot,
+                    'submitted_at' => now(),
+                    'completed_at' => null,
                 ]);
+
+                foreach ($chainSteps->values() as $index => $chainStep) {
+                    $approver = $this->resolveApproverEmployee($lockedRequester, $chainStep);
+
+                    ApprovalStep::query()->create([
+                        'approval_request_id' => $approvalRequest->id,
+                        'step_order' => $index + 1,
+                        'approver_employee_id' => $approver?->id,
+                        'required_role' => $chainStep->required_role,
+                        'required_position_level' => $chainStep->required_position_level,
+                        'status' => ApprovalStepStatus::Pending,
+                        'comments' => null,
+                        'acted_at' => null,
+                        'approver_snapshot' => null,
+                    ]);
+                }
+
+                return $approvalRequest->load([
+                    'requester.department:id,name',
+                    'requester.position:id,title,level',
+                    'steps.approver.department:id,name',
+                    'steps.approver.position:id,title,level',
+                ]);
+            });
+        } catch (QueryException $e) {
+            if (DatabaseConstraint::isUniqueViolation($e)) {
+                throw new ConflictHttpException('An active approval request already exists for this request type and target.', $e);
             }
 
-            $chainSteps = ApprovalChain::query()
-                ->where('request_type', $requestType->value)
-                ->where('is_active', true)
-                ->orderBy('step_order')
-                ->orderBy('id')
-                ->get();
-
-            if ($chainSteps->isEmpty()) {
-                throw ValidationException::withMessages([
-                    'requestType' => ['No active approval chain is configured for this request type.'],
-                ]);
-            }
-
-            $targetSnapshot = $this->resolveAndValidateTargetSnapshot($requestType, $targetId);
-
-            $payloadSnapshot = [
-                'requestType' => $requestType->value,
-                'targetId' => $targetId !== null ? (string) $targetId : null,
-                'requester' => [
-                    'id' => (string) $lockedRequester->id,
-                    'employeeNumber' => $lockedRequester->employee_number,
-                    'fullName' => $lockedRequester->full_name,
-                    'email' => $lockedRequester->email,
-                    'department' => $lockedRequester->department->name,
-                    'position' => $lockedRequester->position->title,
-                    'positionLevel' => $lockedRequester->position->level,
-                ],
-                'target' => $targetSnapshot,
-                'submittedBy' => [
-                    'id' => (string) $submittedBy->id,
-                    'name' => $submittedBy->name,
-                    'email' => $submittedBy->email,
-                ],
-                'details' => $details,
-            ];
-
-            $approvalRequest = ApprovalRequest::query()->create([
-                'requester_employee_id' => $lockedRequester->id,
-                'request_type' => $requestType,
-                'target_id' => $targetId,
-                'status' => ApprovalRequestStatus::Pending,
-                'current_step_order' => 1,
-                'payload_snapshot' => $payloadSnapshot,
-                'submitted_at' => now(),
-                'completed_at' => null,
-            ]);
-
-            foreach ($chainSteps->values() as $index => $chainStep) {
-                $approver = $this->resolveApproverEmployee($lockedRequester, $chainStep);
-
-                ApprovalStep::query()->create([
-                    'approval_request_id' => $approvalRequest->id,
-                    'step_order' => $index + 1,
-                    'approver_employee_id' => $approver?->id,
-                    'required_role' => $chainStep->required_role,
-                    'required_position_level' => $chainStep->required_position_level,
-                    'status' => ApprovalStepStatus::Pending,
-                    'comments' => null,
-                    'acted_at' => null,
-                    'approver_snapshot' => null,
-                ]);
-            }
-
-            return $approvalRequest->load([
-                'requester.department:id,name',
-                'requester.position:id,title,level',
-                'steps.approver.department:id,name',
-                'steps.approver.position:id,title,level',
-            ]);
-        });
+            throw $e;
+        }
 
         $currentStep = $approvalRequest->steps->firstWhere('step_order', $approvalRequest->current_step_order);
 
@@ -136,8 +171,12 @@ class SubmitApprovalAction
      *
      * @throws ValidationException
      */
-    private function resolveAndValidateTargetSnapshot(ApprovalRequestType $requestType, ?int $targetId): ?array
-    {
+    private function resolveAndValidateTargetSnapshot(
+        ApprovalRequestType $requestType,
+        ?int $targetId,
+        Employee $requester,
+        bool $submittedOnBehalf,
+    ): ?array {
         if (! in_array($requestType, [ApprovalRequestType::AssetAssignment, ApprovalRequestType::AssetReturn], true)) {
             return null;
         }
@@ -148,7 +187,7 @@ class SubmitApprovalAction
             ]);
         }
 
-        $asset = Asset::query()->find($targetId);
+        $asset = Asset::query()->lockForUpdate()->find($targetId);
 
         if (! $asset instanceof Asset) {
             throw ValidationException::withMessages([
@@ -162,10 +201,18 @@ class SubmitApprovalAction
             ]);
         }
 
-        if ($requestType === ApprovalRequestType::AssetReturn && $asset->status !== AssetStatus::Assigned) {
-            throw ValidationException::withMessages([
-                'targetId' => ['Asset return approvals require a currently assigned asset.'],
-            ]);
+        if ($requestType === ApprovalRequestType::AssetReturn) {
+            if ($asset->status !== AssetStatus::Assigned) {
+                throw ValidationException::withMessages([
+                    'targetId' => ['Asset return approvals require a currently assigned asset.'],
+                ]);
+            }
+
+            if (! $submittedOnBehalf && $asset->assigned_to_id !== $requester->id) {
+                throw ValidationException::withMessages([
+                    'targetId' => ['You can only request a return for an asset currently assigned to the requester.'],
+                ]);
+            }
         }
 
         return [
@@ -224,6 +271,7 @@ class SubmitApprovalAction
                 ->where('employees.id', '!=', $requester->id)
                 ->where('employees.status', EmployeeStatus::Active->value)
                 ->where('positions.level', '>=', $requiredLevel)
+                ->whereHas('user', static fn ($userQuery) => $userQuery->where('is_active', true))
                 ->orderBy('positions.level')
                 ->orderBy('employees.id')
                 ->select('employees.*')
@@ -241,6 +289,10 @@ class SubmitApprovalAction
 
     private function candidateMatchesStep(Employee $candidate, ?int $requiredLevel, ?string $requiredRole): bool
     {
+        if (! $candidate->user instanceof User || ! $candidate->user->is_active) {
+            return false;
+        }
+
         if ($requiredLevel !== null && $candidate->position->level < $requiredLevel) {
             return false;
         }
@@ -249,10 +301,6 @@ class SubmitApprovalAction
             return true;
         }
 
-        if ($candidate->user !== null) {
-            return $candidate->user->hasRole($requiredRole);
-        }
-
-        return $requiredRole === RoleName::Manager->value && $candidate->is_manager;
+        return $candidate->user->hasRole($requiredRole);
     }
 }

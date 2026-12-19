@@ -41,6 +41,22 @@ class ApprovalChainSeeder extends Seeder
                 'is_active' => true,
             ],
             [
+                'name' => 'Manager Return Approval',
+                'request_type' => ApprovalRequestType::AssetReturn->value,
+                'step_order' => 1,
+                'required_position_level' => 2,
+                'required_role' => RoleName::Manager->value,
+                'is_active' => true,
+            ],
+            [
+                'name' => 'Inventory Staff Inspection & Return',
+                'request_type' => ApprovalRequestType::AssetReturn->value,
+                'step_order' => 2,
+                'required_position_level' => null,
+                'required_role' => RoleName::InventoryStaff->value,
+                'is_active' => true,
+            ],
+            [
                 'name' => 'Direct Manager Approval',
                 'request_type' => ApprovalRequestType::Leave->value,
                 'step_order' => 1,

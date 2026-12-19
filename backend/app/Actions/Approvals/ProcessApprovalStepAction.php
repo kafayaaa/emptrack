@@ -7,6 +7,7 @@ use App\Actions\Assets\ReturnAssetAction;
 use App\Enums\ApprovalRequestStatus;
 use App\Enums\ApprovalRequestType;
 use App\Enums\ApprovalStepStatus;
+use App\Enums\AssetStatus;
 use App\Events\ApprovalCompleted;
 use App\Events\ApprovalStepAdvanced;
 use App\Models\ApprovalRequest;
@@ -17,6 +18,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class ProcessApprovalStepAction
 {
@@ -199,6 +201,7 @@ class ProcessApprovalStepAction
     /**
      * Execute downstream domain actions once the final step is approved.
      *
+     * @throws ConflictHttpException
      * @throws ValidationException
      */
     private function executeCompletionSideEffects(
@@ -213,15 +216,40 @@ class ProcessApprovalStepAction
         $note = $comments ?? 'Processed via approval request #'.$approvalRequest->id;
 
         if ($approvalRequest->request_type === ApprovalRequestType::AssetAssignment) {
-            /** @var Asset $asset */
-            $asset = Asset::query()->findOrFail($approvalRequest->target_id);
-            /** @var Employee $requester */
-            $requester = Employee::query()->findOrFail($approvalRequest->requester_employee_id);
+            $asset = Asset::query()->lockForUpdate()->find($approvalRequest->target_id);
+            if (! $asset instanceof Asset) {
+                throw new ConflictHttpException('The target asset no longer exists or has been deleted.');
+            }
+
+            $requester = Employee::query()->find($approvalRequest->requester_employee_id);
+            if (! $requester instanceof Employee) {
+                throw new ConflictHttpException('The requester employee no longer exists or has been deleted.');
+            }
 
             $this->assignAssetAction->execute($asset, $requester, $actor, $note);
         } elseif ($approvalRequest->request_type === ApprovalRequestType::AssetReturn) {
-            /** @var Asset $asset */
-            $asset = Asset::query()->findOrFail($approvalRequest->target_id);
+            $asset = Asset::query()->lockForUpdate()->find($approvalRequest->target_id);
+            if (! $asset instanceof Asset) {
+                throw new ConflictHttpException('The target asset no longer exists or has been deleted.');
+            }
+
+            $requester = Employee::query()->find($approvalRequest->requester_employee_id);
+            if (! $requester instanceof Employee) {
+                throw new ConflictHttpException('The requester employee no longer exists or has been deleted.');
+            }
+
+            if ($asset->status !== AssetStatus::Assigned) {
+                throw ValidationException::withMessages([
+                    'status' => ['Only an assigned asset can be returned.'],
+                ]);
+            }
+
+            $submittedOnBehalf = (bool) ($approvalRequest->payload_snapshot['submittedOnBehalf'] ?? false);
+            if (! $submittedOnBehalf && $asset->assigned_to_id !== $approvalRequest->requester_employee_id) {
+                throw ValidationException::withMessages([
+                    'targetId' => ['This asset is no longer assigned to the requester employee.'],
+                ]);
+            }
 
             $this->returnAssetAction->execute($asset, $note);
         }

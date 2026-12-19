@@ -6,7 +6,6 @@ use App\Events\ApprovalCompleted;
 use App\Models\Employee;
 use App\Models\User;
 use App\Notifications\ApprovalCompletedNotification;
-use Illuminate\Support\Facades\Notification;
 
 class NotifyRequesterOnApprovalCompleted
 {
@@ -14,19 +13,12 @@ class NotifyRequesterOnApprovalCompleted
     {
         $requester = $event->approvalRequest->requester()->with('user')->first();
 
-        if (! $requester instanceof Employee) {
+        if (! $requester instanceof Employee || ! $requester->user instanceof User || ! $requester->user->is_active) {
             return;
         }
 
-        $notification = new ApprovalCompletedNotification($event->approvalRequest, $event->finalStep);
-
-        if ($requester->user instanceof User && $requester->user->is_active) {
-            $requester->user->notify($notification);
-
-            return;
-        }
-
-        Notification::route('mail', [$requester->email => $requester->full_name])
-            ->notify($notification);
+        $requester->user->notify(
+            new ApprovalCompletedNotification($event->approvalRequest, $event->finalStep),
+        );
     }
 }

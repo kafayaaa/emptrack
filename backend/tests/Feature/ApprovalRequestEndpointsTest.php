@@ -180,6 +180,10 @@ test('submission validates target asset state, active requester, chain availabil
         ->assertJsonStructure(['error' => ['details' => ['targetId']]]);
 
     // Cannot submit for a requestType with no active chain steps.
+    ApprovalChain::query()
+        ->where('request_type', ApprovalRequestType::AssetReturn->value)
+        ->update(['is_active' => false]);
+
     $this->postJson('/api/v1/approvals', [
         'requestType' => ApprovalRequestType::AssetReturn->value,
         'targetId' => $assignedAsset->id,

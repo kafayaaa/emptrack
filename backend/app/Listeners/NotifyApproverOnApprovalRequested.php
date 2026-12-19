@@ -13,6 +13,7 @@ class NotifyApproverOnApprovalRequested
     public function handle(ApprovalRequested $event): void
     {
         $this->notifyStepApprovers(
+            $event->approvalRequest,
             $event->currentStep,
             new ApprovalRequestedNotification($event->approvalRequest, $event->currentStep),
         );

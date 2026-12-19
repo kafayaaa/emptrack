@@ -32,4 +32,27 @@ class ApprovalStepAdvancedNotification extends BaseApprovalNotification
             ->action('Review Approval Request', $this->approvalUrl($this->approvalRequest))
             ->line('Please review and submit your decision in EmpTrack.');
     }
+
+    /**
+     * Get the array representation of the notification for in-app storage.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(object $notifiable): array
+    {
+        $typeLabel = $this->requestTypeLabel($this->approvalRequest->request_type);
+        $requesterName = $this->requesterName($this->approvalRequest);
+
+        return [
+            'eventType' => 'approval_step_advanced',
+            'approvalRequestId' => (string) $this->approvalRequest->id,
+            'requestType' => $this->approvalRequest->request_type->value,
+            'requestTypeLabel' => $typeLabel,
+            'status' => $this->approvalRequest->status->value,
+            'stepOrder' => $this->nextStep->step_order,
+            'title' => "Your Approval Needed (Step {$this->nextStep->step_order}): {$typeLabel} #{$this->approvalRequest->id}",
+            'message' => "Step {$this->completedStep->step_order} for {$requesterName}'s {$typeLabel} request was approved and now awaits your decision.",
+            'actionUrl' => $this->approvalPath($this->approvalRequest),
+        ];
+    }
 }

@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Approvals\CancelApprovalRequestAction;
 use App\Actions\Approvals\ProcessApprovalStepAction;
+use App\Actions\Approvals\ReassignApprovalStepAction;
 use App\Actions\Approvals\SubmitApprovalAction;
 use App\Enums\ApprovalRequestStatus;
 use App\Enums\ApprovalRequestType;
 use App\Enums\ApprovalStepStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Approvals\CancelApprovalRequestRequest;
 use App\Http\Requests\Approvals\ListApprovalRequestsRequest;
 use App\Http\Requests\Approvals\ProcessApprovalStepRequest;
+use App\Http\Requests\Approvals\ReassignApprovalStepRequest;
 use App\Http\Requests\Approvals\StoreApprovalRequestRequest;
 use App\Http\Resources\ApprovalRequestResource;
 use App\Models\ApprovalRequest;
@@ -86,10 +90,13 @@ class ApprovalRequestController extends Controller
         $actor->loadMissing('employee');
         $validated = $request->validated();
 
+        $submittedOnBehalf = false;
+
         if (isset($validated['requesterEmployeeId'])) {
             $requesterId = (int) $validated['requesterEmployeeId'];
             if ($actor->employee?->id !== $requesterId) {
                 Gate::authorize('submitOnBehalf', ApprovalRequest::class);
+                $submittedOnBehalf = true;
             }
 
             $requester = Employee::query()->findOrFail($requesterId);
@@ -116,6 +123,7 @@ class ApprovalRequestController extends Controller
             ApprovalRequestType::from((string) $validated['requestType']),
             isset($validated['targetId']) ? (int) $validated['targetId'] : null,
             $details,
+            $submittedOnBehalf,
         );
 
         return (new ApprovalRequestResource($approvalRequest))
@@ -165,6 +173,94 @@ class ApprovalRequestController extends Controller
             $actor,
             (string) $validated['action'],
             isset($validated['comments']) ? (string) $validated['comments'] : null,
+        );
+
+        return new ApprovalRequestResource($updated);
+    }
+
+    /**
+     * Return inbox badge counts for the authenticated user without exposing unauthorized org totals.
+     */
+    public function counts(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', ApprovalRequest::class);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $actor->loadMissing(['roles:id,name', 'employee.position:id,level']);
+
+        $activeStatuses = [
+            ApprovalRequestStatus::Pending->value,
+            ApprovalRequestStatus::InProgress->value,
+        ];
+
+        $myRequestsQuery = ApprovalRequest::query()->whereIn('status', $activeStatuses);
+        $this->applyTabScope($myRequestsQuery, $actor, 'my-requests');
+
+        $pendingMyApprovalQuery = ApprovalRequest::query();
+        $this->applyTabScope($pendingMyApprovalQuery, $actor, 'pending-my-approval');
+
+        $canViewAll = Gate::forUser($actor)->allows('viewAll', ApprovalRequest::class);
+        $allPending = $canViewAll
+            ? ApprovalRequest::query()->whereIn('status', $activeStatuses)->count()
+            : null;
+
+        return response()->json([
+            'data' => [
+                'pendingMyApproval' => $pendingMyApprovalQuery->count(),
+                'myRequestsPending' => $myRequestsQuery->count(),
+                'allPending' => $allPending,
+            ],
+        ]);
+    }
+
+    /**
+     * Cancel a pending or in-progress approval request (requester or Super Admin/HR).
+     *
+     * @throws ValidationException
+     */
+    public function cancel(
+        CancelApprovalRequestRequest $request,
+        ApprovalRequest $approvalRequest,
+        CancelApprovalRequestAction $cancelAction,
+    ): ApprovalRequestResource {
+        Gate::authorize('cancel', $approvalRequest);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $validated = $request->validated();
+
+        $updated = $cancelAction->execute(
+            $approvalRequest,
+            $actor,
+            isset($validated['reason']) ? (string) $validated['reason'] : null,
+        );
+
+        return new ApprovalRequestResource($updated);
+    }
+
+    /**
+     * Reassign a pending approval step to an active approver (Super Admin/HR, audit logged).
+     *
+     * @throws ValidationException
+     */
+    public function reassign(
+        ReassignApprovalStepRequest $request,
+        ApprovalRequest $approvalRequest,
+        ReassignApprovalStepAction $reassignAction,
+    ): ApprovalRequestResource {
+        Gate::authorize('reassign', $approvalRequest);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $validated = $request->validated();
+
+        $updated = $reassignAction->execute(
+            $approvalRequest,
+            $actor,
+            (int) $validated['approverEmployeeId'],
+            isset($validated['stepOrder']) ? (int) $validated['stepOrder'] : null,
+            isset($validated['reason']) ? (string) $validated['reason'] : null,
         );
 
         return new ApprovalRequestResource($updated);
@@ -222,6 +318,15 @@ class ApprovalRequestController extends Controller
                                             $levelQuery->orWhere('approval_steps.required_position_level', '<=', $actorLevel);
                                         }
                                     });
+                            });
+                        }
+
+                        if ($actorLevel !== null) {
+                            $eligibility->orWhere(function (Builder $levelOnlyQuery) use ($actorLevel): void {
+                                $levelOnlyQuery->whereNull('approval_steps.approver_employee_id')
+                                    ->whereNull('approval_steps.required_role')
+                                    ->whereNotNull('approval_steps.required_position_level')
+                                    ->where('approval_steps.required_position_level', '<=', $actorLevel);
                             });
                         }
                     });

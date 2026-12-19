@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Events\DepartmentMutated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Departments\StoreDepartmentRequest;
 use App\Http\Requests\Departments\UpdateDepartmentRequest;
@@ -53,6 +54,8 @@ class DepartmentController extends Controller
 
         $department = Department::query()->create($request->validated());
 
+        DepartmentMutated::dispatch($department, 'created');
+
         return (new DepartmentResource($department))
             ->response()
             ->setStatusCode(201);
@@ -80,6 +83,8 @@ class DepartmentController extends Controller
         $department->update($request->validated());
         $department->loadCount(['positions', 'projects']);
 
+        DepartmentMutated::dispatch($department, 'updated');
+
         return new DepartmentResource($department);
     }
 
@@ -105,6 +110,10 @@ class DepartmentController extends Controller
         try {
             DB::transaction(static function () use ($department): void {
                 $department->delete();
+
+                DB::afterCommit(static function (): void {
+                    DepartmentMutated::dispatch(null, 'deleted');
+                });
             });
         } catch (QueryException $e) {
             if (DatabaseConstraint::isForeignKeyViolation($e)) {
