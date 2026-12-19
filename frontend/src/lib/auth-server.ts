@@ -2,10 +2,45 @@ import "server-only"
 import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
 import {
+  AUTH_ACTIVITY_COOKIE_NAME,
   AUTH_CACHE_CONTROL_HEADER,
   AUTH_TOKEN_COOKIE_NAME,
   buildAuthCookieOptions,
+  getAuthSessionExpiryReason,
+  getRemainingAuthCookieMaxAgeSeconds,
+  normalizeIdleTimeoutMinutes,
+  parseAuthActivityCookie,
+  resolveAuthCookieMaxAgeSeconds,
+  serializeAuthActivityCookie,
+  type AuthExpiryReason,
 } from "@/lib/auth-cookie"
+
+export class ServerAuthError extends Error {
+  constructor(
+    public reason: AuthExpiryReason = "expired",
+    message = "Sesi autentikasi tidak ditemukan atau sudah berakhir.",
+  ) {
+    super(message)
+    this.name = "ServerAuthError"
+  }
+}
+
+export class ServerUpstreamError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public details?: unknown,
+  ) {
+    super(message)
+    this.name = "ServerUpstreamError"
+  }
+}
+
+export interface AuthCookieSessionMeta {
+  expiresAt?: string | null
+  idleTimeoutMinutes?: number | null
+}
 
 export async function getServerAuthToken(): Promise<string | undefined> {
   const cookieStore = await cookies()
@@ -13,12 +48,95 @@ export async function getServerAuthToken(): Promise<string | undefined> {
   return token && token.trim().length > 0 ? token : undefined
 }
 
-export function setAuthCookie(response: NextResponse, token: string): void {
-  response.cookies.set(AUTH_TOKEN_COOKIE_NAME, token, buildAuthCookieOptions())
+export async function getServerAuthActivityCookie(): Promise<string | undefined> {
+  const cookieStore = await cookies()
+  const raw = cookieStore.get(AUTH_ACTIVITY_COOKIE_NAME)?.value
+  return raw && raw.trim().length > 0 ? raw : undefined
+}
+
+function resolveExpiresAtMs(expiresAt?: string | null): number | null {
+  if (!expiresAt) return null
+  const parsed = Date.parse(expiresAt)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+export function setAuthActivityCookie(
+  response: NextResponse,
+  sessionMeta?: AuthCookieSessionMeta,
+  nowMs = Date.now(),
+): void {
+  const expiresAtMs = resolveExpiresAtMs(sessionMeta?.expiresAt)
+  const maxAge = resolveAuthCookieMaxAgeSeconds(sessionMeta?.expiresAt, nowMs)
+  const idleTimeoutMinutes = normalizeIdleTimeoutMinutes(sessionMeta?.idleTimeoutMinutes)
+
+  if (maxAge <= 0) {
+    clearAuthCookie(response)
+    return
+  }
+
+  response.cookies.set(
+    AUTH_ACTIVITY_COOKIE_NAME,
+    serializeAuthActivityCookie({
+      lastActivityAt: nowMs,
+      expiresAt: expiresAtMs,
+      idleTimeoutMinutes,
+    }),
+    buildAuthCookieOptions(maxAge),
+  )
+}
+
+/**
+ * Menggeser timestamp aktivitas terakhir pada cookie HttpOnly tanpa melampaui absolute cap expiresAt.
+ * Aman diabaikan jika cookie aktivitas belum ada (mis. sesi lama atau mock unit test).
+ */
+export function touchAuthActivityCookie(
+  response: NextResponse,
+  rawActivityCookie: string | undefined,
+  nowMs = Date.now(),
+): void {
+  const parsed = parseAuthActivityCookie(rawActivityCookie)
+  if (!parsed) {
+    return
+  }
+
+  if (getAuthSessionExpiryReason(parsed, nowMs) !== null) {
+    return
+  }
+
+  const remainingMaxAge = getRemainingAuthCookieMaxAgeSeconds(parsed, nowMs)
+  if (remainingMaxAge <= 0) {
+    return
+  }
+
+  response.cookies.set(
+    AUTH_ACTIVITY_COOKIE_NAME,
+    serializeAuthActivityCookie({
+      ...parsed,
+      lastActivityAt: nowMs,
+    }),
+    buildAuthCookieOptions(remainingMaxAge),
+  )
+}
+
+export function setAuthCookie(
+  response: NextResponse,
+  token: string,
+  sessionMeta?: AuthCookieSessionMeta,
+  nowMs = Date.now(),
+): void {
+  const maxAge = resolveAuthCookieMaxAgeSeconds(sessionMeta?.expiresAt, nowMs)
+  if (maxAge <= 0) {
+    clearAuthCookie(response)
+    return
+  }
+
+  response.cookies.set(AUTH_TOKEN_COOKIE_NAME, token, buildAuthCookieOptions(maxAge))
+  setAuthActivityCookie(response, sessionMeta, nowMs)
 }
 
 export function clearAuthCookie(response: NextResponse): void {
   response.cookies.set(AUTH_TOKEN_COOKIE_NAME, "", buildAuthCookieOptions(0))
+  response.cookies.set(AUTH_ACTIVITY_COOKIE_NAME, "", buildAuthCookieOptions(0))
 }
 
 export function upstreamAuthHeaders(token?: string): Record<string, string> {

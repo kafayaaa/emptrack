@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { token, user } = validatedUpstream.data.data
+    const { token, user, expiresAt, idleTimeoutMinutes } = validatedUpstream.data.data
     const response = NextResponse.json(
       { user },
       {
@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
       },
     )
 
-    setAuthCookie(response, token)
+    setAuthCookie(response, token, { expiresAt, idleTimeoutMinutes })
     return response
   } catch (error) {
     return handleLaravelException(error)
