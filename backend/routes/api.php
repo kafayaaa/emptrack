@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\DepartmentController;
 use App\Http\Controllers\Api\V1\EmployeeController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PositionController;
 use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -61,7 +62,14 @@ Route::middleware(['auth:sanctum', EnsureTokenAndUserValid::class])->group(funct
     Route::apiResource('approval-chains', ApprovalChainController::class)->whereNumber('approval_chain');
 
     Route::get('approvals', [ApprovalRequestController::class, 'index']);
+    Route::get('approvals/counts', [ApprovalRequestController::class, 'counts']);
     Route::post('approvals', [ApprovalRequestController::class, 'store']);
     Route::get('approvals/{approval_request}', [ApprovalRequestController::class, 'show'])->whereNumber('approval_request');
     Route::post('approvals/{approval_request}/action', [ApprovalRequestController::class, 'action'])->whereNumber('approval_request');
+    Route::post('approvals/{approval_request}/cancel', [ApprovalRequestController::class, 'cancel'])->whereNumber('approval_request');
+    Route::post('approvals/{approval_request}/reassign', [ApprovalRequestController::class, 'reassign'])->whereNumber('approval_request');
+
+    Route::get('notifications', [NotificationController::class, 'index']);
+    Route::patch('notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+    Route::patch('notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->whereUuid('notification');
 });

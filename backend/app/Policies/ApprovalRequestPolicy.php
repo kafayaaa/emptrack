@@ -65,6 +65,28 @@ class ApprovalRequestPolicy
     }
 
     /**
+     * Determine whether the user can cancel the specified approval request.
+     */
+    public function cancel(User $user, ApprovalRequest $approvalRequest): bool
+    {
+        if ($user->hasPermissionTo('approvals.manage')) {
+            return true;
+        }
+
+        return $user->hasPermissionTo('approvals.view')
+            && $user->resolveEmployeeId() !== null
+            && $user->resolveEmployeeId() === $approvalRequest->requester_employee_id;
+    }
+
+    /**
+     * Determine whether the user can reassign an approval step (Super Admin / HR Staff).
+     */
+    public function reassign(User $user, ApprovalRequest $approvalRequest): bool
+    {
+        return $user->hasPermissionTo('approvals.manage');
+    }
+
+    /**
      * Determine whether the user can submit an approval request.
      */
     public function create(User $user): bool

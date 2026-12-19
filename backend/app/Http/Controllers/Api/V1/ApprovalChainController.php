@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\ApprovalChains\ReorderApprovalChainsAction;
+use App\Enums\ApprovalRequestType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApprovalChains\ReorderApprovalChainsRequest;
 use App\Http\Requests\ApprovalChains\StoreApprovalChainRequest;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ApprovalChainController extends Controller
@@ -34,6 +36,10 @@ class ApprovalChainController extends Controller
             ->orderBy('id');
 
         if ($request->filled('requestType')) {
+            $request->validate([
+                'requestType' => ['string', Rule::in(ApprovalRequestType::values())],
+            ]);
+
             $query->where('request_type', $request->string('requestType')->value());
         }
 

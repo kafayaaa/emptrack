@@ -409,6 +409,7 @@ test('deleting an employee auto-returns assets, preserves checkout notes, handle
     $ownRequest = ApprovalRequest::factory()->create([
         'requester_employee_id' => $employee->id,
         'request_type' => ApprovalRequestType::Leave,
+        'target_id' => null,
         'status' => ApprovalRequestStatus::Pending,
         'current_step_order' => 1,
         'completed_at' => null,
@@ -424,6 +425,7 @@ test('deleting an employee auto-returns assets, preserves checkout notes, handle
     $otherRequest = ApprovalRequest::factory()->create([
         'requester_employee_id' => $otherEmployee->id,
         'request_type' => ApprovalRequestType::Leave,
+        'target_id' => null,
         'status' => ApprovalRequestStatus::InProgress,
         'current_step_order' => 2,
         'completed_at' => null,

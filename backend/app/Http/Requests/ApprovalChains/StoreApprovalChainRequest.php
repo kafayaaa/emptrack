@@ -47,7 +47,7 @@ class StoreApprovalChainRequest extends FormRequest
                 Rule::unique('approval_chains', 'step_order')
                     ->where(fn ($query) => $query->where('request_type', $this->input('requestType'))),
             ],
-            'requiredPositionLevel' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'requiredPositionLevel' => ['nullable', 'integer', 'min:1', 'max:4'],
             'requiredRole' => ['nullable', 'string', Rule::in(RoleName::values())],
             'isActive' => ['sometimes', 'boolean'],
         ];

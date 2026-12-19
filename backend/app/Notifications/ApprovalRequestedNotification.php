@@ -33,4 +33,27 @@ class ApprovalRequestedNotification extends BaseApprovalNotification
             ->action('Review Approval Request', $this->approvalUrl($this->approvalRequest))
             ->line('Please review and approve or reject this request in EmpTrack.');
     }
+
+    /**
+     * Get the array representation of the notification for in-app storage.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(object $notifiable): array
+    {
+        $typeLabel = $this->requestTypeLabel($this->approvalRequest->request_type);
+        $requesterName = $this->requesterName($this->approvalRequest);
+
+        return [
+            'eventType' => 'approval_requested',
+            'approvalRequestId' => (string) $this->approvalRequest->id,
+            'requestType' => $this->approvalRequest->request_type->value,
+            'requestTypeLabel' => $typeLabel,
+            'status' => $this->approvalRequest->status->value,
+            'stepOrder' => $this->currentStep->step_order,
+            'title' => "Approval Required: {$typeLabel} #{$this->approvalRequest->id}",
+            'message' => "{$requesterName} has a {$typeLabel} request awaiting your review at step {$this->currentStep->step_order}.",
+            'actionUrl' => $this->approvalPath($this->approvalRequest),
+        ];
+    }
 }

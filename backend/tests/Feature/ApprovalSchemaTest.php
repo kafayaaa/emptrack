@@ -186,6 +186,7 @@ test('approval chain seeder populates multi-level chains idempotently', function
 
     expect(ApprovalChain::query()->count())->toBe($expectedCount)
         ->and(ApprovalChain::query()->where('request_type', ApprovalRequestType::AssetAssignment->value)->count())->toBe(2)
+        ->and(ApprovalChain::query()->where('request_type', ApprovalRequestType::AssetReturn->value)->count())->toBe(2)
         ->and(ApprovalChain::query()->where('request_type', ApprovalRequestType::Leave->value)->count())->toBe(2)
         ->and(ApprovalChain::query()->where('request_type', ApprovalRequestType::Promotion->value)->count())->toBe(3)
         ->and(ApprovalChain::query()->where('request_type', ApprovalRequestType::EquipmentPurchase->value)->count())->toBe(3);
