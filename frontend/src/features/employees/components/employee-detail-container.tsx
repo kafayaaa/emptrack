@@ -6,15 +6,24 @@ import { AlertCircle, ArrowLeft, RefreshCw, UserX } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/api-client"
 import { useEmployee } from "../hooks"
+import type { Employee } from "../schema/employee.schema"
 import { EmployeeDetailView } from "./employee-detail-view"
 import { EmployeeDetailSkeleton } from "./employee-detail-skeleton"
 
 export interface EmployeeDetailContainerProps {
   id: string
+  initialData?: Employee
 }
 
-export function EmployeeDetailContainer({ id }: EmployeeDetailContainerProps) {
-  const { data: employee, isLoading, isError, error, refetch, isFetching } = useEmployee(id)
+export function EmployeeDetailContainer({ id, initialData }: EmployeeDetailContainerProps) {
+  const {
+    data: employee,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useEmployee(id, initialData !== undefined ? { initialData } : undefined)
 
   if (isLoading) {
     return <EmployeeDetailSkeleton />

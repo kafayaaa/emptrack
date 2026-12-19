@@ -6,15 +6,24 @@ import { AlertCircle, ArrowLeft, Box, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/api-client"
 import { useAsset } from "../hooks"
+import type { Asset } from "../schema/asset.schema"
 import { AssetDetailView } from "./asset-detail-view"
 import { AssetDetailSkeleton } from "./asset-detail-skeleton"
 
 export interface AssetDetailContainerProps {
   id: string
+  initialData?: Asset
 }
 
-export function AssetDetailContainer({ id }: AssetDetailContainerProps) {
-  const { data: asset, isLoading, isError, error, refetch, isFetching } = useAsset(id)
+export function AssetDetailContainer({ id, initialData }: AssetDetailContainerProps) {
+  const {
+    data: asset,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useAsset(id, initialData !== undefined ? { initialData } : undefined)
 
   if (isLoading) {
     return <AssetDetailSkeleton />

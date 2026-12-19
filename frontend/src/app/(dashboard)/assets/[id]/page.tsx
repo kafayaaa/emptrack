@@ -1,8 +1,10 @@
 import * as React from "react"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { AssetDetailContainer } from "@/features/assets"
 import { getAssetByIdServer } from "@/features/assets/api/assets.server"
+import { buildLoginUrl } from "@/lib/auth-cookie"
+import { ServerAuthError } from "@/lib/auth-server"
 
 interface AssetDetailPageProps {
   params: Promise<{ id: string }>
@@ -10,7 +12,20 @@ interface AssetDetailPageProps {
 
 export async function generateMetadata({ params }: AssetDetailPageProps): Promise<Metadata> {
   const { id } = await params
-  const asset = await getAssetByIdServer(id)
+  let asset
+  try {
+    asset = await getAssetByIdServer(id)
+  } catch (error) {
+    if (error instanceof ServerAuthError) {
+      redirect(
+        buildLoginUrl({
+          reason: error.reason,
+          redirect: `/assets/${encodeURIComponent(id)}`,
+        }),
+      )
+    }
+    throw error
+  }
 
   if (!asset) {
     return {
@@ -48,11 +63,24 @@ export async function generateMetadata({ params }: AssetDetailPageProps): Promis
 
 export default async function AssetDetailPage({ params }: AssetDetailPageProps) {
   const { id } = await params
-  const asset = await getAssetByIdServer(id)
+  let asset
+  try {
+    asset = await getAssetByIdServer(id)
+  } catch (error) {
+    if (error instanceof ServerAuthError) {
+      redirect(
+        buildLoginUrl({
+          reason: error.reason,
+          redirect: `/assets/${encodeURIComponent(id)}`,
+        }),
+      )
+    }
+    throw error
+  }
 
   if (!asset) {
     notFound()
   }
 
-  return <AssetDetailContainer id={id} />
+  return <AssetDetailContainer id={id} initialData={asset} />
 }
