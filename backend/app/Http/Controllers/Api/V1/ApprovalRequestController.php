@@ -147,7 +147,7 @@ class ApprovalRequestController extends Controller
 
         /** @var User $actor */
         $actor = $request->user();
-        $actor->loadMissing(['roles:id,name', 'employee:id,user_id']);
+        $actor->loadMissing(['roles:id,name', 'employee.position:id,level']);
 
         return new ApprovalRequestResource($approvalRequest);
     }

@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
+import * as approvalCountsHook from "@/features/approvals/hooks/use-approval-counts"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { AppSidebar } from "./app-sidebar"
 import { NavUser } from "./nav-user"
@@ -89,8 +90,32 @@ describe("AppSidebar & NavUser real user + RBAC menu (EMPTRACK-191)", () => {
     expect(html).toContain("Dashboard")
     expect(html).not.toContain("Employees")
     expect(html).not.toContain("Assets")
+    expect(html).not.toContain("Approvals")
     expect(html).not.toContain("Data Saya")
     expect(html).not.toContain("Aset Saya")
+  })
+
+  it("menampilkan menu Approvals dengan badge counter pendingMyApproval dan submenu Approval Chains khusus approvals.manage", () => {
+    vi.spyOn(approvalCountsHook, "useApprovalCounts").mockReturnValue({
+      data: { pendingMyApproval: 5, myRequestsPending: 1, allPending: 12 },
+    } as unknown as ReturnType<typeof approvalCountsHook.useApprovalCounts>)
+
+    const hrHtml = renderSidebar(createTestUser(ROLE_NAMES.HrStaff))
+    expect(hrHtml).toContain("Approvals")
+    expect(hrHtml).toContain('href="/approvals"')
+    expect(hrHtml).toContain('data-testid="sidebar-badge-approvals"')
+    expect(hrHtml).toContain(">5<")
+    // Approval Chains sub-menu appears when collapsible is open; verify gated presence via Manager/Employee negative check too
+    const managerHtml = renderSidebar(createTestUser(ROLE_NAMES.Manager))
+    expect(managerHtml).toContain("Approvals")
+    expect(managerHtml).toContain('data-testid="sidebar-badge-approvals"')
+    expect(managerHtml).toContain(">5<")
+    expect(managerHtml).not.toContain("Approval Chains")
+
+    const employeeHtml = renderSidebar(createTestUser(ROLE_NAMES.Employee))
+    expect(employeeHtml).toContain("Approvals")
+    expect(employeeHtml).not.toContain('data-testid="sidebar-badge-approvals"')
+    expect(employeeHtml).not.toContain("Approval Chains")
   })
 
   it("NavUser menampilkan role badge dan inisial dari props user", () => {

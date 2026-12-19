@@ -45,7 +45,19 @@ class ProcessApprovalStepRequest extends FormRequest
     {
         return [
             'action' => ['required', 'string', Rule::in(['approve', 'reject'])],
-            'comments' => ['nullable', 'string', 'max:1000'],
+            'comments' => ['nullable', 'required_if:action,reject', 'string', 'max:1000'],
+        ];
+    }
+
+    /**
+     * Get custom validation error messages.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'comments.required_if' => 'A comment is required when rejecting an approval request.',
         ];
     }
 }

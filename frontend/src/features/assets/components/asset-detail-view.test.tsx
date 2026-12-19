@@ -42,6 +42,14 @@ vi.mock("./asset-assignment-history", () => ({
   ),
 }))
 
+vi.mock("@/features/approvals/components/approval-request-dialog", () => ({
+  ApprovalRequestDialog: ({ trigger }: { trigger?: React.ReactNode }) => (
+    <div data-testid="approval-request-dialog-mock">
+      {trigger || <button>Ajukan Approval</button>}
+    </div>
+  ),
+}))
+
 describe("AssetDetailView component (EMPTRACK-92)", () => {
   const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
   const dummyAsset: Asset = {

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { BookUser, Box, Home, TerminalIcon } from "lucide-react"
+import { BookUser, Box, ClipboardCheck, Home, TerminalIcon } from "lucide-react"
 
 import { NavMain } from "@/components/shared/sidebar/nav-main"
 import { NavUser } from "@/components/shared/sidebar/nav-user"
@@ -15,13 +15,27 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
+import { useApprovalCounts } from "@/features/approvals/hooks/use-approval-counts"
 import { PERMISSIONS, useAuth } from "@/features/auth"
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user, hasPermission, isEmployeeSelfScoped } = useAuth()
+  const canViewApprovals = hasPermission(PERMISSIONS.approvalsView)
+  const canApproveApprovals = hasPermission(PERMISSIONS.approvalsApprove)
+  const canManageApprovals = hasPermission(PERMISSIONS.approvalsManage)
+
+  const { data: approvalCounts } = useApprovalCounts({
+    enabled: canViewApprovals,
+  })
 
   const navMain = React.useMemo(() => {
-    const items: { title: string; url: string; icon: React.ReactNode }[] = []
+    const items: {
+      title: string
+      url: string
+      icon: React.ReactNode
+      badge?: number
+      items?: { title: string; url: string }[]
+    }[] = []
 
     if (hasPermission(PERMISSIONS.dashboardView)) {
       items.push({
@@ -48,8 +62,33 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       })
     }
 
+    if (canViewApprovals) {
+      items.push({
+        title: "Approvals",
+        url: "/approvals",
+        icon: <ClipboardCheck />,
+        badge: canApproveApprovals ? (approvalCounts?.pendingMyApproval ?? 0) : undefined,
+        ...(canManageApprovals
+          ? {
+              items: [
+                { title: "Inbox", url: "/approvals" },
+                { title: "Approval Chains", url: "/approvals/chains" },
+              ],
+            }
+          : {}),
+      })
+    }
+
     return items
-  }, [hasPermission, isEmployeeSelfScoped, user.employeeId])
+  }, [
+    approvalCounts?.pendingMyApproval,
+    canApproveApprovals,
+    canManageApprovals,
+    canViewApprovals,
+    hasPermission,
+    isEmployeeSelfScoped,
+    user.employeeId,
+  ])
 
   return (
     <Sidebar variant="inset" collapsible="icon" {...props}>

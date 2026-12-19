@@ -43,6 +43,18 @@ class ApprovalRequest extends Model
     }
 
     /**
+     * Determine whether this approval request is still awaiting a decision.
+     */
+    public function isActive(): bool
+    {
+        return in_array(
+            $this->status,
+            [ApprovalRequestStatus::Pending, ApprovalRequestStatus::InProgress],
+            true,
+        );
+    }
+
+    /**
      * @return BelongsTo<Employee, $this>
      */
     public function requester(): BelongsTo

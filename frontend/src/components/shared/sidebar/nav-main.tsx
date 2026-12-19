@@ -6,6 +6,7 @@ import {
   SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuAction,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -23,6 +24,7 @@ export function NavMain({
     title: string
     url: string
     icon: React.ReactNode
+    badge?: number
     isActive?: boolean
     items?: {
       title: string
@@ -38,6 +40,8 @@ export function NavMain({
         {items.map((item) => {
           const isCurrentActive =
             pathname === item.url || (item.url !== "/" && pathname.startsWith(`${item.url}/`))
+          const showBadge = typeof item.badge === "number" && item.badge > 0
+          const badgeLabel = showBadge ? (item.badge! > 99 ? "99+" : String(item.badge)) : null
 
           if (!item.items?.length) {
             return (
@@ -50,6 +54,14 @@ export function NavMain({
                   {item.icon}
                   <span>{item.title}</span>
                 </SidebarMenuButton>
+                {badgeLabel && (
+                  <SidebarMenuBadge
+                    data-testid={`sidebar-badge-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+                    className="bg-primary text-primary-foreground"
+                  >
+                    {badgeLabel}
+                  </SidebarMenuBadge>
+                )}
               </SidebarMenuItem>
             )
           }
@@ -70,6 +82,14 @@ export function NavMain({
                 {item.icon}
                 <span>{item.title}</span>
               </SidebarMenuButton>
+              {badgeLabel && (
+                <SidebarMenuBadge
+                  data-testid={`sidebar-badge-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+                  className="right-7 bg-primary text-primary-foreground"
+                >
+                  {badgeLabel}
+                </SidebarMenuBadge>
+              )}
               {item.items?.length ? (
                 <>
                   <CollapsibleTrigger

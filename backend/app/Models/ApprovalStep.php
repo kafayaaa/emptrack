@@ -40,6 +40,32 @@ class ApprovalStep extends Model
     }
 
     /**
+     * Determine whether the given user satisfies this step's approver authority without self-approval.
+     */
+    public function matchesActorAuthority(User $actor, ApprovalRequest $approvalRequest): bool
+    {
+        $actorEmployee = $actor->employee;
+
+        if ($actorEmployee !== null && $actorEmployee->id === $approvalRequest->requester_employee_id) {
+            return false;
+        }
+
+        if ($this->approver_employee_id !== null) {
+            return $actorEmployee !== null && $this->approver_employee_id === $actorEmployee->id;
+        }
+
+        if ($this->required_role !== null && ! $actor->hasRole($this->required_role)) {
+            return false;
+        }
+
+        if ($this->required_position_level !== null) {
+            return $actorEmployee !== null && $actorEmployee->position->level >= $this->required_position_level;
+        }
+
+        return $this->required_role !== null;
+    }
+
+    /**
      * @return BelongsTo<ApprovalRequest, $this>
      */
     public function approvalRequest(): BelongsTo

@@ -28,6 +28,14 @@ vi.mock("./asset-assignment-history", () => ({
   AssetAssignmentHistory: () => <div data-testid="asset-assignment-history-mock" />,
 }))
 
+vi.mock("@/features/approvals/components/approval-request-dialog", () => ({
+  ApprovalRequestDialog: ({ trigger }: { trigger?: React.ReactNode }) => (
+    <div data-testid="approval-request-dialog-mock">
+      {trigger || <button>Ajukan Approval</button>}
+    </div>
+  ),
+}))
+
 const sampleAsset: Asset = {
   id: "ast-1",
   assetTag: "AST-00001",
