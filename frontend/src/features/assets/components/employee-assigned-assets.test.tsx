@@ -1,6 +1,8 @@
 import React from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import { AuthProvider, ROLE_NAMES } from "@/features/auth"
+import { createTestUser } from "@/test/auth-test-utils"
 import { EmployeeAssignedAssets } from "./employee-assigned-assets"
 import * as useAssetsHook from "../hooks/use-assets"
 import type { Asset } from "../types"
@@ -10,6 +12,14 @@ vi.mock("../hooks/use-assets", () => ({
 }))
 
 describe("EmployeeAssignedAssets component (EMPTRACK-90)", () => {
+  const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
+  const renderAssigned = (props: React.ComponentProps<typeof EmployeeAssignedAssets>) =>
+    renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <EmployeeAssignedAssets {...props} />
+      </AuthProvider>,
+    )
+
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -24,9 +34,7 @@ describe("EmployeeAssignedAssets component (EMPTRACK-90)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof useAssetsHook.useAssets>)
 
-    const html = renderToStaticMarkup(
-      <EmployeeAssignedAssets employeeId="emp-1" employeeName="Budi Santoso" />,
-    )
+    const html = renderAssigned({ employeeId: "emp-1", employeeName: "Budi Santoso" })
 
     expect(html).toContain('data-testid="assigned-assets-loading"')
     expect(html).toContain("Assigned Assets &amp; Hardware")
@@ -42,9 +50,7 @@ describe("EmployeeAssignedAssets component (EMPTRACK-90)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof useAssetsHook.useAssets>)
 
-    const html = renderToStaticMarkup(
-      <EmployeeAssignedAssets employeeId="emp-1" employeeName="Budi Santoso" />,
-    )
+    const html = renderAssigned({ employeeId: "emp-1", employeeName: "Budi Santoso" })
 
     expect(html).toContain('data-testid="assigned-assets-error"')
     expect(html).toContain("Gagal memuat data aset karyawan")
@@ -65,9 +71,7 @@ describe("EmployeeAssignedAssets component (EMPTRACK-90)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof useAssetsHook.useAssets>)
 
-    const html = renderToStaticMarkup(
-      <EmployeeAssignedAssets employeeId="emp-1" employeeName="Budi Santoso" />,
-    )
+    const html = renderAssigned({ employeeId: "emp-1", employeeName: "Budi Santoso" })
 
     expect(html).toContain('data-testid="assigned-assets-empty"')
     expect(html).toContain("Belum ada aset yang ditugaskan")
@@ -113,9 +117,7 @@ describe("EmployeeAssignedAssets component (EMPTRACK-90)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof useAssetsHook.useAssets>)
 
-    const html = renderToStaticMarkup(
-      <EmployeeAssignedAssets employeeId="emp-1" employeeName="Budi Santoso" />,
-    )
+    const html = renderAssigned({ employeeId: "emp-1", employeeName: "Budi Santoso" })
 
     expect(html).toContain('data-testid="assigned-assets-list"')
     expect(html).toContain("2 Aset Terhubung")

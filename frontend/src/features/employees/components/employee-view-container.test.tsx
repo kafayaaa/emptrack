@@ -2,6 +2,8 @@ import React from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import * as nuqsModule from "nuqs"
+import { AuthProvider, ROLE_NAMES } from "@/features/auth"
+import { createTestUser } from "@/test/auth-test-utils"
 import { EmployeeViewContainer } from "./employee-view-container"
 
 vi.mock("nuqs", async (importOriginal) => {
@@ -30,6 +32,13 @@ vi.mock("./employee-infinite-table", () => ({
 }))
 
 describe("EmployeeViewContainer", () => {
+  const renderView = () =>
+    renderToStaticMarkup(
+      <AuthProvider user={createTestUser(ROLE_NAMES.SuperAdmin)}>
+        <EmployeeViewContainer />
+      </AuthProvider>,
+    )
+
   beforeEach(() => {
     vi.clearAllMocks()
     capturedTableFilters = null
@@ -47,7 +56,7 @@ describe("EmployeeViewContainer", () => {
       return [null, vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
 
-    const html = renderToStaticMarkup(<EmployeeViewContainer />)
+    const html = renderView()
     expect(html).toContain('data-testid="employee-table"')
     expect(capturedTableFilters).toBeUndefined()
   })
@@ -63,7 +72,7 @@ describe("EmployeeViewContainer", () => {
       return [null, vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
 
-    const html = renderToStaticMarkup(<EmployeeViewContainer />)
+    const html = renderView()
     expect(html).toContain('data-testid="employee-table"')
     expect(capturedTableFilters).toEqual({ search: "Alice" })
   })
@@ -79,7 +88,7 @@ describe("EmployeeViewContainer", () => {
       return [null, vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
 
-    const html = renderToStaticMarkup(<EmployeeViewContainer />)
+    const html = renderView()
     expect(html).toContain('data-testid="employee-infinite-table"')
     expect(capturedInfiniteFilters).toEqual({ search: "Bob" })
   })
@@ -103,7 +112,7 @@ describe("EmployeeViewContainer", () => {
       return [null, vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
 
-    const html = renderToStaticMarkup(<EmployeeViewContainer />)
+    const html = renderView()
     expect(html).toContain('data-testid="employee-table"')
     expect(capturedTableFilters).toEqual({
       department: "Engineering",
@@ -134,7 +143,7 @@ describe("EmployeeViewContainer", () => {
       return [null, vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
 
-    const html = renderToStaticMarkup(<EmployeeViewContainer />)
+    const html = renderView()
     expect(html).toBeDefined()
 
     expect(nuqsModule.useQueryState).toHaveBeenCalledWith(
@@ -151,7 +160,7 @@ describe("EmployeeViewContainer", () => {
       () => [null, vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>,
     )
 
-    const html = renderToStaticMarkup(<EmployeeViewContainer />)
+    const html = renderView()
     expect(html).toBeDefined()
   })
 })

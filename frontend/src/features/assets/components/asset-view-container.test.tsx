@@ -2,6 +2,8 @@ import React from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import * as nuqsModule from "nuqs"
+import { AuthProvider, ROLE_NAMES } from "@/features/auth"
+import { createTestUser } from "@/test/auth-test-utils"
 import { AssetViewContainer } from "./asset-view-container"
 
 vi.mock("nuqs", async (importOriginal) => {
@@ -30,6 +32,14 @@ vi.mock("./asset-bulk-delete-dialog", () => ({
 }))
 
 describe("AssetViewContainer component (EMPTRACK-89)", () => {
+  const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
+  const renderView = (props?: React.ComponentProps<typeof AssetViewContainer>) =>
+    renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <AssetViewContainer {...props} />
+      </AuthProvider>,
+    )
+
   beforeEach(() => {
     vi.clearAllMocks()
     capturedTableFilters = null
@@ -43,7 +53,7 @@ describe("AssetViewContainer component (EMPTRACK-89)", () => {
       return ["", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
 
-    const html = renderToStaticMarkup(<AssetViewContainer />)
+    const html = renderView()
     expect(html).toContain('data-testid="asset-view-container"')
     expect(html).toContain('data-testid="asset-table"')
     expect(capturedTableFilters).toBeUndefined()
@@ -66,7 +76,7 @@ describe("AssetViewContainer component (EMPTRACK-89)", () => {
       return ["", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
 
-    renderToStaticMarkup(<AssetViewContainer />)
+    renderView()
     expect(capturedTableFilters).toEqual({
       search: "ThinkPad",
       category: "Laptop",
@@ -85,7 +95,7 @@ describe("AssetViewContainer component (EMPTRACK-89)", () => {
       return ["", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
 
-    renderToStaticMarkup(<AssetViewContainer />)
+    renderView()
     expect(capturedTableFilters).toEqual({
       status: "assigned",
     })
@@ -102,7 +112,7 @@ describe("AssetViewContainer component (EMPTRACK-89)", () => {
       return ["", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
 
-    const html = renderToStaticMarkup(<AssetViewContainer />)
+    const html = renderView()
     expect(html).toContain('data-testid="assigned-to-filter-banner"')
     expect(html).toContain("emp-14")
     expect(html).toContain('data-testid="clear-assigned-to-filter-button"')
@@ -116,9 +126,7 @@ describe("AssetViewContainer component (EMPTRACK-89)", () => {
       typeof nuqsModule.useQueryState
     >)
 
-    const html = renderToStaticMarkup(
-      <AssetViewContainer initialRowSelection={{ "ast-1": true, "ast-2": true }} />,
-    )
+    const html = renderView({ initialRowSelection: { "ast-1": true, "ast-2": true } })
 
     expect(html).toContain('data-testid="asset-bulk-actions-bar"')
     expect(html).toContain("2")

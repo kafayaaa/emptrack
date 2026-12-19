@@ -3,6 +3,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import EmployeeDetailPage, { generateMetadata } from "./page"
 import * as serverApiModule from "@/features/employees/api/employees.server"
+import * as authServerModule from "@/features/auth/api/auth.server"
+import { ROLE_NAMES } from "@/features/auth"
+import { createTestUser } from "@/test/auth-test-utils"
 import type { Employee } from "@/features/employees/schema/employee.schema"
 import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
 
@@ -30,6 +33,10 @@ vi.mock("@/features/employees", () => ({
 
 vi.mock("@/features/employees/api/employees.server", () => ({
   getEmployeeByIdServer: vi.fn(),
+}))
+
+vi.mock("@/features/auth/api/auth.server", () => ({
+  getCurrentUserServer: vi.fn(),
 }))
 
 describe("EmployeeDetailPage (/employees/[id]) - Page & SEO (EMPTRACK-54)", () => {
@@ -160,6 +167,24 @@ describe("EmployeeDetailPage (/employees/[id]) - Page & SEO (EMPTRACK-54)", () =
         status: 502,
       })
       expect(mockNotFound).not.toHaveBeenCalled()
+    })
+
+    it("menampilkan AccessDeniedCard saat backend mengembalikan 403 (IDOR self-only)", async () => {
+      vi.spyOn(serverApiModule, "getEmployeeByIdServer").mockRejectedValue(
+        new ServerUpstreamError(403, "FORBIDDEN", "This action is unauthorized."),
+      )
+      vi.mocked(authServerModule.getCurrentUserServer).mockResolvedValue(
+        createTestUser(ROLE_NAMES.Employee, { employeeId: "42" }),
+      )
+
+      const jsx = await EmployeeDetailPage({
+        params: Promise.resolve({ id: "99" }),
+      })
+      const html = renderToStaticMarkup(jsx)
+
+      expect(html).toContain('data-testid="employee-detail-forbidden"')
+      expect(html).toContain('href="/employees/42"')
+      expect(html).toContain("Lihat Data Saya")
     })
   })
 })
