@@ -75,6 +75,7 @@ class StoreUserRequest extends FormRequest
             $employee = DB::table('employees')
                 ->select(['id', 'user_id'])
                 ->where('id', (int) $employeeId)
+                ->whereNull('deleted_at')
                 ->first();
 
             if ($employee === null) {

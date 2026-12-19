@@ -81,13 +81,17 @@ class AssignAssetAction
                 'assigned_at' => $assignedAt->toDateString(),
             ]);
 
-            return $lockedAsset->fresh([
+            $freshAsset = $lockedAsset->fresh([
                 'assignedTo:id,employee_number,full_name,department_id,email',
                 'assignedTo.department:id,name',
             ]) ?? $lockedAsset;
-        });
 
-        AssetMutated::dispatch($updatedAsset, 'assigned');
+            DB::afterCommit(static function () use ($freshAsset): void {
+                AssetMutated::dispatch($freshAsset, 'assigned');
+            });
+
+            return $freshAsset;
+        });
 
         return $updatedAsset;
     }

@@ -41,7 +41,7 @@ class ReturnAssetAction
                 ];
 
                 if ($notes !== null) {
-                    $assignmentUpdate['notes'] = $notes;
+                    $assignmentUpdate['return_notes'] = $notes;
                 }
 
                 $activeAssignment->update($assignmentUpdate);
@@ -53,13 +53,17 @@ class ReturnAssetAction
                 'assigned_at' => null,
             ]);
 
-            return $lockedAsset->fresh([
+            $freshAsset = $lockedAsset->fresh([
                 'assignedTo:id,employee_number,full_name,department_id,email',
                 'assignedTo.department:id,name',
             ]) ?? $lockedAsset;
-        });
 
-        AssetMutated::dispatch($updatedAsset, 'returned');
+            DB::afterCommit(static function () use ($freshAsset): void {
+                AssetMutated::dispatch($freshAsset, 'returned');
+            });
+
+            return $freshAsset;
+        });
 
         return $updatedAsset;
     }

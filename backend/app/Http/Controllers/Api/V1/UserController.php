@@ -91,6 +91,7 @@ class UserController extends Controller
                 $updated = DB::table('employees')
                     ->where('id', $employeeId)
                     ->whereNull('user_id')
+                    ->whereNull('deleted_at')
                     ->update(['user_id' => $user->id]);
 
                 if ($updated === 0) {
@@ -165,6 +166,7 @@ class UserController extends Controller
 
         $employeeIdsByUser = DB::table('employees')
             ->whereIn('user_id', $users->pluck('id')->all())
+            ->whereNull('deleted_at')
             ->pluck('id', 'user_id');
 
         foreach ($users as $user) {

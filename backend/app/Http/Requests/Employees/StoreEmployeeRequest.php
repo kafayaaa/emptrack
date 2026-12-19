@@ -4,6 +4,7 @@ namespace App\Http\Requests\Employees;
 
 use App\Enums\EmployeeStatus;
 use App\Http\Requests\Employees\Concerns\ResolvesEmployeeOrganization;
+use App\Http\Requests\Employees\Concerns\ValidatesEmployeeManager;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -11,6 +12,7 @@ use Illuminate\Validation\Validator;
 class StoreEmployeeRequest extends FormRequest
 {
     use ResolvesEmployeeOrganization;
+    use ValidatesEmployeeManager;
 
     /**
      * Determine if the user is authorized to make this request.
@@ -82,6 +84,7 @@ class StoreEmployeeRequest extends FormRequest
     {
         $validator->after(function (Validator $validator): void {
             $this->resolveAndValidateOrganization($validator);
+            $this->validateManagerHierarchy($validator);
         });
     }
 }

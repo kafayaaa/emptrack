@@ -277,7 +277,8 @@ test('return transitions assigned asset to available, sets returned_at, and inva
 
     $assignment = AssetAssignment::query()->where('asset_id', $asset->id)->firstOrFail();
     expect($assignment->returned_at)->not->toBeNull()
-        ->and($assignment->notes)->toBe('Returned without damage');
+        ->and($assignment->notes)->toBe('Initial assignment')
+        ->and($assignment->return_notes)->toBe('Returned without damage');
 });
 
 test('assignment history preserves immutable JSONB snapshots after employee transfer, promotion, and asset edits', function () {

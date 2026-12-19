@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'asset_snapshot',
     'assigned_by_snapshot',
     'notes',
+    'return_notes',
 ])]
 class AssetAssignment extends Model
 {

@@ -58,6 +58,14 @@ class AssetPolicy
     }
 
     /**
+     * Determine whether the user can bulk-delete assets.
+     */
+    public function deleteAny(User $user): bool
+    {
+        return $user->hasPermissionTo('assets.delete');
+    }
+
+    /**
      * Determine whether the user can assign the asset to an employee.
      */
     public function assign(User $user, Asset $asset): bool

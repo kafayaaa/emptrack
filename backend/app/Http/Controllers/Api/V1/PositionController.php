@@ -7,11 +7,15 @@ use App\Http\Requests\Positions\StorePositionRequest;
 use App\Http\Requests\Positions\UpdatePositionRequest;
 use App\Http\Resources\PositionResource;
 use App\Models\Position;
+use App\Support\DatabaseConstraint;
 use App\Support\SqlLike;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class PositionController extends Controller
 {
@@ -108,13 +112,27 @@ class PositionController extends Controller
     }
 
     /**
-     * Remove the specified position.
+     * Remove the specified position if it has no associated employees.
      */
     public function destroy(Position $position): JsonResponse
     {
         Gate::authorize('delete', $position);
 
-        $position->delete();
+        if ($position->employees()->withTrashed()->exists()) {
+            throw new HttpException(409, 'Cannot delete position with associated employees.');
+        }
+
+        try {
+            DB::transaction(static function () use ($position): void {
+                $position->delete();
+            });
+        } catch (QueryException $e) {
+            if (DatabaseConstraint::isForeignKeyViolation($e)) {
+                throw new HttpException(409, 'Cannot delete position because it is still referenced by other records.');
+            }
+
+            throw $e;
+        }
 
         return response()->json([
             'message' => 'Position deleted successfully.',

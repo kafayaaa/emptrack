@@ -3,6 +3,7 @@
 use App\Actions\Employees\BulkDeleteEmployeesAction;
 use App\Enums\RoleName;
 use App\Events\EmployeeMutated;
+use App\Exceptions\EmployeeDeletionException;
 use App\Listeners\InvalidateDashboardCacheOnEmployeeMutation;
 use App\Models\Employee;
 use App\Models\User;
@@ -159,7 +160,7 @@ test('bulk delete validates ids and rolls back atomically on failure', function 
     Cache::put(InvalidateDashboardCacheOnEmployeeMutation::DASHBOARD_SUMMARY_CACHE_KEY, ['totalEmployees' => 2], 600);
 
     expect(fn () => app(BulkDeleteEmployeesAction::class)->execute([$employee->id, 999999]))
-        ->toThrow(RuntimeException::class);
+        ->toThrow(EmployeeDeletionException::class);
 
     expect($employee->fresh()?->trashed())->toBeFalse()
         ->and($subordinate->fresh()?->manager_id)->toBe($employee->id)

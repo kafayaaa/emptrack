@@ -4,6 +4,7 @@ namespace App\Http\Requests\Employees;
 
 use App\Enums\EmployeeStatus;
 use App\Http\Requests\Employees\Concerns\ResolvesEmployeeOrganization;
+use App\Http\Requests\Employees\Concerns\ValidatesEmployeeManager;
 use App\Models\Employee;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -12,6 +13,7 @@ use Illuminate\Validation\Validator;
 class UpdateEmployeeRequest extends FormRequest
 {
     use ResolvesEmployeeOrganization;
+    use ValidatesEmployeeManager;
 
     /**
      * Determine if the user is authorized to make this request.
@@ -88,11 +90,7 @@ class UpdateEmployeeRequest extends FormRequest
             $employee = $this->route('employee');
 
             $this->resolveAndValidateOrganization($validator, $employee?->department_id);
-
-            $managerId = $this->input('managerId');
-            if ($employee !== null && $managerId !== null && (int) $managerId === $employee->id) {
-                $validator->errors()->add('managerId', 'An employee cannot be their own manager.');
-            }
+            $this->validateManagerHierarchy($validator, $employee);
         });
     }
 }

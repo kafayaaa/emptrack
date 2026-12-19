@@ -2,25 +2,26 @@
 
 namespace App\Actions\Employees;
 
+use App\Actions\Employees\Concerns\CleansUpDeletedEmployees;
 use App\Events\EmployeeMutated;
 use App\Models\Employee;
 use Illuminate\Support\Facades\DB;
 
 class DeleteEmployeeAction
 {
+    use CleansUpDeletedEmployees;
+
     /**
-     * Soft-delete an employee atomically, clear subordinate manager references, and dispatch EmployeeMutated.
+     * Soft-delete an employee atomically with offboarding cleanup and dispatch events after commit.
      */
     public function execute(Employee $employee): void
     {
-        DB::transaction(static function () use ($employee): void {
-            Employee::query()
-                ->where('manager_id', $employee->id)
-                ->update(['manager_id' => null]);
+        DB::transaction(function () use ($employee): void {
+            $this->lockAndSoftDeleteEmployees([$employee->id]);
 
-            $employee->delete();
+            DB::afterCommit(static function () use ($employee): void {
+                EmployeeMutated::dispatch($employee, 'deleted');
+            });
         });
-
-        EmployeeMutated::dispatch($employee, 'deleted');
     }
 }

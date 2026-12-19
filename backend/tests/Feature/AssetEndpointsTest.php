@@ -179,7 +179,7 @@ test('non-inventory non-super-admin roles receive 403 on asset write endpoints',
     RoleName::HrStaff->value,
 ]);
 
-test('inventory staff and super admin can perform full crud on assets, clear assignment when non-assigned, and invalidate cache', function (string $roleName) {
+test('inventory staff and super admin can perform full crud on assets, update non-assigned status, and invalidate cache', function (string $roleName) {
     Event::fake([AssetMutated::class]);
 
     $employee = Employee::factory()->create();
@@ -194,18 +194,17 @@ test('inventory staff and super admin can perform full crud on assets, clear ass
         'category' => AssetCategory::Laptop->value,
         'model' => 'Apple M3 Max',
         'serialNumber' => 'LAP-M3MAX-001',
-        'status' => AssetStatus::Assigned->value,
+        'status' => AssetStatus::Available->value,
         'purchaseDate' => '2026-01-20',
         'purchaseCost' => 42000000,
-        'assignedToId' => $employee->id,
-        'notes' => 'Assigned for engineering lead',
+        'notes' => 'Ready for engineering lead',
     ]);
 
     $createResponse->assertCreated()
         ->assertJsonPath('data.assetTag', 'AST-00001')
         ->assertJsonPath('data.name', 'MacBook Pro 16"')
-        ->assertJsonPath('data.status', 'assigned')
-        ->assertJsonPath('data.assignedToId', (string) $employee->id);
+        ->assertJsonPath('data.status', 'available')
+        ->assertJsonPath('data.assignedToId', null);
 
     $assetId = $createResponse->json('data.id');
 
@@ -213,7 +212,38 @@ test('inventory staff and super admin can perform full crud on assets, clear ass
         ->assertOk()
         ->assertJsonPath('data.serialNumber', 'LAP-M3MAX-001');
 
-    // Moving to maintenance clears assignedToId and assignedAt
+    // Assigning must go through /assign, and metadata updates keep assignment intact.
+    $this->postJson("/api/v1/assets/{$assetId}/assign", [
+        'employeeId' => $employee->id,
+        'notes' => 'Assigned for engineering lead',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'assigned')
+        ->assertJsonPath('data.assignedToId', (string) $employee->id);
+
+    $this->patchJson("/api/v1/assets/{$assetId}", [
+        'notes' => 'Updated note while assigned',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.status', 'assigned')
+        ->assertJsonPath('data.assignedToId', (string) $employee->id)
+        ->assertJsonPath('data.notes', 'Updated note while assigned');
+
+    // Direct bypass to maintenance while assigned is rejected with 422.
+    $this->patchJson("/api/v1/assets/{$assetId}", [
+        'status' => AssetStatus::Maintenance->value,
+        'notes' => 'Keyboard repair',
+    ])
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+        ->assertJsonStructure(['error' => ['details' => ['status']]]);
+
+    // Returning through /return allows moving to maintenance and deleting afterwards.
+    $this->postJson("/api/v1/assets/{$assetId}/return")
+        ->assertOk()
+        ->assertJsonPath('data.status', 'available')
+        ->assertJsonPath('data.assignedToId', null);
+
     $this->patchJson("/api/v1/assets/{$assetId}", [
         'status' => AssetStatus::Maintenance->value,
         'notes' => 'Keyboard repair',
@@ -234,14 +264,16 @@ test('inventory staff and super admin can perform full crud on assets, clear ass
     expect(Asset::query()->find($assetId))->toBeNull();
 
     Event::assertDispatched(AssetMutated::class, fn (AssetMutated $e): bool => $e->action === 'created');
+    Event::assertDispatched(AssetMutated::class, fn (AssetMutated $e): bool => $e->action === 'assigned');
     Event::assertDispatched(AssetMutated::class, fn (AssetMutated $e): bool => $e->action === 'updated');
+    Event::assertDispatched(AssetMutated::class, fn (AssetMutated $e): bool => $e->action === 'returned');
     Event::assertDispatched(AssetMutated::class, fn (AssetMutated $e): bool => $e->action === 'deleted');
 })->with([
     RoleName::InventoryStaff->value,
     RoleName::SuperAdmin->value,
 ]);
 
-test('asset mutation clears dashboard summary cache and validation rejects assigned status without employee', function () {
+test('asset mutation clears dashboard summary cache and validation rejects direct assigned status on create', function () {
     Cache::put(InvalidateDashboardCacheOnEmployeeMutation::DASHBOARD_SUMMARY_CACHE_KEY, ['totalAssets' => 0], 600);
 
     $inventory = User::factory()->create();
@@ -249,7 +281,7 @@ test('asset mutation clears dashboard summary cache and validation rejects assig
     Sanctum::actingAs($inventory);
 
     $this->postJson('/api/v1/assets', [
-        'name' => 'Missing Employee Asset',
+        'name' => 'Direct Assigned Asset',
         'category' => AssetCategory::Laptop->value,
         'model' => 'ThinkPad',
         'serialNumber' => 'SN-FAIL-01',
@@ -259,7 +291,7 @@ test('asset mutation clears dashboard summary cache and validation rejects assig
     ])
         ->assertUnprocessable()
         ->assertJsonPath('error.code', 'VALIDATION_ERROR')
-        ->assertJsonStructure(['error' => ['details' => ['assignedToId']]]);
+        ->assertJsonStructure(['error' => ['details' => ['status']]]);
 
     $this->postJson('/api/v1/assets', [
         'name' => 'Valid Available Asset',
