@@ -37,4 +37,15 @@ describe("assetKeys Query Key Factory (EMPTRACK-87)", () => {
     expect(assetKeys.details()).toEqual(["assets", "detail"])
     expect(assetKeys.detail("ast-42")).toEqual(["assets", "detail", "ast-42"])
   })
+
+  it("generates correct keys for asset assignment histories", () => {
+    expect(assetKeys.histories()).toEqual(["assets", "history"])
+    expect(assetKeys.history("ast-42")).toEqual(["assets", "history", "ast-42"])
+    expect(assetKeys.historyList("ast-42", { page: 1, pageSize: 10 })).toEqual([
+      "assets",
+      "history",
+      "ast-42",
+      { page: 1, pageSize: 10 },
+    ])
+  })
 })

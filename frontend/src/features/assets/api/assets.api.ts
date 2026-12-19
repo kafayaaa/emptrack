@@ -1,12 +1,19 @@
 import { z } from "zod"
 import { apiClient } from "@/lib/api-client"
 import {
+  assetHistoryResponseSchema,
   assetSchema,
   type Asset,
+  type AssetHistoryInputQuery,
+  type AssetHistoryResponse,
   type AssetListInputQuery,
   type AssetListResponse,
 } from "../schema/asset.schema"
-import type { AssetFormValues } from "../schema/asset-form.schema"
+import type {
+  AssetFormValues,
+  AssignAssetValues,
+  ReturnAssetValues,
+} from "../schema/asset-form.schema"
 
 export const assetListResponseSchema = z.object({
   data: z.array(assetSchema),
@@ -89,4 +96,38 @@ export async function bulkDeleteAssets(
       signal: options?.signal,
     },
   )
+}
+
+export async function assignAsset(
+  id: string,
+  data: AssignAssetValues,
+  options?: RequestSignalOptions,
+): Promise<Asset> {
+  return apiClient.post<Asset>(`/api/assets/${encodeURIComponent(id)}/assign`, data, {
+    schema: assetSchema,
+    signal: options?.signal,
+  })
+}
+
+export async function returnAsset(
+  id: string,
+  data?: ReturnAssetValues,
+  options?: RequestSignalOptions,
+): Promise<Asset> {
+  return apiClient.post<Asset>(`/api/assets/${encodeURIComponent(id)}/return`, data ?? {}, {
+    schema: assetSchema,
+    signal: options?.signal,
+  })
+}
+
+export async function getAssetHistory(
+  id: string,
+  params?: AssetHistoryInputQuery,
+  options?: RequestSignalOptions,
+): Promise<AssetHistoryResponse> {
+  return apiClient.get<AssetHistoryResponse>(`/api/assets/${encodeURIComponent(id)}/history`, {
+    params: params as Record<string, string | number | boolean | null | undefined>,
+    schema: assetHistoryResponseSchema,
+    signal: options?.signal,
+  })
 }

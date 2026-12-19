@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { assetFormSchema, patchAssetFormSchema, type AssetFormValues } from "./asset-form.schema"
+import {
+  assetFormSchema,
+  assignAssetSchema,
+  patchAssetFormSchema,
+  returnAssetSchema,
+  type AssetFormValues,
+} from "./asset-form.schema"
 
 describe("assetFormSchema (EMPTRACK-86 / EMPTRACK-91)", () => {
   const validFormData: AssetFormValues = {
@@ -134,5 +140,24 @@ describe("assetFormSchema (EMPTRACK-86 / EMPTRACK-91)", () => {
     expect(
       assetFormSchema.safeParse({ ...validFormData, serialNumber: "SN' OR 1=1" }).success,
     ).toBe(false)
+  })
+
+  it("memvalidasi assignAssetSchema dan returnAssetSchema (EMPTRACK-194)", () => {
+    expect(assignAssetSchema.safeParse({ employeeId: "125", notes: "Onboarding" }).success).toBe(
+      true,
+    )
+    expect(assignAssetSchema.safeParse({ employeeId: "", notes: "x" }).success).toBe(false)
+    expect(assignAssetSchema.safeParse({ employeeId: "emp-1" }).success).toBe(false)
+    expect(assignAssetSchema.safeParse({ employeeId: "125", notes: "a".repeat(501) }).success).toBe(
+      false,
+    )
+    expect(assignAssetSchema.safeParse({ employeeId: "125", notes: "Bad\0note" }).success).toBe(
+      false,
+    )
+
+    expect(returnAssetSchema.safeParse({}).success).toBe(true)
+    expect(returnAssetSchema.safeParse({ notes: "Kondisi baik" }).success).toBe(true)
+    expect(returnAssetSchema.safeParse({ notes: "a".repeat(501) }).success).toBe(false)
+    expect(returnAssetSchema.safeParse({ notes: "Bad\u200Bnote" }).success).toBe(false)
   })
 })

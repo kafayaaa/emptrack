@@ -119,6 +119,44 @@ export const patchAssetFormSchema = baseAssetFormSchema.partial().superRefine((d
 export type AssetFormValues = z.infer<typeof assetFormSchema>
 export type AssetFormInput = z.input<typeof assetFormSchema>
 
+const assetWorkflowNotesSchema = z
+  .string()
+  .trim()
+  .max(500, "Catatan maksimal 500 karakter")
+  .refine(
+    (val) => !val || (!val.includes("\0") && !/[\u200B-\u200D\uFEFF]/.test(val)),
+    "Catatan tidak boleh mengandung karakter null atau tersembunyi",
+  )
+  .nullable()
+  .optional()
+
+/**
+ * Schema validasi payload penugasan aset (POST /api/assets/[id]/assign).
+ */
+export const assignAssetSchema = z.object({
+  employeeId: z
+    .string({ error: "Pilih karyawan penerima aset" })
+    .trim()
+    .min(1, "Pilih karyawan penerima aset")
+    .max(20, "ID Karyawan penerima maksimal 20 digit")
+    .regex(/^[1-9]\d*$/, "ID Karyawan penerima harus berupa angka positif")
+    .refine((val) => Number.isSafeInteger(Number(val)), "ID Karyawan penerima tidak valid"),
+  notes: assetWorkflowNotesSchema,
+})
+
+export type AssignAssetValues = z.infer<typeof assignAssetSchema>
+export type AssignAssetInput = z.input<typeof assignAssetSchema>
+
+/**
+ * Schema validasi payload pengembalian aset (POST /api/assets/[id]/return).
+ */
+export const returnAssetSchema = z.object({
+  notes: assetWorkflowNotesSchema,
+})
+
+export type ReturnAssetValues = z.infer<typeof returnAssetSchema>
+export type ReturnAssetInput = z.input<typeof returnAssetSchema>
+
 /**
  * Nilai default formulir aset untuk inisialisasi awal mode Create.
  */
