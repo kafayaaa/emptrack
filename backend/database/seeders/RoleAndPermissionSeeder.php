@@ -79,6 +79,8 @@ class RoleAndPermissionSeeder extends Seeder
                 'assets.view',
                 'approvals.view',
                 'approvals.create',
+                'approvals.approve',
+                'approvals.manage',
             ],
             RoleName::InventoryStaff->value => [
                 'dashboard.view',
@@ -93,6 +95,7 @@ class RoleAndPermissionSeeder extends Seeder
                 'projects.view',
                 'approvals.view',
                 'approvals.create',
+                'approvals.approve',
             ],
             RoleName::Manager->value => [
                 'dashboard.view',

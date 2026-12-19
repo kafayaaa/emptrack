@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\RoleName;
 use App\Models\ApprovalChain;
 use App\Models\User;
 
@@ -29,7 +28,7 @@ class ApprovalChainPolicy
      */
     public function create(User $user): bool
     {
-        return $this->canManageChains($user);
+        return $user->hasPermissionTo('approvals.manage');
     }
 
     /**
@@ -37,7 +36,7 @@ class ApprovalChainPolicy
      */
     public function update(User $user, ApprovalChain $approvalChain): bool
     {
-        return $this->canManageChains($user);
+        return $user->hasPermissionTo('approvals.manage');
     }
 
     /**
@@ -45,7 +44,7 @@ class ApprovalChainPolicy
      */
     public function delete(User $user, ApprovalChain $approvalChain): bool
     {
-        return $this->canManageChains($user);
+        return $user->hasPermissionTo('approvals.manage');
     }
 
     /**
@@ -53,14 +52,6 @@ class ApprovalChainPolicy
      */
     public function reorder(User $user): bool
     {
-        return $this->canManageChains($user);
-    }
-
-    private function canManageChains(User $user): bool
-    {
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::HrStaff->value,
-        ]);
+        return $user->hasPermissionTo('approvals.manage');
     }
 }

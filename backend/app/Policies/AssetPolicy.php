@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\RoleName;
 use App\Models\Asset;
 use App\Models\User;
 
@@ -21,7 +20,17 @@ class AssetPolicy
      */
     public function view(User $user, Asset $asset): bool
     {
-        return $user->hasPermissionTo('assets.view');
+        if (! $user->hasPermissionTo('assets.view')) {
+            return false;
+        }
+
+        if ($user->isEmployeeSelfScoped()) {
+            $employeeId = $user->resolveEmployeeId();
+
+            return $employeeId !== null && $asset->assigned_to_id === $employeeId;
+        }
+
+        return true;
     }
 
     /**
@@ -29,7 +38,7 @@ class AssetPolicy
      */
     public function create(User $user): bool
     {
-        return $this->canManageAssets($user);
+        return $user->hasPermissionTo('assets.create');
     }
 
     /**
@@ -37,7 +46,7 @@ class AssetPolicy
      */
     public function update(User $user, Asset $asset): bool
     {
-        return $this->canManageAssets($user);
+        return $user->hasPermissionTo('assets.update');
     }
 
     /**
@@ -45,7 +54,7 @@ class AssetPolicy
      */
     public function delete(User $user, Asset $asset): bool
     {
-        return $this->canManageAssets($user);
+        return $user->hasPermissionTo('assets.delete');
     }
 
     /**
@@ -53,7 +62,7 @@ class AssetPolicy
      */
     public function assign(User $user, Asset $asset): bool
     {
-        return $this->canManageAssets($user);
+        return $user->hasPermissionTo('assets.assign');
     }
 
     /**
@@ -61,14 +70,6 @@ class AssetPolicy
      */
     public function returnAsset(User $user, Asset $asset): bool
     {
-        return $this->canManageAssets($user);
-    }
-
-    private function canManageAssets(User $user): bool
-    {
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::InventoryStaff->value,
-        ]);
+        return $user->hasPermissionTo('assets.return');
     }
 }

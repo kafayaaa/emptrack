@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\RoleName;
 use App\Models\User;
 
 class UserPolicy
@@ -12,7 +11,7 @@ class UserPolicy
      */
     public function viewAny(User $authUser): bool
     {
-        return $this->isSuperAdmin($authUser);
+        return $authUser->hasPermissionTo('users.view');
     }
 
     /**
@@ -20,7 +19,7 @@ class UserPolicy
      */
     public function view(User $authUser, User $model): bool
     {
-        return $this->isSuperAdmin($authUser);
+        return $authUser->hasPermissionTo('users.view');
     }
 
     /**
@@ -28,7 +27,7 @@ class UserPolicy
      */
     public function create(User $authUser): bool
     {
-        return $this->isSuperAdmin($authUser);
+        return $authUser->hasPermissionTo('users.create');
     }
 
     /**
@@ -36,11 +35,6 @@ class UserPolicy
      */
     public function updateRole(User $authUser, User $model): bool
     {
-        return $this->isSuperAdmin($authUser);
-    }
-
-    private function isSuperAdmin(User $user): bool
-    {
-        return $user->hasRole(RoleName::SuperAdmin->value);
+        return $authUser->hasPermissionTo('users.update');
     }
 }
