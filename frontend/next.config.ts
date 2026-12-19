@@ -7,20 +7,30 @@ const withBundleAnalyzer = bundleAnalyzer({
 
 /**
  * Content Security Policy (CSP) dasar untuk aplikasi EmpTrack.
- * Disesuaikan untuk Next.js App Router (Turbopack, inline scripts/styles next-themes, local API connect).
+ * 'unsafe-eval' hanya diizinkan saat development (Turbopack/HMR) dan dihapus pada produksi.
  */
-export const contentSecurityPolicy = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "frame-ancestors 'none'",
-  "form-action 'self'",
-  "base-uri 'self'",
-  "object-src 'none'",
-].join("; ")
+export function buildContentSecurityPolicy(
+  isDevelopment = process.env.NODE_ENV === "development",
+): string {
+  const scriptSrc = isDevelopment
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+    : "script-src 'self' 'unsafe-inline'"
+
+  return [
+    "default-src 'self'",
+    scriptSrc,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+  ].join("; ")
+}
+
+export const contentSecurityPolicy = buildContentSecurityPolicy()
 
 export const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },

@@ -149,19 +149,72 @@ export function getRemainingAuthCookieMaxAgeSeconds(
   return Math.max(0, Math.floor((meta.expiresAt - nowMs) / 1000))
 }
 
+const REDIRECT_BASE_ORIGIN = "https://emptrack.local"
+
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * Mencegah open redirect dengan memastikan target redirect hanya path internal aplikasi.
+ * Menolak control character, backslash, origin berbeda, dan loop ke /login.
  */
 export function sanitizeRedirectPath(
   rawPath: string | null | undefined,
   fallback = "/dashboard",
 ): string {
-  if (!rawPath) return fallback
-  const trimmed = rawPath.trim()
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+  if (!rawPath || hasControlChar(rawPath)) {
     return fallback
   }
-  return trimmed
+
+  const trimmed = rawPath.trim()
+  if (!trimmed || !trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return fallback
+  }
+
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(trimmed)
+  } catch {
+    return fallback
+  }
+
+  if (hasControlChar(decoded) || decoded.includes("\\") || decoded.startsWith("//")) {
+    return fallback
+  }
+
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed, REDIRECT_BASE_ORIGIN)
+  } catch {
+    return fallback
+  }
+
+  if (
+    parsed.origin !== REDIRECT_BASE_ORIGIN ||
+    parsed.protocol !== "https:" ||
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    !parsed.pathname.startsWith("/") ||
+    parsed.pathname.startsWith("//") ||
+    parsed.pathname.includes("\\") ||
+    hasControlChar(parsed.pathname)
+  ) {
+    return fallback
+  }
+
+  const normalizedPathname = parsed.pathname.toLowerCase()
+  if (normalizedPathname === "/login" || normalizedPathname.startsWith("/login/")) {
+    return fallback
+  }
+
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`
 }
 
 export function buildLoginUrl(options?: {
