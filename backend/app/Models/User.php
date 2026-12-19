@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\RoleName;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -46,6 +47,34 @@ class User extends Authenticatable
     public function employee(): HasOne
     {
         return $this->hasOne(Employee::class);
+    }
+
+    /**
+     * Determine whether the user is strictly scoped to their own employee record and assigned assets.
+     */
+    public function isEmployeeSelfScoped(): bool
+    {
+        return $this->hasRole(RoleName::Employee->value)
+            && ! $this->hasAnyRole([
+                RoleName::SuperAdmin->value,
+                RoleName::HrStaff->value,
+                RoleName::InventoryStaff->value,
+                RoleName::Manager->value,
+            ]);
+    }
+
+    /**
+     * Resolve the linked employee ID without loading the full employee record when unnecessary.
+     */
+    public function resolveEmployeeId(): ?int
+    {
+        if ($this->relationLoaded('employee')) {
+            return $this->employee?->id;
+        }
+
+        $employeeId = $this->employee()->value('id');
+
+        return $employeeId !== null ? (int) $employeeId : null;
     }
 
     /**

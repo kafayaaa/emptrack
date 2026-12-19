@@ -62,7 +62,7 @@ test('asset listing satisfies frontend Zod contract including assignedTo summary
     ]);
 
     $viewer = User::factory()->create();
-    $viewer->assignRole(RoleName::Employee->value);
+    $viewer->assignRole(RoleName::InventoryStaff->value);
     Sanctum::actingAs($viewer);
 
     $this->getJson('/api/v1/assets?page=1&pageSize=20')

@@ -64,7 +64,7 @@ test('employee listing strictly satisfies frontend Zod employeeListResponseSchem
     ]);
 
     $viewer = User::factory()->create();
-    $viewer->assignRole(RoleName::Employee->value);
+    $viewer->assignRole(RoleName::Manager->value);
     Sanctum::actingAs($viewer);
 
     $response = $this->getJson('/api/v1/employees?page=1&pageSize=20');

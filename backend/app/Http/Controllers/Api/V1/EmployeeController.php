@@ -14,6 +14,7 @@ use App\Http\Resources\EmployeeResource;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Position;
+use App\Models\User;
 use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -31,6 +32,10 @@ class EmployeeController extends Controller
     public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Employee::class);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $actor->loadMissing('roles:id,name');
 
         $page = max($request->integer('page', 1), 1);
         $pageSize = min(max($request->integer('pageSize', 20), 1), 100);
@@ -54,6 +59,10 @@ class EmployeeController extends Controller
                 'department:id,name',
                 'position:id,title',
             ]);
+
+        if ($actor->isEmployeeSelfScoped()) {
+            $baseQuery->where('employees.user_id', $actor->id);
+        }
 
         $employees = QueryBuilder::for($baseQuery, $request)
             ->allowedFilters(

@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\RoleName;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalStep;
 use App\Models\User;
@@ -22,10 +21,7 @@ class ApprovalRequestPolicy
      */
     public function viewAll(User $user): bool
     {
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::HrStaff->value,
-        ]) || $user->hasPermissionTo('approvals.manage');
+        return $user->hasPermissionTo('approvals.manage');
     }
 
     /**
@@ -81,9 +77,14 @@ class ApprovalRequestPolicy
      */
     public function submitOnBehalf(User $user): bool
     {
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::HrStaff->value,
-        ]) || $user->hasPermissionTo('approvals.manage');
+        return $user->hasPermissionTo('approvals.manage');
+    }
+
+    /**
+     * Determine whether the user holds permission to act on approval requests.
+     */
+    public function approve(User $user, ApprovalRequest $approvalRequest): bool
+    {
+        return $user->hasPermissionTo('approvals.approve');
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Asset;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,6 +19,8 @@ class AssetResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $user = $request->user();
+        $maskSensitive = $user instanceof User && $user->isEmployeeSelfScoped();
         $assignedTo = $this->assignedTo;
 
         return [
@@ -29,7 +32,7 @@ class AssetResource extends JsonResource
             'serialNumber' => $this->serial_number,
             'status' => $this->status->value,
             'purchaseDate' => $this->purchase_date->toDateString(),
-            'purchaseCost' => $this->purchase_cost,
+            'purchaseCost' => $this->when(! $maskSensitive, $this->purchase_cost),
             'assignedToId' => $this->assigned_to_id !== null ? (string) $this->assigned_to_id : null,
             'assignedAt' => $this->assigned_at?->toDateString(),
             'assignedTo' => $assignedTo !== null ? [
@@ -39,7 +42,7 @@ class AssetResource extends JsonResource
                 'department' => $assignedTo->department->name,
                 'email' => $assignedTo->email,
             ] : null,
-            'notes' => $this->notes,
+            'notes' => $this->when(! $maskSensitive, $this->notes),
             'createdAt' => $this->created_at?->toISOString(),
             'updatedAt' => $this->updated_at?->toISOString(),
         ];

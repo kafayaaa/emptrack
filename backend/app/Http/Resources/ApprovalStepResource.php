@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\ApprovalStep;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,6 +19,18 @@ class ApprovalStepResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $user = $request->user();
+        $maskSensitive = $user instanceof User && $user->isEmployeeSelfScoped();
+        $approverSnapshot = $this->approver_snapshot;
+
+        if (
+            $maskSensitive
+            && is_array($approverSnapshot)
+            && (string) ($approverSnapshot['userId'] ?? '') !== (string) $user->id
+        ) {
+            unset($approverSnapshot['email']);
+        }
+
         return [
             'id' => (string) $this->id,
             'approvalRequestId' => (string) $this->approval_request_id,
@@ -28,7 +41,7 @@ class ApprovalStepResource extends JsonResource
             'status' => $this->status->value,
             'comments' => $this->comments,
             'actedAt' => $this->acted_at?->toISOString(),
-            'approverSnapshot' => $this->approver_snapshot,
+            'approverSnapshot' => $approverSnapshot,
             'approver' => $this->whenLoaded('approver', fn (): ?array => $this->approver !== null ? [
                 'id' => (string) $this->approver->id,
                 'employeeNumber' => $this->approver->employee_number,

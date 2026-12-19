@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\AssetAssignment;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,6 +19,21 @@ class AssetAssignmentResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $user = $request->user();
+        $maskSensitive = $user instanceof User && $user->isEmployeeSelfScoped();
+        $employeeSnapshot = $this->employee_snapshot;
+        $assignedBySnapshot = $this->assigned_by_snapshot;
+
+        if ($maskSensitive) {
+            if (is_array($assignedBySnapshot) && (string) ($assignedBySnapshot['id'] ?? '') !== (string) $user->id) {
+                unset($assignedBySnapshot['email']);
+            }
+
+            if ($this->employee_id !== $user->resolveEmployeeId()) {
+                unset($employeeSnapshot['email']);
+            }
+        }
+
         return [
             'id' => (string) $this->id,
             'assetId' => (string) $this->asset_id,
@@ -25,10 +41,10 @@ class AssetAssignmentResource extends JsonResource
             'assignedById' => $this->assigned_by_id !== null ? (string) $this->assigned_by_id : null,
             'assignedAt' => $this->assigned_at->toISOString(),
             'returnedAt' => $this->returned_at?->toISOString(),
-            'employeeSnapshot' => $this->employee_snapshot,
+            'employeeSnapshot' => $employeeSnapshot,
             'assetSnapshot' => $this->asset_snapshot,
-            'assignedBySnapshot' => $this->assigned_by_snapshot,
-            'notes' => $this->notes,
+            'assignedBySnapshot' => $assignedBySnapshot,
+            'notes' => $this->when(! $maskSensitive, $this->notes),
             'createdAt' => $this->created_at?->toISOString(),
         ];
     }

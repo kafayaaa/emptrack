@@ -35,9 +35,9 @@ test('authenticated users can list and show projects in camelCase with paginatio
         'start_date' => '2025-03-10',
     ]);
 
-    $employee = User::factory()->create();
-    $employee->assignRole(RoleName::Employee->value);
-    Sanctum::actingAs($employee);
+    $viewer = User::factory()->create();
+    $viewer->assignRole(RoleName::Manager->value);
+    Sanctum::actingAs($viewer);
 
     $this->getJson('/api/v1/projects')
         ->assertOk()
@@ -57,6 +57,19 @@ test('authenticated users can list and show projects in camelCase with paginatio
     $this->getJson("/api/v1/projects/{$project->id}")
         ->assertOk()
         ->assertJsonPath('data.projectCode', 'PRJ-0100');
+
+    // Employee lacks projects.view in RoleAndPermissionSeeder.
+    $employee = User::factory()->create();
+    $employee->assignRole(RoleName::Employee->value);
+    Sanctum::actingAs($employee);
+
+    $this->getJson('/api/v1/projects')
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
+
+    $this->getJson("/api/v1/projects/{$project->id}")
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
 });
 
 test('projects endpoint supports filtering by departmentId, status, and search', function () {
@@ -117,7 +130,7 @@ test('projects endpoint supports sorting by projectCode, name, and startDate and
     ]);
 
     $user = User::factory()->create();
-    $user->assignRole(RoleName::Employee->value);
+    $user->assignRole(RoleName::HrStaff->value);
     Sanctum::actingAs($user);
 
     $this->getJson('/api/v1/projects?sort=projectCode')
@@ -144,7 +157,7 @@ test('projects endpoint paginates 3000 seeded projects efficiently', function ()
     $this->seed(MasterDataSeeder::class);
 
     $user = User::factory()->create();
-    $user->assignRole(RoleName::Employee->value);
+    $user->assignRole(RoleName::Manager->value);
     Sanctum::actingAs($user);
 
     $this->getJson('/api/v1/projects?perPage=25&page=2&sort=projectCode')

@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\RoleName;
 use App\Models\Department;
 use App\Models\User;
 
@@ -13,7 +12,7 @@ class DepartmentPolicy
      */
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->hasPermissionTo('departments.view');
     }
 
     /**
@@ -21,7 +20,7 @@ class DepartmentPolicy
      */
     public function view(User $user, Department $department): bool
     {
-        return true;
+        return $user->hasPermissionTo('departments.view');
     }
 
     /**
@@ -29,7 +28,7 @@ class DepartmentPolicy
      */
     public function create(User $user): bool
     {
-        return $this->canManageMasterData($user);
+        return $user->hasPermissionTo('departments.create');
     }
 
     /**
@@ -37,7 +36,7 @@ class DepartmentPolicy
      */
     public function update(User $user, Department $department): bool
     {
-        return $this->canManageMasterData($user);
+        return $user->hasPermissionTo('departments.update');
     }
 
     /**
@@ -45,14 +44,6 @@ class DepartmentPolicy
      */
     public function delete(User $user, Department $department): bool
     {
-        return $this->canManageMasterData($user);
-    }
-
-    private function canManageMasterData(User $user): bool
-    {
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::HrStaff->value,
-        ]);
+        return $user->hasPermissionTo('departments.delete');
     }
 }

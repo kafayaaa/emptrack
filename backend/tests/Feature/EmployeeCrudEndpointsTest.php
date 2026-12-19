@@ -66,7 +66,7 @@ test('authenticated user can view employee detail with eager-loaded relations an
     ]);
 
     $viewer = User::factory()->create();
-    $viewer->assignRole(RoleName::Employee->value);
+    $viewer->assignRole(RoleName::Manager->value);
     Sanctum::actingAs($viewer);
 
     $this->getJson("/api/v1/employees/{$employee->id}")

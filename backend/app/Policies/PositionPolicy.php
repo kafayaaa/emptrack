@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\RoleName;
 use App\Models\Position;
 use App\Models\User;
 
@@ -13,7 +12,7 @@ class PositionPolicy
      */
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->hasPermissionTo('positions.view');
     }
 
     /**
@@ -21,7 +20,7 @@ class PositionPolicy
      */
     public function view(User $user, Position $position): bool
     {
-        return true;
+        return $user->hasPermissionTo('positions.view');
     }
 
     /**
@@ -29,7 +28,7 @@ class PositionPolicy
      */
     public function create(User $user): bool
     {
-        return $this->canManageMasterData($user);
+        return $user->hasPermissionTo('positions.create');
     }
 
     /**
@@ -37,7 +36,7 @@ class PositionPolicy
      */
     public function update(User $user, Position $position): bool
     {
-        return $this->canManageMasterData($user);
+        return $user->hasPermissionTo('positions.update');
     }
 
     /**
@@ -45,14 +44,6 @@ class PositionPolicy
      */
     public function delete(User $user, Position $position): bool
     {
-        return $this->canManageMasterData($user);
-    }
-
-    private function canManageMasterData(User $user): bool
-    {
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::HrStaff->value,
-        ]);
+        return $user->hasPermissionTo('positions.delete');
     }
 }

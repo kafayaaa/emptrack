@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\RoleName;
 use App\Models\Employee;
 use App\Models\User;
 
@@ -21,7 +20,15 @@ class EmployeePolicy
      */
     public function view(User $user, Employee $employee): bool
     {
-        return $user->hasPermissionTo('employees.view');
+        if (! $user->hasPermissionTo('employees.view')) {
+            return false;
+        }
+
+        if ($user->isEmployeeSelfScoped()) {
+            return $employee->user_id === $user->id;
+        }
+
+        return true;
     }
 
     /**
@@ -40,7 +47,7 @@ class EmployeePolicy
      */
     public function create(User $user): bool
     {
-        return $this->canManageEmployees($user);
+        return $user->hasPermissionTo('employees.create');
     }
 
     /**
@@ -48,7 +55,7 @@ class EmployeePolicy
      */
     public function update(User $user, Employee $employee): bool
     {
-        return $this->canManageEmployees($user);
+        return $user->hasPermissionTo('employees.update');
     }
 
     /**
@@ -56,7 +63,7 @@ class EmployeePolicy
      */
     public function delete(User $user, Employee $employee): bool
     {
-        return $this->canManageEmployees($user);
+        return $user->hasPermissionTo('employees.delete');
     }
 
     /**
@@ -64,14 +71,6 @@ class EmployeePolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $this->canManageEmployees($user);
-    }
-
-    private function canManageEmployees(User $user): bool
-    {
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::HrStaff->value,
-        ]);
+        return $user->hasPermissionTo('employees.delete');
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Policies;
 
-use App\Enums\RoleName;
 use App\Models\Project;
 use App\Models\User;
 
@@ -13,7 +12,7 @@ class ProjectPolicy
      */
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->hasPermissionTo('projects.view');
     }
 
     /**
@@ -21,7 +20,7 @@ class ProjectPolicy
      */
     public function view(User $user, Project $project): bool
     {
-        return true;
+        return $user->hasPermissionTo('projects.view');
     }
 
     /**
@@ -29,7 +28,7 @@ class ProjectPolicy
      */
     public function create(User $user): bool
     {
-        return $this->canManageProjects($user);
+        return $user->hasPermissionTo('projects.create');
     }
 
     /**
@@ -37,7 +36,7 @@ class ProjectPolicy
      */
     public function update(User $user, Project $project): bool
     {
-        return $this->canManageProjects($user);
+        return $user->hasPermissionTo('projects.update');
     }
 
     /**
@@ -45,14 +44,6 @@ class ProjectPolicy
      */
     public function delete(User $user, Project $project): bool
     {
-        return $this->canManageProjects($user);
-    }
-
-    private function canManageProjects(User $user): bool
-    {
-        return $user->hasAnyRole([
-            RoleName::SuperAdmin->value,
-            RoleName::HrStaff->value,
-        ]);
+        return $user->hasPermissionTo('projects.delete');
     }
 }

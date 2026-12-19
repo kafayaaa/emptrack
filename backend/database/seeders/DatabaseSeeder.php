@@ -21,6 +21,13 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             MasterDataSeeder::class,
             EmployeeSeeder::class,
+        ]);
+
+        if (! app()->isProduction()) {
+            UserSeeder::linkDemoAccountsToEmployees();
+        }
+
+        $this->call([
             AssetSeeder::class,
             ApprovalChainSeeder::class,
         ]);
