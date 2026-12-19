@@ -33,11 +33,13 @@ export default function EmployeePage() {
         </div>
         <div className="flex items-center gap-2">
           <EmployeeCreateDialog />
-          <Link href="/employees/benchmark">
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-              <Gauge className="size-3.5" /> Virtualization Benchmark (10k)
-            </Button>
-          </Link>
+          {process.env.NODE_ENV !== "production" && (
+            <Link href="/employees/benchmark">
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+                <Gauge className="size-3.5" /> Virtualization Benchmark (10k)
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 
