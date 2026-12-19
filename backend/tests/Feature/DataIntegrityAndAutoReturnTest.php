@@ -308,7 +308,7 @@ test('asset_tag can be reused after soft-delete while serial_number, employee em
         ->assertUnprocessable()
         ->assertJsonStructure(['error' => ['details' => ['assetTag']]]);
 
-    expect(fn () => Asset::factory()->create(['asset_tag' => 'AST-REUSE-01']))
+    expect(fn () => DB::transaction(static fn () => Asset::factory()->create(['asset_tag' => 'AST-REUSE-01'])))
         ->toThrow(QueryException::class);
 
     // Updating another asset to reuse a soft-deleted asset_tag works too.
@@ -363,9 +363,9 @@ test('asset_tag can be reused after soft-delete while serial_number, employee em
         ->assertUnprocessable()
         ->assertJsonStructure(['error' => ['details' => ['employeeNumber', 'email']]]);
 
-    expect(fn () => Employee::factory()->create(['email' => 'perm@emptrack.test']))
+    expect(fn () => DB::transaction(static fn () => Employee::factory()->create(['email' => 'perm@emptrack.test'])))
         ->toThrow(QueryException::class);
-    expect(fn () => Employee::factory()->create(['employee_number' => 'EMP-PERM-01']))
+    expect(fn () => DB::transaction(static fn () => Employee::factory()->create(['employee_number' => 'EMP-PERM-01'])))
         ->toThrow(QueryException::class);
 });
 
@@ -582,7 +582,7 @@ test('master data and assigned asset deletes return 409 without silent cascade o
     expect(Position::query()->find($position->id))->not->toBeNull();
 
     // DB-level FK restricts raw delete on department with position.
-    expect(fn () => DB::table('departments')->where('id', $department->id)->delete())
+    expect(fn () => DB::transaction(static fn () => DB::table('departments')->where('id', $department->id)->delete()))
         ->toThrow(QueryException::class);
 
     $employee = Employee::factory()->create([
@@ -602,7 +602,7 @@ test('master data and assigned asset deletes return 409 without silent cascade o
     expect($employee->fresh()?->project_id)->toBe($project->id);
 
     // DB-level FK restricts raw delete on project with employee.
-    expect(fn () => DB::table('projects')->where('id', $project->id)->delete())
+    expect(fn () => DB::transaction(static fn () => DB::table('projects')->where('id', $project->id)->delete()))
         ->toThrow(QueryException::class);
 
     // Soft-deleted employee still protects position/project/department FK integrity.
