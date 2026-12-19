@@ -25,6 +25,12 @@ class DatabaseSeeder extends Seeder
             ApprovalChainSeeder::class,
         ]);
 
+        if (app()->isProduction()) {
+            $this->command?->warn('Skipping default test user in production environment.');
+
+            return;
+        }
+
         $testUser = User::query()->firstOrCreate(
             ['email' => 'test@example.com'],
             [

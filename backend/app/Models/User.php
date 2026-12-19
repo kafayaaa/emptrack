@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\Contracts\HasAbilities;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -45,5 +46,16 @@ class User extends Authenticatable
     public function employee(): HasOne
     {
         return $this->hasOne(Employee::class);
+    }
+
+    /**
+     * Get the access token currently associated with the user.
+     *
+     * Sanctum's HasApiTokens PHPDoc narrows this to PersonalAccessToken, but at
+     * runtime Guard and Sanctum::actingAs() can also attach a TransientToken.
+     */
+    public function currentAccessToken(): ?HasAbilities
+    {
+        return $this->accessToken;
     }
 }
