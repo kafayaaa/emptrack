@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAssets, usePrefetchAsset } from "../hooks"
 import type { Asset, AssetCategory } from "../types"
 import { AssetStatusBadge } from "./asset-status-badge"
+import { useAuth } from "@/features/auth"
 
 export interface EmployeeAssignedAssetsProps {
   employeeId: string
@@ -46,6 +47,7 @@ function getCategoryIcon(category: AssetCategory) {
 }
 
 export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAssignedAssetsProps) {
+  const { isEmployeeSelfScoped } = useAuth()
   const { prefetchAsset } = usePrefetchAsset()
   const { data, isLoading, isError, error, refetch, isFetching } = useAssets({
     assignedToId: employeeId,
@@ -176,11 +178,16 @@ export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAss
 
       <CardFooter className="flex flex-col items-stretch justify-between gap-2 border-t border-border/60 p-0 pt-3 sm:flex-row sm:items-center">
         <span className="text-xs text-muted-foreground">
-          Kelola penugasan dan pelacakan unit di modul inventaris aset
+          {isEmployeeSelfScoped
+            ? "Lihat daftar lengkap perangkat inventaris yang ditugaskan kepada Anda"
+            : "Kelola penugasan dan pelacakan unit di modul inventaris aset"}
         </span>
-        <Link href={`/assets?assignedToId=${employeeId}`} className="w-full sm:w-auto">
+        <Link
+          href={isEmployeeSelfScoped ? "/assets" : `/assets?assignedToId=${employeeId}`}
+          className="w-full sm:w-auto"
+        >
           <Button variant="outline" size="sm" className="w-full gap-1.5 text-xs sm:w-auto">
-            <span>Filter Aset Karyawan Ini</span>
+            <span>{isEmployeeSelfScoped ? "Lihat Aset Saya" : "Filter Aset Karyawan Ini"}</span>
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </Button>
         </Link>

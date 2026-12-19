@@ -26,7 +26,10 @@ export function getAssetColumnLabel(columnId: string): string {
   return ASSET_COLUMN_LABELS[columnId] ?? columnId
 }
 
-export function formatCurrency(amount: number): string {
+export function formatCurrency(amount?: number): string {
+  if (amount == null || !Number.isFinite(amount)) {
+    return "-"
+  }
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency: "IDR",
@@ -52,7 +55,13 @@ export function AssetNameCell({ asset }: { asset: Asset }) {
   )
 }
 
-export function AssetAssignedToCell({ asset }: { asset: Asset }) {
+export function AssetAssignedToCell({
+  asset,
+  canLinkEmployee = true,
+}: {
+  asset: Asset
+  canLinkEmployee?: boolean
+}) {
   const { prefetchEmployee } = usePrefetchEmployee()
   const assigned = asset.assignedTo
   const assignedId = asset.assignedToId
@@ -79,7 +88,7 @@ export function AssetAssignedToCell({ asset }: { asset: Asset }) {
         </AvatarFallback>
       </Avatar>
       <div className="flex flex-col gap-0.5 text-xs">
-        {assignedId ? (
+        {assignedId && canLinkEmployee ? (
           <Link
             href={`/employees/${assignedId}`}
             onMouseEnter={() => prefetchEmployee(assignedId)}
@@ -90,7 +99,9 @@ export function AssetAssignedToCell({ asset }: { asset: Asset }) {
             {assigned?.fullName ?? "View Employee"}
           </Link>
         ) : (
-          <span className="font-medium text-foreground">{assigned?.fullName}</span>
+          <span className="font-medium text-foreground">
+            {assigned?.fullName ?? "View Employee"}
+          </span>
         )}
         <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           {assigned?.employeeNumber && <span className="font-mono">{assigned.employeeNumber}</span>}
@@ -108,8 +119,18 @@ export function AssetAssignedToCell({ asset }: { asset: Asset }) {
 
 const columnHelper = createColumnHelper<typeof dataTableFeatures, Asset>()
 
-export const assetColumns = columnHelper.columns([
-  columnHelper.display({
+export interface GetAssetColumnsOptions {
+  canSelect?: boolean
+  showCost?: boolean
+  canLinkEmployee?: (employeeId: string) => boolean
+}
+
+export function getAssetColumns({
+  canSelect = true,
+  showCost = true,
+  canLinkEmployee,
+}: GetAssetColumnsOptions = {}) {
+  const selectColumn = columnHelper.display({
     id: "select",
     header: ({ table }) => (
       <div className="flex items-center justify-center">
@@ -135,45 +156,9 @@ export const assetColumns = columnHelper.columns([
     ),
     enableSorting: false,
     enableHiding: false,
-  }),
-  columnHelper.accessor("assetTag", {
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Asset Tag" />,
-    cell: (info) => (
-      <span className="font-mono text-xs font-semibold text-foreground">{info.getValue()}</span>
-    ),
-    enableSorting: true,
-  }),
-  columnHelper.accessor("name", {
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Asset Name" />,
-    cell: (info) => <AssetNameCell asset={info.row.original} />,
-    enableSorting: true,
-  }),
-  columnHelper.accessor("category", {
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Category" />,
-    cell: (info) => (
-      <Badge variant="outline" className="font-normal">
-        {info.getValue()}
-      </Badge>
-    ),
-    enableSorting: true,
-  }),
-  columnHelper.accessor("model", {
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Model / Spec" />,
-    cell: (info) => <span className="truncate text-xs">{info.getValue()}</span>,
-    enableSorting: true,
-  }),
-  columnHelper.accessor("status", {
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
-    cell: (info) => <AssetStatusBadge status={info.getValue()} />,
-    enableSorting: true,
-  }),
-  columnHelper.display({
-    id: "assignedTo",
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Assigned To" />,
-    cell: ({ row }) => <AssetAssignedToCell asset={row.original} />,
-    enableSorting: false,
-  }),
-  columnHelper.accessor("purchaseCost", {
+  })
+
+  const costColumn = columnHelper.accessor("purchaseCost", {
     header: ({ column }) => <DataTableColumnHeader column={column} title="Cost" />,
     cell: (info) => (
       <span className="font-mono text-xs text-muted-foreground">
@@ -181,8 +166,54 @@ export const assetColumns = columnHelper.columns([
       </span>
     ),
     enableSorting: true,
-  }),
-  columnHelper.accessor("purchaseDate", {
+  })
+
+  const baseColumns = [
+    columnHelper.accessor("assetTag", {
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Asset Tag" />,
+      cell: (info) => (
+        <span className="font-mono text-xs font-semibold text-foreground">{info.getValue()}</span>
+      ),
+      enableSorting: true,
+    }),
+    columnHelper.accessor("name", {
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Asset Name" />,
+      cell: (info) => <AssetNameCell asset={info.row.original} />,
+      enableSorting: true,
+    }),
+    columnHelper.accessor("category", {
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Category" />,
+      cell: (info) => (
+        <Badge variant="outline" className="font-normal">
+          {info.getValue()}
+        </Badge>
+      ),
+      enableSorting: true,
+    }),
+    columnHelper.accessor("model", {
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Model / Spec" />,
+      cell: (info) => <span className="truncate text-xs">{info.getValue()}</span>,
+      enableSorting: true,
+    }),
+    columnHelper.accessor("status", {
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+      cell: (info) => <AssetStatusBadge status={info.getValue()} />,
+      enableSorting: true,
+    }),
+    columnHelper.display({
+      id: "assignedTo",
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Assigned To" />,
+      cell: ({ row }) => {
+        const assignedId = row.original.assignedToId
+        const allowLink =
+          assignedId && canLinkEmployee ? canLinkEmployee(assignedId) : Boolean(assignedId)
+        return <AssetAssignedToCell asset={row.original} canLinkEmployee={allowLink} />
+      },
+      enableSorting: false,
+    }),
+  ]
+
+  const purchaseDateColumn = columnHelper.accessor("purchaseDate", {
     header: ({ column }) => <DataTableColumnHeader column={column} title="Purchase Date" />,
     cell: (info) => (
       <time dateTime={info.getValue()} className="text-xs text-muted-foreground">
@@ -190,5 +221,14 @@ export const assetColumns = columnHelper.columns([
       </time>
     ),
     enableSorting: true,
-  }),
-])
+  })
+
+  return columnHelper.columns([
+    ...(canSelect ? [selectColumn] : []),
+    ...baseColumns,
+    ...(showCost ? [costColumn] : []),
+    purchaseDateColumn,
+  ])
+}
+
+export const assetColumns = getAssetColumns({ canSelect: true, showCost: true })

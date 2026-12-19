@@ -14,6 +14,7 @@ export interface AssetMobileCardProps {
   asset: Asset
   isSelected?: boolean
   onSelectChange?: (selected: boolean) => void
+  canLinkEmployee?: boolean
 }
 
 function getCategoryIcon(category: AssetCategory) {
@@ -29,7 +30,12 @@ function getCategoryIcon(category: AssetCategory) {
   }
 }
 
-function BaseAssetMobileCard({ asset, isSelected = false, onSelectChange }: AssetMobileCardProps) {
+function BaseAssetMobileCard({
+  asset,
+  isSelected = false,
+  onSelectChange,
+  canLinkEmployee = true,
+}: AssetMobileCardProps) {
   const { prefetchEmployee } = usePrefetchEmployee()
   const { prefetchAsset } = usePrefetchAsset()
 
@@ -103,7 +109,7 @@ function BaseAssetMobileCard({ asset, isSelected = false, onSelectChange }: Asse
           <User className="size-3.5 shrink-0 text-muted-foreground/70" />
           <span className="truncate">
             {asset.assignedTo?.fullName ? (
-              asset.assignedToId ? (
+              asset.assignedToId && canLinkEmployee ? (
                 <Link
                   href={`/employees/${asset.assignedToId}`}
                   onMouseEnter={() => prefetchEmployee(asset.assignedToId!)}

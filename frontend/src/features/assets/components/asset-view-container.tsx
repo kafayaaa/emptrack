@@ -12,6 +12,7 @@ import { AssetTableSkeleton } from "./asset-table-skeleton"
 import { AssetSearchInput } from "./asset-search-input"
 import { AssetFilters, type AssetFiltersState } from "./asset-filters"
 import type { AssetCategory, AssetStatus } from "../types"
+import { Can, PERMISSIONS, useAuth } from "@/features/auth"
 
 const AssetBulkDeleteDialog = dynamic(() =>
   import("./asset-bulk-delete-dialog").then((m) => m.AssetBulkDeleteDialog),
@@ -22,6 +23,9 @@ export interface AssetViewContainerProps {
 }
 
 export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContainerProps = {}) {
+  const { hasPermission, isEmployeeSelfScoped } = useAuth()
+  const canDeleteAssets = hasPermission(PERMISSIONS.assetsDelete)
+
   const [page, setPage] = useQueryState(
     "page",
     parseAsInteger.withDefault(1).withOptions({
@@ -78,8 +82,8 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>(initialRowSelection)
 
   const selectedAssetIds = React.useMemo(
-    () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
-    [rowSelection],
+    () => (canDeleteAssets ? Object.keys(rowSelection).filter((id) => rowSelection[id]) : []),
+    [canDeleteAssets, rowSelection],
   )
   const selectedCount = selectedAssetIds.length
 
@@ -143,7 +147,7 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
         <AssetSearchInput containerClassName="w-full sm:max-w-xs" />
       </div>
 
-      {assignedToId && (
+      {!isEmployeeSelfScoped && assignedToId && (
         <div
           data-testid="assigned-to-filter-banner"
           className="flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 px-4 py-2.5 text-xs text-foreground"
@@ -172,6 +176,7 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
         filters={filterState}
         onFiltersChange={handleFiltersChange}
         onResetFilters={handleResetFilters}
+        showAssignedFilter={!isEmployeeSelfScoped}
       />
 
       <React.Suspense fallback={<AssetTableSkeleton rowCount={10} />}>
@@ -179,13 +184,13 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
           filters={tableFilters}
           columnVisibility={columnVisibility}
           onColumnVisibilityChange={onColumnVisibilityChange}
-          rowSelection={rowSelection}
-          onRowSelectionChange={setRowSelection}
+          rowSelection={canDeleteAssets ? rowSelection : undefined}
+          onRowSelectionChange={canDeleteAssets ? setRowSelection : undefined}
         />
       </React.Suspense>
 
       {/* Floating Bulk Actions Bar (EMPTRACK-93) */}
-      {selectedCount > 0 && (
+      {canDeleteAssets && selectedCount > 0 && (
         <div
           data-slot="bulk-actions-bar"
           data-testid="asset-bulk-actions-bar"
@@ -207,10 +212,12 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
           >
             Batal
           </Button>
-          <AssetBulkDeleteDialog
-            assetIds={selectedAssetIds}
-            onSuccess={() => setRowSelection({})}
-          />
+          <Can permission={PERMISSIONS.assetsDelete}>
+            <AssetBulkDeleteDialog
+              assetIds={selectedAssetIds}
+              onSuccess={() => setRowSelection({})}
+            />
+          </Can>
         </div>
       )}
     </div>
