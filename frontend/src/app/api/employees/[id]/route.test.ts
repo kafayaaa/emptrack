@@ -87,9 +87,7 @@ describe("GET /api/employees/[id]", () => {
       }),
     )
     expect(response.status).toBe(200)
-    expect(response.headers.get("Cache-Control")).toBe(
-      "private, max-age=60, stale-while-revalidate=120",
-    )
+    expect(response.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
     expect(await response.json()).toEqual(validEmployee)
   })
 
@@ -216,6 +214,7 @@ describe("PATCH /api/employees/[id]", () => {
     )
 
     expect(res.status).toBe(200)
+    expect(res.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
     expect(await res.json()).toEqual(updatedEmployee)
   })
 })
@@ -241,6 +240,7 @@ describe("DELETE /api/employees/[id]", () => {
       { params: Promise.resolve({ id: "1" }) },
     )
     expect(okRes.status).toBe(200)
+    expect(okRes.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
     expect((await okRes.json()).success).toBe(true)
 
     globalThis.fetch = vi.fn().mockResolvedValue(new Response(null, { status: 404 }))

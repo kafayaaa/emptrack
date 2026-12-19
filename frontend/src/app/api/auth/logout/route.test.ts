@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { AUTH_TOKEN_COOKIE_NAME } from "@/lib/auth-cookie"
+import { AUTH_ACTIVITY_COOKIE_NAME, AUTH_TOKEN_COOKIE_NAME } from "@/lib/auth-cookie"
 
 const mockCookieGet = vi.fn()
 
@@ -52,6 +52,7 @@ describe("POST /api/auth/logout", () => {
     const clearedCookie = response.cookies.get(AUTH_TOKEN_COOKIE_NAME)
     expect(clearedCookie?.value).toBe("")
     expect(clearedCookie?.maxAge).toBe(0)
+    expect(response.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)?.maxAge).toBe(0)
   })
 
   it("tetap menghapus cookie dengan sukses walaupun token tidak ada atau upstream gagal", async () => {

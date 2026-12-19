@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { NextRequest } from "next/server"
 import { renderToStaticMarkup } from "react-dom/server"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { AUTH_TOKEN_COOKIE_NAME } from "@/lib/auth-cookie"
+import { AUTH_ACTIVITY_COOKIE_NAME, AUTH_TOKEN_COOKIE_NAME } from "@/lib/auth-cookie"
 
 const mockCookieGet = vi.fn()
 
@@ -124,6 +124,8 @@ describe("BFF 5s Timeout Guard, Double-Submit UI & E2E Smoke Suite (EMPTRACK-181
           data: {
             token: "live-sanctum-token",
             tokenType: "Bearer",
+            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+            idleTimeoutMinutes: 60,
             user: {
               id: 1,
               name: "Super Admin",
@@ -149,6 +151,8 @@ describe("BFF 5s Timeout Guard, Double-Submit UI & E2E Smoke Suite (EMPTRACK-181
     const tokenCookie = loginRes.cookies.get(AUTH_TOKEN_COOKIE_NAME)
     expect(tokenCookie?.value).toBe("live-sanctum-token")
     expect(tokenCookie?.httpOnly).toBe(true)
+    const activityCookie = loginRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)
+    expect(activityCookie?.httpOnly).toBe(true)
 
     // 3. Sudah login: proxy mengizinkan akses /dashboard & /assets
     const authDashboard = proxy(
@@ -211,5 +215,6 @@ describe("BFF 5s Timeout Guard, Double-Submit UI & E2E Smoke Suite (EMPTRACK-181
     const logoutRes = await logoutPost()
     expect(logoutRes.status).toBe(200)
     expect(logoutRes.cookies.get(AUTH_TOKEN_COOKIE_NAME)?.maxAge).toBe(0)
+    expect(logoutRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)?.maxAge).toBe(0)
   })
 })

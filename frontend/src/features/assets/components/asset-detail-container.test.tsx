@@ -94,4 +94,20 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
     expect(html).toContain("Dell UltraSharp 27")
     expect(html).toContain("AST-00001")
   })
+
+  it("meneruskan initialData SSR ke useAsset untuk mencegah double-fetch", () => {
+    const spy = vi.spyOn(hooksModule, "useAsset").mockReturnValue({
+      data: sampleAsset,
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+      isFetching: false,
+    } as unknown as ReturnType<typeof hooksModule.useAsset>)
+
+    const html = renderToStaticMarkup(<AssetDetailContainer id="ast-1" initialData={sampleAsset} />)
+    expect(spy).toHaveBeenCalledWith("ast-1", { initialData: sampleAsset })
+    expect(html).toContain('data-testid="asset-detail-view"')
+    expect(html).toContain("Dell UltraSharp 27")
+  })
 })

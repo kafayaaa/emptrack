@@ -245,4 +245,19 @@ describe("EmployeeDetailContainer", () => {
     expect(html).toContain(`data-testid="employee-detail-${mockEmployee.id}"`)
     expect(html).toContain("Daruna Daruna Oktovian")
   })
+
+  it("meneruskan initialData SSR ke useEmployee untuk mencegah double-fetch", () => {
+    const spy = vi.spyOn(hooksModule, "useEmployee").mockReturnValue({
+      data: mockEmployee,
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+      isFetching: false,
+    } as unknown as ReturnType<typeof hooksModule.useEmployee>)
+
+    const html = renderToStaticMarkup(<EmployeeDetailContainer id="1" initialData={mockEmployee} />)
+    expect(spy).toHaveBeenCalledWith("1", { initialData: mockEmployee })
+    expect(html).toContain(`data-testid="employee-detail-${mockEmployee.id}"`)
+  })
 })

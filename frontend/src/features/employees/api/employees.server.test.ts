@@ -15,6 +15,7 @@ vi.mock("@/env.server", () => ({
 }))
 
 import { getEmployeeByIdServer, isEmployeeEmailUniqueServer } from "./employees.server"
+import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
 
 describe("getEmployeeByIdServer", () => {
   const originalFetch = globalThis.fetch
@@ -48,16 +49,29 @@ describe("getEmployeeByIdServer", () => {
     expect(await getEmployeeByIdServer("   ")).toBeNull()
   })
 
-  it("mengembalikan null jika cookie autentikasi tidak tersedia", async () => {
+  it("melempar ServerAuthError jika cookie autentikasi tidak tersedia atau Laravel mengembalikan 401", async () => {
     mockCookieGet.mockReturnValue(undefined)
     const fetchMock = vi.fn()
     globalThis.fetch = fetchMock
 
-    expect(await getEmployeeByIdServer("1")).toBeNull()
+    await expect(getEmployeeByIdServer("1")).rejects.toBeInstanceOf(ServerAuthError)
     expect(fetchMock).not.toHaveBeenCalled()
+
+    mockCookieGet.mockReturnValue({ value: "revoked-token" })
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ message: "Your account is inactive." }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      }),
+    )
+
+    await expect(getEmployeeByIdServer("1")).rejects.toMatchObject({
+      name: "ServerAuthError",
+      reason: "inactive",
+    })
   })
 
-  it("mengembalikan data Employee saat upstream Laravel berhasil", async () => {
+  it("mengembalikan data Employee saat upstream Laravel berhasil dengan cache no-store", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ data: sampleEmployee }), {
         status: 200,
@@ -70,7 +84,7 @@ describe("getEmployeeByIdServer", () => {
     expect(globalThis.fetch).toHaveBeenCalledWith(
       new URL("/api/v1/employees/1", "http://localhost:8000"),
       expect.objectContaining({
-        next: { revalidate: 60 },
+        cache: "no-store",
         headers: expect.objectContaining({
           Authorization: "Bearer test-sanctum-token",
         }),
@@ -89,7 +103,7 @@ describe("getEmployeeByIdServer", () => {
     expect(await getEmployeeByIdServer("999999")).toBeNull()
   })
 
-  it("mengembalikan null jika upstream mengembalikan error 500", async () => {
+  it("melempar ServerUpstreamError jika upstream mengembalikan error 500, format invalid, timeout, atau error jaringan", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
       new Response("Server Error", {
         status: 500,
@@ -97,10 +111,11 @@ describe("getEmployeeByIdServer", () => {
       }),
     )
 
-    expect(await getEmployeeByIdServer("1")).toBeNull()
-  })
+    await expect(getEmployeeByIdServer("1")).rejects.toMatchObject({
+      name: "ServerUpstreamError",
+      status: 502,
+    })
 
-  it("mengembalikan null jika format upstream tidak sesuai skema", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ data: { id: "1" } }), {
         status: 200,
@@ -108,12 +123,20 @@ describe("getEmployeeByIdServer", () => {
       }),
     )
 
-    expect(await getEmployeeByIdServer("1")).toBeNull()
-  })
+    await expect(getEmployeeByIdServer("1")).rejects.toMatchObject({
+      name: "ServerUpstreamError",
+      code: "UPSTREAM_INVALID",
+    })
 
-  it("mengembalikan null saat fetch melempar error timeout atau jaringan", async () => {
+    globalThis.fetch = vi.fn().mockRejectedValue(new DOMException("Timeout", "TimeoutError"))
+    await expect(getEmployeeByIdServer("1")).rejects.toMatchObject({
+      name: "ServerUpstreamError",
+      status: 504,
+      code: "UPSTREAM_TIMEOUT",
+    })
+
     globalThis.fetch = vi.fn().mockRejectedValue(new Error("Network error"))
-    expect(await getEmployeeByIdServer("1")).toBeNull()
+    await expect(getEmployeeByIdServer("1")).rejects.toBeInstanceOf(ServerUpstreamError)
   })
 })
 

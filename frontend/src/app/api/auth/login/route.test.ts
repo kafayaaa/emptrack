@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { NextRequest } from "next/server"
 import { POST } from "./route"
-import { AUTH_TOKEN_COOKIE_NAME } from "@/lib/auth-cookie"
+import {
+  AUTH_ACTIVITY_COOKIE_NAME,
+  AUTH_TOKEN_COOKIE_NAME,
+  parseAuthActivityCookie,
+} from "@/lib/auth-cookie"
 
 vi.mock("@/env.server", () => ({
   serverEnv: {
@@ -68,6 +72,53 @@ describe("POST /api/auth/login", () => {
     expect(cookie?.httpOnly).toBe(true)
     expect(cookie?.sameSite).toBe("lax")
     expect(cookie?.path).toBe("/")
+  })
+
+  it("menyinkronkan maxAge cookie dengan expiresAt dan menyetel cookie aktivitas idle timeout", async () => {
+    const now = Date.UTC(2026, 11, 19, 10, 0, 0)
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+    const expiresAt = new Date(now + 24 * 60 * 60 * 1000).toISOString()
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          token: "sanctum-synced-token",
+          tokenType: "Bearer",
+          expiresAt,
+          idleTimeoutMinutes: 60,
+          user: mockUser,
+        },
+      }),
+    })
+
+    const request = new NextRequest("http://localhost:3000/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "admin@emptrack.test",
+        password: "secret-password",
+      }),
+    })
+
+    const response = await POST(request)
+    expect(response.status).toBe(200)
+
+    const tokenCookie = response.cookies.get(AUTH_TOKEN_COOKIE_NAME)
+    expect(tokenCookie?.maxAge).toBe(86_400)
+
+    const activityCookie = response.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)
+    expect(activityCookie?.httpOnly).toBe(true)
+    expect(activityCookie?.maxAge).toBe(86_400)
+    expect(parseAuthActivityCookie(activityCookie?.value)).toEqual({
+      lastActivityAt: now,
+      expiresAt: now + 86_400_000,
+      idleTimeoutMinutes: 60,
+    })
+
+    vi.useRealTimers()
   })
 
   it("mengembalikan 400 VALIDATION_ERROR untuk payload email/password tidak valid tanpa memanggil upstream", async () => {
