@@ -91,6 +91,50 @@ test('super admin can list and filter paginated users', function () {
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.email', 'hana@emptrack.test');
+
+    $this->getJson('/api/v1/users?role=invalid')
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+        ->assertJsonStructure(['error' => ['details' => ['role']]]);
+});
+
+test('updateRole prevents demoting the last super admin and revokes tokens when role changes', function () {
+    $onlyAdmin = User::factory()->create();
+    $onlyAdmin->assignRole(RoleName::SuperAdmin->value);
+    $onlyAdminToken = $onlyAdmin->createToken('admin-session')->plainTextToken;
+
+    $this->withToken($onlyAdminToken)
+        ->patchJson("/api/v1/users/{$onlyAdmin->id}/role", [
+            'role' => RoleName::HrStaff->value,
+        ])
+        ->assertConflict()
+        ->assertJsonPath('error.code', 'CONFLICT');
+
+    expect($onlyAdmin->fresh()?->hasRole(RoleName::SuperAdmin->value))->toBeTrue();
+    $this->assertDatabaseCount('personal_access_tokens', 1);
+
+    // Adding a second Super Admin allows demoting the first and immediately revokes its tokens.
+    $secondAdmin = User::factory()->create();
+    $secondAdmin->assignRole(RoleName::SuperAdmin->value);
+    $secondAdminToken = $secondAdmin->createToken('second-admin-session')->plainTextToken;
+
+    $this->withToken($secondAdminToken)
+        ->patchJson("/api/v1/users/{$onlyAdmin->id}/role", [
+            'role' => RoleName::HrStaff->value,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.roles', [RoleName::HrStaff->value]);
+
+    app('auth')->forgetGuards();
+
+    $this->withToken($onlyAdminToken)
+        ->getJson('/api/v1/auth/me')
+        ->assertUnauthorized()
+        ->assertJsonPath('error.code', 'UNAUTHENTICATED');
+
+    $this->withToken($secondAdminToken)
+        ->getJson('/api/v1/auth/me')
+        ->assertOk();
 });
 
 test('super admin can create a user with a valid role', function () {
