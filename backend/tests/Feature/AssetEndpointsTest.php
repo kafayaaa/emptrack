@@ -110,9 +110,22 @@ test('assets endpoint supports whitelisted filters and sorts and rejects disallo
         'asset_tag' => 'AST-00010',
         'name' => 'ThinkPad X1 Carbon',
         'category' => AssetCategory::Laptop,
+        'model' => 'Gen 11 Core i7',
+        'serial_number' => 'SN-X1C-9988',
         'status' => AssetStatus::Available,
         'purchase_date' => '2026-02-01',
         'purchase_cost' => 25000000,
+    ]);
+
+    Asset::factory()->create([
+        'asset_tag' => 'AST-00030',
+        'name' => 'BenQ PD2705U',
+        'category' => AssetCategory::Monitor,
+        'model' => 'PD2705U-4K',
+        'serial_number' => 'SN-BENQ-7766',
+        'status' => AssetStatus::Maintenance,
+        'purchase_date' => '2025-11-01',
+        'purchase_cost' => 9000000,
     ]);
 
     $viewer = User::factory()->create();
@@ -124,6 +137,34 @@ test('assets endpoint supports whitelisted filters and sorts and rejects disallo
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.assetTag', 'AST-00010');
 
+    // Search matches model and serial_number as well as name and asset_tag.
+    $this->getJson('/api/v1/assets?filter[search]=Gen 11')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.assetTag', 'AST-00010');
+
+    $this->getJson('/api/v1/assets?filter[search]=SN-BENQ-7766')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.assetTag', 'AST-00030');
+
+    // filter[isAssigned]=true returns only assigned assets; false returns available, maintenance, and retired unassigned assets.
+    $this->getJson('/api/v1/assets?filter[isAssigned]=true')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.assetTag', 'AST-00020');
+
+    $this->getJson('/api/v1/assets?filter[isAssigned]=false&sort=assetTag')
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.assetTag', 'AST-00010')
+        ->assertJsonPath('data.1.assetTag', 'AST-00030');
+
+    $this->getJson('/api/v1/assets?filter[isAssigned]=false&filter[status]=maintenance')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.assetTag', 'AST-00030');
+
     $this->getJson("/api/v1/assets?filter[assignedToId]={$employee->id}")
         ->assertOk()
         ->assertJsonCount(1, 'data')
@@ -132,7 +173,8 @@ test('assets endpoint supports whitelisted filters and sorts and rejects disallo
     $this->getJson('/api/v1/assets?sort=-purchaseCost')
         ->assertOk()
         ->assertJsonPath('data.0.purchaseCost', 25000000)
-        ->assertJsonPath('data.1.purchaseCost', 8000000);
+        ->assertJsonPath('data.1.purchaseCost', 9000000)
+        ->assertJsonPath('data.2.purchaseCost', 8000000);
 
     $this->getJson('/api/v1/assets?sort=-purchaseDate')
         ->assertOk()
