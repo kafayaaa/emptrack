@@ -28,7 +28,7 @@ test('guests receive 401 unauthenticated on department and position endpoints', 
         ->assertJsonPath('error.code', 'UNAUTHENTICATED');
 });
 
-test('any authenticated user can read departments and positions in camelCase', function (string $roleName) {
+test('roles with view permissions can read departments and positions in camelCase while unauthorized roles receive 403', function () {
     $department = Department::factory()->create(['name' => 'Engineering', 'code' => 'ENG']);
     $position = Position::factory()->create([
         'department_id' => $department->id,
@@ -36,47 +36,75 @@ test('any authenticated user can read departments and positions in camelCase', f
         'level' => 1,
     ]);
 
-    $user = User::factory()->create();
-    $user->assignRole($roleName);
-    Sanctum::actingAs($user);
+    foreach ([RoleName::Manager->value, RoleName::HrStaff->value, RoleName::SuperAdmin->value] as $roleName) {
+        $user = User::factory()->create();
+        $user->assignRole($roleName);
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/departments')
+            ->assertOk()
+            ->assertJsonStructure([
+                'data' => [
+                    '*' => ['id', 'name', 'code', 'positionsCount', 'projectsCount', 'createdAt', 'updatedAt'],
+                ],
+                'links',
+                'meta',
+            ])
+            ->assertJsonPath('data.0.positionsCount', 1);
+
+        $this->getJson("/api/v1/departments/{$department->id}")
+            ->assertOk()
+            ->assertJsonPath('data.code', 'ENG');
+
+        $this->getJson('/api/v1/positions')
+            ->assertOk()
+            ->assertJsonStructure([
+                'data' => [
+                    '*' => ['id', 'departmentId', 'title', 'level', 'department', 'createdAt', 'updatedAt'],
+                ],
+                'links',
+                'meta',
+            ])
+            ->assertJsonPath('data.0.departmentId', $department->id)
+            ->assertJsonPath('data.0.department.code', 'ENG');
+
+        $this->getJson("/api/v1/positions/{$position->id}")
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Backend Developer');
+    }
+
+    // Inventory Staff has departments.view, not positions.view.
+    $inventoryUser = User::factory()->create();
+    $inventoryUser->assignRole(RoleName::InventoryStaff->value);
+    Sanctum::actingAs($inventoryUser);
+
+    $this->getJson('/api/v1/departments')->assertOk();
+    $this->getJson("/api/v1/departments/{$department->id}")->assertOk();
+    $this->getJson('/api/v1/positions')
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
+    $this->getJson("/api/v1/positions/{$position->id}")
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
+
+    // Employee has neither departments.view nor positions.view.
+    $employeeUser = User::factory()->create();
+    $employeeUser->assignRole(RoleName::Employee->value);
+    Sanctum::actingAs($employeeUser);
 
     $this->getJson('/api/v1/departments')
-        ->assertOk()
-        ->assertJsonStructure([
-            'data' => [
-                '*' => ['id', 'name', 'code', 'positionsCount', 'projectsCount', 'createdAt', 'updatedAt'],
-            ],
-            'links',
-            'meta',
-        ])
-        ->assertJsonPath('data.0.positionsCount', 1);
-
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
     $this->getJson("/api/v1/departments/{$department->id}")
-        ->assertOk()
-        ->assertJsonPath('data.code', 'ENG');
-
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
     $this->getJson('/api/v1/positions')
-        ->assertOk()
-        ->assertJsonStructure([
-            'data' => [
-                '*' => ['id', 'departmentId', 'title', 'level', 'department', 'createdAt', 'updatedAt'],
-            ],
-            'links',
-            'meta',
-        ])
-        ->assertJsonPath('data.0.departmentId', $department->id)
-        ->assertJsonPath('data.0.department.code', 'ENG');
-
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
     $this->getJson("/api/v1/positions/{$position->id}")
-        ->assertOk()
-        ->assertJsonPath('data.title', 'Backend Developer');
-})->with([
-    RoleName::Employee->value,
-    RoleName::Manager->value,
-    RoleName::InventoryStaff->value,
-    RoleName::HrStaff->value,
-    RoleName::SuperAdmin->value,
-]);
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
+});
 
 test('non-hr non-super-admin roles receive 403 forbidden on write endpoints', function (string $roleName) {
     $department = Department::factory()->create();
