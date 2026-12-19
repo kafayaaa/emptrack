@@ -4,6 +4,7 @@ import * as React from "react"
 import dynamic from "next/dynamic"
 import { AlertCircle, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Can, PERMISSIONS, useAuth } from "@/features/auth"
 import { useDashboardSummary } from "../hooks"
 import { DashboardStatsGrid } from "./dashboard-stats-grid"
 import { AssetStatusChart } from "./asset-status-chart"
@@ -28,6 +29,7 @@ export interface DashboardViewProps {
 }
 
 export function DashboardView({ initialData }: DashboardViewProps) {
+  const { user, hasPermission, isEmployeeSelfScoped } = useAuth()
   const {
     data: summary,
     isLoading,
@@ -83,6 +85,9 @@ export function DashboardView({ initialData }: DashboardViewProps) {
     )
   }
 
+  const canViewEmployees = hasPermission(PERMISSIONS.employeesView)
+  const canViewAssets = hasPermission(PERMISSIONS.assetsView)
+
   return (
     <div data-testid="dashboard-view" className="flex flex-col gap-6">
       {/* Header & Quick Action Buttons */}
@@ -90,29 +95,62 @@ export function DashboardView({ initialData }: DashboardViewProps) {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            Overview of key organization metrics and operations.
+            {isEmployeeSelfScoped
+              ? "Ringkasan profil kerja dan perangkat inventaris yang ditugaskan kepada Anda."
+              : "Overview of key organization metrics and operations."}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <EmployeeCreateDialog />
-          <AssetCreateDialog />
+          <Can permission={PERMISSIONS.employeesCreate}>
+            <EmployeeCreateDialog />
+          </Can>
+          <Can permission={PERMISSIONS.assetsCreate}>
+            <AssetCreateDialog />
+          </Can>
         </div>
       </div>
 
       {/* Primary KPI Stats Grid */}
-      <DashboardStatsGrid summary={summary} />
+      <DashboardStatsGrid
+        summary={summary}
+        isEmployeeSelfScoped={isEmployeeSelfScoped}
+        employeeId={user.employeeId}
+        canViewEmployees={canViewEmployees}
+        canViewAssets={canViewAssets}
+      />
 
       {/* Row 2: Visual Distribution of Assets */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <AssetStatusChart metrics={summary.assets} />
-        <CategoryDistribution metrics={summary.assets} />
-      </div>
+      {canViewAssets && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <AssetStatusChart metrics={summary.assets} />
+          <CategoryDistribution metrics={summary.assets} />
+        </div>
+      )}
 
       {/* Row 3: Organizational Distribution & Recent Activity */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <DepartmentDistribution metrics={summary.employees} />
-        <RecentAssetsCard assets={summary.recentAssets} />
+        {canViewEmployees && <DepartmentDistribution metrics={summary.employees} />}
+        {canViewAssets && (
+          <RecentAssetsCard
+            assets={summary.recentAssets}
+            title={isEmployeeSelfScoped ? "Aset Saya" : undefined}
+            description={
+              isEmployeeSelfScoped
+                ? "Perangkat perusahaan yang saat ini ditugaskan kepada Anda."
+                : undefined
+            }
+            viewAllLabel={isEmployeeSelfScoped ? "Lihat Aset Saya" : undefined}
+            emptyTitle={
+              isEmployeeSelfScoped ? "Belum ada aset yang ditugaskan kepada Anda." : undefined
+            }
+            emptyDescription={
+              isEmployeeSelfScoped
+                ? "Aset yang ditugaskan oleh tim inventaris akan tampil di sini."
+                : undefined
+            }
+          />
+        )}
       </div>
     </div>
   )
