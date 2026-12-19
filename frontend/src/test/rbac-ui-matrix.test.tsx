@@ -66,6 +66,15 @@ vi.mock("@/features/assets/components/asset-edit-dialog", () => ({
 vi.mock("@/features/assets/components/asset-delete-dialog", () => ({
   AssetDeleteDialog: () => <button data-testid="btn-delete-asset">Hapus Aset</button>,
 }))
+vi.mock("@/features/assets/components/asset-assign-dialog", () => ({
+  AssetAssignDialog: () => <button data-testid="asset-assign-button">Tugaskan Aset Ini</button>,
+}))
+vi.mock("@/features/assets/components/asset-return-dialog", () => ({
+  AssetReturnDialog: () => <button data-testid="asset-return-button">Kembalikan Aset</button>,
+}))
+vi.mock("@/features/assets/components/asset-assignment-history", () => ({
+  AssetAssignmentHistory: () => <div data-testid="asset-assignment-history-mock" />,
+}))
 vi.mock("@/features/assets/components/asset-bulk-delete-dialog", () => ({
   AssetBulkDeleteDialog: () => (
     <button data-testid="btn-bulk-delete-asset">Hapus Aset Terpilih</button>
