@@ -2,10 +2,13 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\ApprovalStepStatus;
 use App\Models\ApprovalRequest;
+use App\Models\ApprovalStep;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * @mixin ApprovalRequest
@@ -41,6 +44,26 @@ class ApprovalRequestResource extends JsonResource
             }
         }
 
+        $canAct = false;
+        $canCancel = false;
+        $canReassign = false;
+
+        if ($user instanceof User && $this->resource->isActive()) {
+            $user->loadMissing(['roles:id,name', 'employee.position:id,level']);
+            $canCancel = Gate::forUser($user)->allows('cancel', $this->resource);
+            $canReassign = Gate::forUser($user)->allows('reassign', $this->resource);
+
+            if (Gate::forUser($user)->allows('approve', $this->resource)) {
+                $currentStep = $this->relationLoaded('steps')
+                    ? $this->steps->firstWhere('step_order', $this->current_step_order)
+                    : $this->steps()->where('step_order', $this->current_step_order)->first();
+
+                $canAct = $currentStep instanceof ApprovalStep
+                    && $currentStep->status === ApprovalStepStatus::Pending
+                    && $currentStep->matchesActorAuthority($user, $this->resource);
+            }
+        }
+
         return [
             'id' => (string) $this->id,
             'requesterEmployeeId' => (string) $this->requester_employee_id,
@@ -51,6 +74,9 @@ class ApprovalRequestResource extends JsonResource
             'payloadSnapshot' => $payloadSnapshot,
             'submittedAt' => $this->submitted_at?->toISOString(),
             'completedAt' => $this->completed_at?->toISOString(),
+            'canAct' => $canAct,
+            'canCancel' => $canCancel,
+            'canReassign' => $canReassign,
             'requester' => $this->whenLoaded('requester', fn (): ?array => $this->requester !== null ? [
                 'id' => (string) $this->requester->id,
                 'employeeNumber' => $this->requester->employee_number,

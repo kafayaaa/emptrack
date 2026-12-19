@@ -839,3 +839,82 @@ test('DepartmentMutated event invalidates dashboard summary cache on create, upd
         ->assertOk()
         ->assertJsonPath('data.employees.departments', []);
 });
+
+test('reject action requires non-empty comments and exposes accurate canAct canCancel canReassign flags', function () {
+    $eng = Department::factory()->create(['name' => 'Engineering', 'code' => 'ENG']);
+    $proj = Project::factory()->create(['department_id' => $eng->id]);
+    $devPos = Position::factory()->create(['department_id' => $eng->id, 'title' => 'Developer', 'level' => 1]);
+    $mgrPos = Position::factory()->create(['department_id' => $eng->id, 'title' => 'Manager', 'level' => 3]);
+
+    $mgrUser = User::factory()->create(['is_active' => true]);
+    $mgrUser->assignRole(RoleName::Manager->value);
+    $mgr = Employee::factory()->create([
+        'user_id' => $mgrUser->id,
+        'department_id' => $eng->id,
+        'position_id' => $mgrPos->id,
+        'project_id' => $proj->id,
+        'is_manager' => true,
+        'status' => EmployeeStatus::Active,
+    ]);
+
+    $empUser = User::factory()->create(['is_active' => true]);
+    $empUser->assignRole(RoleName::Employee->value);
+    Employee::factory()->create([
+        'user_id' => $empUser->id,
+        'department_id' => $eng->id,
+        'position_id' => $devPos->id,
+        'project_id' => $proj->id,
+        'manager_id' => $mgr->id,
+        'status' => EmployeeStatus::Active,
+    ]);
+
+    $hrUser = User::factory()->create(['is_active' => true]);
+    $hrUser->assignRole(RoleName::HrStaff->value);
+
+    Sanctum::actingAs($empUser);
+    $approvalId = $this->postJson('/api/v1/approvals', [
+        'requestType' => ApprovalRequestType::Leave->value,
+        'reason' => 'Annual family trip',
+    ])
+        ->assertCreated()
+        ->assertJsonPath('data.canAct', false)
+        ->assertJsonPath('data.canCancel', true)
+        ->assertJsonPath('data.canReassign', false)
+        ->json('data.id');
+
+    // HR can view, cancel, and reassign, but cannot act on manager step 1.
+    Sanctum::actingAs($hrUser);
+    $this->getJson("/api/v1/approvals/{$approvalId}")
+        ->assertOk()
+        ->assertJsonPath('data.canAct', false)
+        ->assertJsonPath('data.canCancel', true)
+        ->assertJsonPath('data.canReassign', true);
+
+    // Assigned manager can act, but cannot cancel or reassign another employee's request.
+    Sanctum::actingAs($mgrUser);
+    $this->getJson("/api/v1/approvals/{$approvalId}")
+        ->assertOk()
+        ->assertJsonPath('data.canAct', true)
+        ->assertJsonPath('data.canCancel', false)
+        ->assertJsonPath('data.canReassign', false);
+
+    // Reject with missing or whitespace-only comment fails validation.
+    $this->postJson("/api/v1/approvals/{$approvalId}/action", [
+        'action' => 'reject',
+        'comments' => '   ',
+    ])
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+        ->assertJsonStructure(['error' => ['details' => ['comments']]]);
+
+    // Reject with reason succeeds and clears all active action capabilities.
+    $this->postJson("/api/v1/approvals/{$approvalId}/action", [
+        'action' => 'reject',
+        'comments' => 'Team release deadline overlaps',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.status', ApprovalRequestStatus::Rejected->value)
+        ->assertJsonPath('data.canAct', false)
+        ->assertJsonPath('data.canCancel', false)
+        ->assertJsonPath('data.canReassign', false);
+});

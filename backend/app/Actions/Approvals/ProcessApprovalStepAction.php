@@ -71,7 +71,7 @@ class ProcessApprovalStepAction
                 ]);
             }
 
-            if (! $this->actorMatchesStepAuthority($actor, $lockedRequest, $currentStep)) {
+            if (! $currentStep->matchesActorAuthority($actor, $lockedRequest)) {
                 throw new AuthorizationException('You are not authorized to act on the current approval step.');
             }
 
@@ -142,32 +142,6 @@ class ProcessApprovalStepAction
         }
 
         return $result['request'];
-    }
-
-    private function actorMatchesStepAuthority(
-        User $actor,
-        ApprovalRequest $approvalRequest,
-        ApprovalStep $currentStep,
-    ): bool {
-        $actorEmployee = $actor->employee;
-
-        if ($actorEmployee !== null && $actorEmployee->id === $approvalRequest->requester_employee_id) {
-            return false;
-        }
-
-        if ($currentStep->approver_employee_id !== null) {
-            return $actorEmployee !== null && $currentStep->approver_employee_id === $actorEmployee->id;
-        }
-
-        if ($currentStep->required_role !== null && ! $actor->hasRole($currentStep->required_role)) {
-            return false;
-        }
-
-        if ($currentStep->required_position_level !== null) {
-            return $actorEmployee !== null && $actorEmployee->position->level >= $currentStep->required_position_level;
-        }
-
-        return $currentStep->required_role !== null;
     }
 
     /**
