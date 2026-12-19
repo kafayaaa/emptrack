@@ -17,6 +17,11 @@ use Laravel\Sanctum\PersonalAccessToken;
 class AuthController extends Controller
 {
     /**
+     * Precomputed bcrypt (cost 12) dummy hash used to keep failed login timing uniform.
+     */
+    private const DUMMY_PASSWORD_HASH = '$2y$12$oy1enFuYqzuoaMb1CE/Pxu1kbB/hzCavDGfPq8ShrUr8NcTv4lpUG';
+
+    /**
      * Authenticate user and issue a Sanctum Bearer token.
      *
      * @throws AuthenticationException
@@ -31,7 +36,12 @@ class AuthController extends Controller
             ->where('email', $email)
             ->first();
 
-        if (! $user instanceof User || ! Hash::check($password, $user->password)) {
+        $passwordMatches = Hash::check(
+            $password,
+            $user instanceof User ? $user->password : self::DUMMY_PASSWORD_HASH,
+        );
+
+        if (! $user instanceof User || ! $passwordMatches) {
             throw new AuthenticationException('Invalid email or password.');
         }
 

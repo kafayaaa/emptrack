@@ -209,3 +209,24 @@ test('super admin can update a user role and validation rejects invalid roles', 
         ->assertJsonPath('error.code', 'VALIDATION_ERROR')
         ->assertJsonStructure(['error' => ['details' => ['role']]]);
 });
+
+test('creating user enforces password complexity and max length of 128 characters', function (string $invalidPassword) {
+    $superAdmin = User::factory()->create();
+    $superAdmin->assignRole(RoleName::SuperAdmin->value);
+    Sanctum::actingAs($superAdmin);
+
+    $this->postJson('/api/v1/users', [
+        'name' => 'Weak Password User',
+        'email' => 'weakpass@emptrack.test',
+        'password' => $invalidPassword,
+        'role' => RoleName::Employee->value,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+        ->assertJsonStructure(['error' => ['details' => ['password']]]);
+})->with([
+    'all lowercase' => ['lowercaseonly'],
+    'missing symbol' => ['StrongPass123'],
+    'missing number' => ['StrongPass!@#'],
+    'exceeds max length' => ['Aa1!'.str_repeat('x', 125)],
+]);
