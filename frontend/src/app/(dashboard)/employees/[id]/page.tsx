@@ -3,8 +3,10 @@ import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 import { EmployeeDetailContainer } from "@/features/employees"
 import { getEmployeeByIdServer } from "@/features/employees/api/employees.server"
+import { getCurrentUserServer } from "@/features/auth/api/auth.server"
+import { AccessDeniedCard } from "@/components/shared/access-denied-card"
 import { buildLoginUrl } from "@/lib/auth-cookie"
-import { ServerAuthError } from "@/lib/auth-server"
+import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
 
 interface EmployeeDetailPageProps {
   params: Promise<{ id: string }>
@@ -23,6 +25,16 @@ export async function generateMetadata({ params }: EmployeeDetailPageProps): Pro
           redirect: `/employees/${encodeURIComponent(id)}`,
         }),
       )
+    }
+    if (error instanceof ServerUpstreamError && error.status === 403) {
+      return {
+        title: "Akses Ditolak",
+        description: "Anda tidak memiliki izin untuk melihat data karyawan ini.",
+        robots: {
+          index: false,
+          follow: false,
+        },
+      }
     }
     throw error
   }
@@ -76,6 +88,21 @@ export default async function EmployeeDetailPage({ params }: EmployeeDetailPageP
           reason: error.reason,
           redirect: `/employees/${encodeURIComponent(id)}`,
         }),
+      )
+    }
+    if (error instanceof ServerUpstreamError && error.status === 403) {
+      const currentUser = await getCurrentUserServer().catch(() => null)
+      const selfHref = currentUser?.employeeId
+        ? `/employees/${encodeURIComponent(currentUser.employeeId)}`
+        : "/dashboard"
+      return (
+        <AccessDeniedCard
+          data-testid="employee-detail-forbidden"
+          title="Akses Data Karyawan Ditolak"
+          description="Anda hanya memiliki izin untuk melihat profil data karyawan Anda sendiri."
+          backHref={selfHref}
+          backLabel={currentUser?.employeeId ? "Lihat Data Saya" : "Kembali ke Dashboard"}
+        />
       )
     }
     throw error
