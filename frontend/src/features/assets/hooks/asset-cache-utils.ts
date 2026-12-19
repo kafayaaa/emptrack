@@ -1,11 +1,63 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query"
 import { assetKeys } from "../api/asset-keys"
-import type { AssetListResponse } from "../schema/asset.schema"
+import type { Asset, AssetListResponse } from "../schema/asset.schema"
 
 export type AssetListSnapshot = Array<[QueryKey, AssetListResponse | undefined]>
+export type AssetDetailSnapshot = Array<[string, Asset | undefined]>
 
 export interface AssetListsCacheSnapshot {
   previousLists?: AssetListSnapshot
+  previousDetails?: AssetDetailSnapshot
+}
+
+/**
+ * Mengambil snapshot cache dari detail aset tertentu sebelum penghapusan optimistik.
+ */
+export function snapshotAssetDetails(queryClient: QueryClient, ids: string[]): AssetDetailSnapshot {
+  return ids.map((id) => [id, queryClient.getQueryData<Asset>(assetKeys.detail(id))])
+}
+
+/**
+ * Memulihkan cache detail hanya untuk ID aset yang gagal dihapus.
+ */
+export function rollbackAssetDetails(
+  queryClient: QueryClient,
+  snapshot?: AssetDetailSnapshot,
+  failedIds?: string[],
+): void {
+  if (!snapshot?.length) return
+  const failedSet = failedIds ? new Set(failedIds) : null
+
+  for (const [id, data] of snapshot) {
+    if (failedSet && !failedSet.has(id)) continue
+    if (data !== undefined) {
+      queryClient.setQueryData(assetKeys.detail(id), data)
+    }
+  }
+}
+
+/**
+ * Menentukan apakah queryKey list aset adalah halaman pertama tanpa filter/sort aktif
+ * sehingga aman untuk optimistic prepend pada mutasi Create.
+ */
+export function isUnfilteredFirstPageAssetQuery(queryKey: QueryKey): boolean {
+  const params = queryKey[2]
+  if (params === undefined || params === null) return true
+  if (typeof params !== "object") return false
+
+  const record = params as Record<string, unknown>
+  if (record.page !== undefined && Number(record.page) !== 1) {
+    return false
+  }
+
+  return (
+    !record.search &&
+    !record.category &&
+    !record.status &&
+    !record.assignedToId &&
+    !record.isAssigned &&
+    !record.sortBy
+  )
 }
 
 /**

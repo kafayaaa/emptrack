@@ -13,6 +13,8 @@ import {
 } from "./use-bulk-delete-employees"
 import * as apiModule from "../api/employees.api"
 import { employeeKeys } from "../api/employees.api"
+import { assetKeys } from "@/features/assets/api/asset-keys"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { EmployeeListResponse } from "../schema/employee.schema"
 import type { Employee } from "../types"
 
@@ -55,10 +57,11 @@ vi.mock("sonner", () => ({
   },
 }))
 
-describe("useBulkDeleteEmployees (EMPTRACK-78)", () => {
+describe("useBulkDeleteEmployees (atomic - EMPTRACK-193)", () => {
   const mockCancelQueries = vi.fn().mockResolvedValue(undefined)
   const mockInvalidateQueries = vi.fn().mockResolvedValue(undefined)
   const mockRemoveQueries = vi.fn()
+  const mockGetQueryData = vi.fn()
   const mockGetQueriesData = vi.fn()
   const mockSetQueryData = vi.fn()
   const mockSetQueriesData = vi.fn()
@@ -66,7 +69,7 @@ describe("useBulkDeleteEmployees (EMPTRACK-78)", () => {
   const mockMutateAsync = vi.fn()
 
   const dummyEmployee1: Employee = {
-    id: "emp-1",
+    id: "1",
     employeeNumber: "EMP-001",
     fullName: "Budi Santoso",
     email: "budi@test.com",
@@ -81,7 +84,7 @@ describe("useBulkDeleteEmployees (EMPTRACK-78)", () => {
   }
 
   const dummyEmployee2: Employee = {
-    id: "emp-2",
+    id: "2",
     employeeNumber: "EMP-002",
     fullName: "Siti Rahma",
     email: "siti@test.com",
@@ -96,7 +99,7 @@ describe("useBulkDeleteEmployees (EMPTRACK-78)", () => {
   }
 
   const dummyEmployee3: Employee = {
-    id: "emp-3",
+    id: "3",
     employeeNumber: "EMP-003",
     fullName: "Doni Pratama",
     email: "doni@test.com",
@@ -112,27 +115,12 @@ describe("useBulkDeleteEmployees (EMPTRACK-78)", () => {
 
   const dummyListResponse: EmployeeListResponse = {
     data: [dummyEmployee1, dummyEmployee2, dummyEmployee3],
-    meta: {
-      page: 1,
-      pageSize: 10,
-      total: 3,
-      totalPages: 1,
-    },
+    meta: { page: 1, pageSize: 10, total: 3, totalPages: 1 },
   }
 
   const dummyInfiniteListResponse: InfiniteData<EmployeeListResponse> = {
     pageParams: [1],
-    pages: [
-      {
-        data: [dummyEmployee1, dummyEmployee2, dummyEmployee3],
-        meta: {
-          page: 1,
-          pageSize: 10,
-          total: 3,
-          totalPages: 1,
-        },
-      },
-    ],
+    pages: [dummyListResponse],
   }
 
   beforeEach(() => {
@@ -142,6 +130,7 @@ describe("useBulkDeleteEmployees (EMPTRACK-78)", () => {
       cancelQueries: mockCancelQueries,
       invalidateQueries: mockInvalidateQueries,
       removeQueries: mockRemoveQueries,
+      getQueryData: mockGetQueryData,
       getQueriesData: mockGetQueriesData,
       setQueryData: mockSetQueryData,
       setQueriesData: mockSetQueriesData,
@@ -167,63 +156,48 @@ describe("useBulkDeleteEmployees (EMPTRACK-78)", () => {
     expect(typeof hook.resetProgress).toBe("function")
   })
 
-  it("mutationFn executes deletion with progress tracking", async () => {
-    const deleteSpy = vi
-      .spyOn(apiModule, "deleteEmployee")
-      .mockResolvedValue({ success: true, message: "Deleted" })
+  it("mutationFn executes single atomic POST bulk-delete request", async () => {
+    const bulkSpy = vi
+      .spyOn(apiModule, "bulkDeleteEmployees")
+      .mockResolvedValue({ success: true, deletedCount: 2 })
 
     useBulkDeleteEmployees()
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
 
-    const result = await mutationConfig.mutationFn(["emp-1", "emp-2"])
+    const result = await mutationConfig.mutationFn(["1", "2"])
 
-    expect(deleteSpy).toHaveBeenCalledWith("emp-1")
-    expect(deleteSpy).toHaveBeenCalledWith("emp-2")
+    expect(bulkSpy).toHaveBeenCalledTimes(1)
+    expect(bulkSpy).toHaveBeenCalledWith(["1", "2"])
     expect(result).toEqual({
-      successfulIds: ["emp-1", "emp-2"],
+      successfulIds: ["1", "2"],
       failedIds: [],
       total: 2,
+      deletedCount: 2,
     })
 
-    deleteSpy.mockRestore()
+    bulkSpy.mockRestore()
   })
 
-  it("mutationFn tracks failed IDs and handles partial failure", async () => {
-    const deleteSpy = vi
-      .spyOn(apiModule, "deleteEmployee")
-      .mockImplementation(async (id: string) => {
-        if (id === "emp-2") throw new Error("Server error")
-        return { success: true, message: "Deleted" }
-      })
+  it("mutationFn returns empty result without calling API when ids is empty", async () => {
+    const bulkSpy = vi.spyOn(apiModule, "bulkDeleteEmployees")
 
     useBulkDeleteEmployees()
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
 
-    const result = await mutationConfig.mutationFn(["emp-1", "emp-2"])
+    const result = await mutationConfig.mutationFn([])
+    expect(bulkSpy).not.toHaveBeenCalled()
+    expect(result).toEqual({ successfulIds: [], failedIds: [], total: 0, deletedCount: 0 })
 
-    expect(result.successfulIds).toEqual(["emp-1"])
-    expect(result.failedIds).toEqual(["emp-2"])
-    expect(result.total).toBe(2)
-
-    deleteSpy.mockRestore()
+    bulkSpy.mockRestore()
   })
 
-  it("mutationFn throws if all items fail", async () => {
-    const deleteSpy = vi
-      .spyOn(apiModule, "deleteEmployee")
-      .mockRejectedValue(new Error("Network failed"))
+  it("onMutate snapshots lists, infiniteLists, and detail caches before optimistic removal", async () => {
+    mockGetQueryData.mockImplementation((key: QueryKey) => {
+      if (key[2] === "1") return dummyEmployee1
+      if (key[2] === "2") return dummyEmployee2
+      return undefined
+    })
 
-    useBulkDeleteEmployees()
-    const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
-
-    await expect(mutationConfig.mutationFn(["emp-1", "emp-2"])).rejects.toThrow(
-      "Semua proses penghapusan karyawan terpilih mengalami kegagalan.",
-    )
-
-    deleteSpy.mockRestore()
-  })
-
-  it("onMutate optimistically removes deleted IDs and snapshots cache", async () => {
     mockGetQueriesData.mockImplementation(({ queryKey }: { queryKey: QueryKey }) => {
       if (queryKey[0] === "employees" && queryKey[1] === "list") {
         return [[queryKey, dummyListResponse]]
@@ -237,90 +211,49 @@ describe("useBulkDeleteEmployees (EMPTRACK-78)", () => {
     useBulkDeleteEmployees()
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
 
-    const context = (await mutationConfig.onMutate(["emp-1", "emp-2"])) as
-      BulkDeleteMutationContext | undefined
+    const context = await mutationConfig.onMutate(["1", "2"])
 
-    expect(mockCancelQueries).toHaveBeenCalledWith({
-      queryKey: employeeKeys.lists(),
-    })
-    expect(mockCancelQueries).toHaveBeenCalledWith({
-      queryKey: employeeKeys.infiniteLists(),
-    })
-    expect(mockCancelQueries).toHaveBeenCalledWith({
-      queryKey: employeeKeys.detail("emp-1"),
-    })
-    expect(mockCancelQueries).toHaveBeenCalledWith({
-      queryKey: employeeKeys.detail("emp-2"),
-    })
-
-    expect(context?.previousLists).toBeDefined()
-    expect(context?.previousInfiniteLists).toBeDefined()
-
-    // Test optimistic updater for lists
-    const setQueriesDataCalls = mockSetQueriesData.mock.calls
-    const listUpdater = setQueriesDataCalls.find((c) => c[0]?.queryKey?.[1] === "list")?.[1]
-    expect(listUpdater).toBeDefined()
-
-    const updatedList = listUpdater(dummyListResponse)
-    expect(updatedList.data).toHaveLength(1)
-    expect(updatedList.data[0].id).toBe("emp-3")
-    expect(updatedList.meta.total).toBe(1)
-
-    // Test optimistic updater for infinite lists
-    const infiniteUpdater = setQueriesDataCalls.find(
-      (c) => c[0]?.queryKey?.[1] === "infinite-list",
-    )?.[1]
-    expect(infiniteUpdater).toBeDefined()
-
-    const updatedInfinite = infiniteUpdater(dummyInfiniteListResponse)
-    expect(updatedInfinite.pages[0].data).toHaveLength(1)
-    expect(updatedInfinite.pages[0].data[0].id).toBe("emp-3")
-    expect(updatedInfinite.pages[0].meta.total).toBe(1)
+    expect(context.previousLists).toBeDefined()
+    expect(context.previousInfiniteLists).toBeDefined()
+    expect(context.previousDetails).toEqual([
+      ["1", dummyEmployee1],
+      ["2", dummyEmployee2],
+    ])
+    expect(mockRemoveQueries).toHaveBeenCalledWith({ queryKey: employeeKeys.detail("1") })
+    expect(mockRemoveQueries).toHaveBeenCalledWith({ queryKey: employeeKeys.detail("2") })
   })
 
-  it("onSuccess shows toast with count and calls options.onSuccess", () => {
-    const onSuccessOption = vi.fn()
-    useBulkDeleteEmployees({ onSuccess: onSuccessOption })
-    const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
-
-    const result = {
-      successfulIds: ["emp-1", "emp-2"],
-      failedIds: [],
-      total: 2,
-    }
-
-    mutationConfig.onSuccess(result, ["emp-1", "emp-2"], undefined)
-
-    expect(toast.success).toHaveBeenCalledWith(
-      "Karyawan Berhasil Dihapus",
-      expect.objectContaining({
-        description: expect.stringContaining("2 karyawan terpilih"),
-      }),
-    )
-    expect(onSuccessOption).toHaveBeenCalledWith(result)
-  })
-
-  it("onSuccess shows warning toast for partial failure", () => {
+  it("onSuccess rolls back only failedIds for partial failure responses", () => {
     useBulkDeleteEmployees()
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
 
-    const result = {
-      successfulIds: ["emp-1"],
-      failedIds: ["emp-2"],
-      total: 2,
+    const listQueryKey = employeeKeys.list({ page: 1 })
+    const context: BulkDeleteMutationContext = {
+      previousLists: [[listQueryKey, dummyListResponse]],
+      previousInfiniteLists: [],
+      previousDetails: [
+        ["1", dummyEmployee1],
+        ["2", dummyEmployee2],
+      ],
     }
 
-    mutationConfig.onSuccess(result, ["emp-1", "emp-2"], undefined)
-
-    expect(toast.warning).toHaveBeenCalledWith(
-      "Sebagian Karyawan Gagal Dihapus",
-      expect.objectContaining({
-        description: expect.stringContaining("1 berhasil dihapus, 1 gagal"),
-      }),
+    mutationConfig.onSuccess(
+      { successfulIds: ["1"], failedIds: ["2"], total: 2 },
+      ["1", "2"],
+      context,
     )
+
+    expect(mockSetQueryData).toHaveBeenCalledWith(listQueryKey, dummyListResponse)
+    expect(mockSetQueryData).toHaveBeenCalledWith(employeeKeys.detail("2"), dummyEmployee2)
+    expect(mockSetQueryData).not.toHaveBeenCalledWith(employeeKeys.detail("1"), dummyEmployee1)
+    expect(mockSetQueriesData).toHaveBeenCalledWith(
+      { queryKey: employeeKeys.lists() },
+      expect.any(Function),
+    )
+    expect(toast.warning).toHaveBeenCalled()
   })
 
-  it("onError restores previous cache on failure and triggers toast.error", () => {
+  it("onError restores lists and all failed detail cache snapshots", () => {
     const onErrorOption = vi.fn()
     useBulkDeleteEmployees({ onError: onErrorOption })
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
@@ -329,34 +262,36 @@ describe("useBulkDeleteEmployees (EMPTRACK-78)", () => {
     const context: BulkDeleteMutationContext = {
       previousLists: [[listQueryKey, dummyListResponse]],
       previousInfiniteLists: [],
+      previousDetails: [
+        ["1", dummyEmployee1],
+        ["2", dummyEmployee2],
+      ],
     }
 
-    const testError = new Error("Failed to delete")
-    mutationConfig.onError(testError, ["emp-1"], context)
+    const testError = new Error("Conflict")
+    mutationConfig.onError(testError, ["1", "2"], context)
 
     expect(mockSetQueryData).toHaveBeenCalledWith(listQueryKey, dummyListResponse)
+    expect(mockSetQueryData).toHaveBeenCalledWith(employeeKeys.detail("1"), dummyEmployee1)
+    expect(mockSetQueryData).toHaveBeenCalledWith(employeeKeys.detail("2"), dummyEmployee2)
     expect(toast.error).toHaveBeenCalledWith(
-      "Gagal Menghapus Karyawan",
-      expect.objectContaining({
-        description: "Failed to delete",
-      }),
+      "Gagal Mengarsipkan Karyawan",
+      expect.objectContaining({ description: "Conflict" }),
     )
     expect(onErrorOption).toHaveBeenCalledWith(testError)
   })
 
-  it("onSettled invalidates lists and infiniteLists queries", async () => {
+  it("onSettled invalidates employees lists, assetKeys, and dashboard summary", async () => {
     const onSettledOption = vi.fn()
     useBulkDeleteEmployees({ onSettled: onSettledOption })
     const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as unknown as TestMutationConfig
 
-    await mutationConfig.onSettled(undefined, null, ["emp-1"], undefined)
+    await mutationConfig.onSettled(undefined, null, ["1"], undefined)
 
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: employeeKeys.lists(),
-    })
-    expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: employeeKeys.infiniteLists(),
-    })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: employeeKeys.lists() })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: employeeKeys.infiniteLists() })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: assetKeys.all })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: dashboardKeys.summary() })
     expect(onSettledOption).toHaveBeenCalled()
   })
 })

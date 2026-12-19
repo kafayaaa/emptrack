@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { updateAsset, assetKeys } from "../api"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { AssetFormValues } from "../schema/asset-form.schema"
 import type { Asset, AssetListResponse } from "../types"
 
@@ -15,6 +16,11 @@ export interface UseUpdateAssetOptions {
   onSuccess?: (data: Asset) => void
   onError?: (error: Error, context?: UpdateAssetMutationContext) => void
   onSettled?: (data: Asset | undefined, error: Error | null) => void
+  /**
+   * Nonaktifkan toast error default di hook saat form pemanggil menangani error sendiri
+   * (mis. mapping 422/409 ke field RHF tanpa toast ganda).
+   */
+  suppressErrorToast?: boolean
 }
 
 /**
@@ -39,11 +45,21 @@ export function useUpdateAsset(id: string, options?: UseUpdateAssetOptions) {
         queryKey: assetKeys.lists(),
       })
 
+      const isClearingAssignment =
+        (newValues.status !== undefined && newValues.status !== "assigned") ||
+        newValues.assignedToId === null ||
+        newValues.assignedToId === ""
+
+      const optimisticPatch: Partial<Asset> = {
+        ...newValues,
+        ...(isClearingAssignment ? { assignedToId: null, assignedAt: null, assignedTo: null } : {}),
+      }
+
       // 3. Optimistic update detail
       if (previousAsset) {
         queryClient.setQueryData<Asset>(assetKeys.detail(id), {
           ...previousAsset,
-          ...newValues,
+          ...optimisticPatch,
         })
       }
 
@@ -52,7 +68,7 @@ export function useUpdateAsset(id: string, options?: UseUpdateAssetOptions) {
         if (!old?.data) return old
         return {
           ...old,
-          data: old.data.map((ast) => (ast.id === id ? { ...ast, ...newValues } : ast)),
+          data: old.data.map((ast) => (ast.id === id ? { ...ast, ...optimisticPatch } : ast)),
         }
       })
 
@@ -74,9 +90,11 @@ export function useUpdateAsset(id: string, options?: UseUpdateAssetOptions) {
         })
       }
 
-      toast.error("Gagal memperbarui data aset", {
-        description: error.message || "Perubahan dibatalkan karena kesalahan sistem.",
-      })
+      if (!options?.suppressErrorToast) {
+        toast.error("Gagal memperbarui data aset", {
+          description: error.message || "Perubahan dibatalkan karena kesalahan sistem.",
+        })
+      }
 
       options?.onError?.(error, context)
     },
@@ -89,6 +107,7 @@ export function useUpdateAsset(id: string, options?: UseUpdateAssetOptions) {
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: assetKeys.detail(id) }),
         queryClient.invalidateQueries({ queryKey: assetKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.summary() }),
       ])
       options?.onSettled?.(data, error)
     },

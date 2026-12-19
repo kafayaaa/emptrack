@@ -4,9 +4,12 @@ import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { createEmployee, employeeKeys } from "../api/employees.api"
+import { assetKeys } from "@/features/assets/api/asset-keys"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { EmployeeFormValues } from "../schema/employee-form.schema"
 import type { EmployeeListResponse } from "../schema/employee.schema"
 import type { Employee } from "../types"
+import { isUnfilteredFirstPageEmployeeQuery } from "./employee-cache-utils"
 
 export interface UseCreateEmployeeOptions {
   onSuccess?: (data: Employee) => void
@@ -16,6 +19,11 @@ export interface UseCreateEmployeeOptions {
    * Default: false (tetap di halaman dan menampilkan tombol aksi "Lihat Profil" di Toast).
    */
   redirectToDetail?: boolean
+  /**
+   * Nonaktifkan toast error default di hook saat form pemanggil menangani error sendiri
+   * (mis. mapping 422/409 ke field RHF tanpa toast ganda).
+   */
+  suppressErrorToast?: boolean
 }
 
 /**
@@ -33,71 +41,68 @@ export function useCreateEmployee(options?: UseCreateEmployeeOptions) {
       // 1. Cache priming: simpan detail karyawan baru ke cache agar navigasi instan
       queryClient.setQueryData(employeeKeys.detail(newEmployee.id), newEmployee)
 
-      // 2. Instantly update paginated lists cache
-      queryClient.setQueriesData<EmployeeListResponse>(
-        { queryKey: employeeKeys.lists() },
-        (old) => {
-          if (!old?.data) return old
-          const hasItem = old.data.some((emp) => emp.id === newEmployee.id)
-          if (hasItem) return old
-          const nextTotal = old.meta.total + 1
-          return {
-            ...old,
-            data: [newEmployee, ...old.data],
-            meta: {
-              ...old.meta,
-              total: nextTotal,
-              totalPages: Math.ceil(nextTotal / old.meta.pageSize),
-            },
-          }
-        },
-      )
+      // 2. Optimistic prepend hanya ke query list halaman 1 tanpa filter/sort aktif
+      for (const [queryKey, old] of queryClient.getQueriesData<EmployeeListResponse>({
+        queryKey: employeeKeys.lists(),
+      })) {
+        if (!old?.data || !isUnfilteredFirstPageEmployeeQuery(queryKey)) continue
+        if (old.data.some((emp) => emp.id === newEmployee.id)) continue
+        const nextTotal = old.meta.total + 1
+        queryClient.setQueryData<EmployeeListResponse>(queryKey, {
+          ...old,
+          data: [newEmployee, ...old.data].slice(0, old.meta.pageSize),
+          meta: {
+            ...old.meta,
+            total: nextTotal,
+            totalPages: Math.ceil(nextTotal / old.meta.pageSize),
+          },
+        })
+      }
 
-      // 3. Instantly update infinite lists cache
-      queryClient.setQueriesData<InfiniteData<EmployeeListResponse>>(
-        { queryKey: employeeKeys.infiniteLists() },
-        (old) => {
-          if (!old?.pages?.length) return old
-          const firstPage = old.pages[0]
-          const hasItem = old.pages.some((page) =>
-            page.data.some((emp) => emp.id === newEmployee.id),
-          )
-          if (hasItem) return old
-          const baseTotal = firstPage.meta.total ?? 0
-          const nextTotal = baseTotal + 1
-          return {
-            ...old,
-            pages: old.pages.map((page, idx) => {
-              if (idx === 0) {
-                return {
-                  ...page,
-                  data: [newEmployee, ...page.data],
-                  meta: {
-                    ...page.meta,
-                    total: nextTotal,
-                    totalPages: Math.ceil(nextTotal / page.meta.pageSize),
-                  },
-                }
-              }
+      // 3. Optimistic prepend hanya ke infinite list tanpa filter/sort aktif
+      for (const [queryKey, old] of queryClient.getQueriesData<InfiniteData<EmployeeListResponse>>({
+        queryKey: employeeKeys.infiniteLists(),
+      })) {
+        if (!old?.pages?.length || !isUnfilteredFirstPageEmployeeQuery(queryKey)) continue
+        const firstPage = old.pages[0]
+        const hasItem = old.pages.some((page) => page.data.some((emp) => emp.id === newEmployee.id))
+        if (hasItem) continue
+        const baseTotal = firstPage.meta.total ?? 0
+        const nextTotal = baseTotal + 1
+        queryClient.setQueryData<InfiniteData<EmployeeListResponse>>(queryKey, {
+          ...old,
+          pages: old.pages.map((page, idx) => {
+            if (idx === 0) {
               return {
                 ...page,
+                data: [newEmployee, ...page.data].slice(0, page.meta.pageSize),
                 meta: {
                   ...page.meta,
                   total: nextTotal,
                   totalPages: Math.ceil(nextTotal / page.meta.pageSize),
                 },
               }
-            }),
-          }
-        },
-      )
+            }
+            return {
+              ...page,
+              meta: {
+                ...page.meta,
+                total: nextTotal,
+                totalPages: Math.ceil(nextTotal / page.meta.pageSize),
+              },
+            }
+          }),
+        })
+      }
 
-      // 4. Invalidate seluruh query list (paginated & infinite) agar tabel me-refetch otomatis
+      // 4. Invalidate seluruh query list, aset terkait, dan ringkasan dashboard
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: employeeKeys.lists() }),
         queryClient.invalidateQueries({
           queryKey: employeeKeys.infiniteLists(),
         }),
+        queryClient.invalidateQueries({ queryKey: assetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.summary() }),
       ])
 
       // 3. Notifikasi Toast interaktif dengan tombol navigasi
@@ -117,12 +122,14 @@ export function useCreateEmployee(options?: UseCreateEmployeeOptions) {
       options?.onSuccess?.(newEmployee)
     },
     onError: (error) => {
-      toast.error("Gagal Menambahkan Karyawan", {
-        description:
-          error instanceof Error
-            ? error.message
-            : "Terjadi kesalahan pada sistem saat menyimpan data.",
-      })
+      if (!options?.suppressErrorToast) {
+        toast.error("Gagal Menambahkan Karyawan", {
+          description:
+            error instanceof Error
+              ? error.message
+              : "Terjadi kesalahan pada sistem saat menyimpan data.",
+        })
+      }
 
       options?.onError?.(error instanceof Error ? error : new Error(String(error)))
     },

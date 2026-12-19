@@ -9,6 +9,8 @@ import { toast } from "sonner"
 import { useDeleteEmployee, type DeleteEmployeeMutationContext } from "./use-delete-employee"
 import * as apiModule from "../api/employees.api"
 import { employeeKeys } from "../api/employees.api"
+import { assetKeys } from "@/features/assets/api/asset-keys"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { Employee } from "../types"
 import type { EmployeeListResponse } from "../schema/employee.schema"
 
@@ -390,6 +392,12 @@ describe("useDeleteEmployee (Optimistic Deletion & Invalidation - EMPTRACK-75)",
       })
       expect(mockInvalidateQueries).toHaveBeenCalledWith({
         queryKey: employeeKeys.infiniteLists(),
+      })
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({
+        queryKey: assetKeys.all,
+      })
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({
+        queryKey: dashboardKeys.summary(),
       })
 
       expect(onSettledCallback).toHaveBeenCalledWith(dummyResponse, null, "emp-101", undefined)

@@ -4,7 +4,8 @@ import { toast } from "sonner"
 import { useCreateAsset } from "./use-create-asset"
 import * as apiModule from "../api/assets.api"
 import { assetKeys } from "../api/asset-keys"
-import type { Asset } from "../types"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
+import type { Asset, AssetListResponse } from "../types"
 import type { AssetFormValues } from "../schema/asset-form.schema"
 
 const mockPush = vi.fn()
@@ -33,6 +34,7 @@ vi.mock("sonner", () => ({
 
 describe("useCreateAsset hook (EMPTRACK-91)", () => {
   const mockInvalidateQueries = vi.fn().mockResolvedValue(undefined)
+  const mockGetQueriesData = vi.fn().mockReturnValue([])
   const mockSetQueryData = vi.fn()
   const mockSetQueriesData = vi.fn()
   const mockMutate = vi.fn()
@@ -55,6 +57,7 @@ describe("useCreateAsset hook (EMPTRACK-91)", () => {
     vi.clearAllMocks()
     vi.mocked(useQueryClient).mockReturnValue({
       invalidateQueries: mockInvalidateQueries,
+      getQueriesData: mockGetQueriesData,
       setQueryData: mockSetQueryData,
       setQueriesData: mockSetQueriesData,
     } as unknown as ReturnType<typeof useQueryClient>)
@@ -94,7 +97,25 @@ describe("useCreateAsset hook (EMPTRACK-91)", () => {
     expect(spyCreate).toHaveBeenCalledWith(formValues)
   })
 
-  it("menjalankan onSuccess callback dengan cache priming dan query invalidation", async () => {
+  it("menjalankan onSuccess dengan cache priming, prepend hanya ke page 1 tanpa filter, dan invalidasi dashboard", async () => {
+    const unfilteredPage1Key = assetKeys.list({ page: 1, pageSize: 2 })
+    const page2Key = assetKeys.list({ page: 2, pageSize: 2 })
+    const filteredKey = assetKeys.list({ page: 1, pageSize: 2, status: "maintenance" })
+
+    const sampleList: AssetListResponse = {
+      data: [
+        { ...dummyCreatedAsset, id: "ast-1" },
+        { ...dummyCreatedAsset, id: "ast-2" },
+      ],
+      meta: { page: 1, pageSize: 2, total: 2, totalPages: 1 },
+    }
+
+    mockGetQueriesData.mockReturnValue([
+      [unfilteredPage1Key, sampleList],
+      [page2Key, { ...sampleList, meta: { page: 2, pageSize: 2, total: 4, totalPages: 2 } }],
+      [filteredKey, sampleList],
+    ])
+
     const customOnSuccess = vi.fn()
     useCreateAsset({ onSuccess: customOnSuccess })
 
@@ -109,15 +130,23 @@ describe("useCreateAsset hook (EMPTRACK-91)", () => {
       dummyCreatedAsset,
     )
 
-    // 2. Set queries data for lists
-    expect(mockSetQueriesData).toHaveBeenCalledWith(
-      { queryKey: assetKeys.lists() },
-      expect.any(Function),
+    // 2. Hanya prepend ke page 1 tanpa filter/sort
+    expect(mockSetQueryData).toHaveBeenCalledWith(
+      unfilteredPage1Key,
+      expect.objectContaining({
+        data: [dummyCreatedAsset, sampleList.data[0]],
+        meta: expect.objectContaining({ total: 3, totalPages: 2 }),
+      }),
     )
+    expect(mockSetQueryData).not.toHaveBeenCalledWith(page2Key, expect.anything())
+    expect(mockSetQueryData).not.toHaveBeenCalledWith(filteredKey, expect.anything())
 
-    // 3. Invalidate query list
+    // 3. Invalidate query list dan dashboard summary
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
       queryKey: assetKeys.lists(),
+    })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: dashboardKeys.summary(),
     })
 
     // 4. Sonner toast success
@@ -145,6 +174,20 @@ describe("useCreateAsset hook (EMPTRACK-91)", () => {
     expect(toast.error).toHaveBeenCalledWith("Gagal menambahkan aset baru", {
       description: "Koneksi gagal ke server",
     })
+    expect(customOnError).toHaveBeenCalledWith(testError)
+  })
+
+  it("menekan toast error ketika suppressErrorToast bernilai true", () => {
+    const customOnError = vi.fn()
+    useCreateAsset({ onError: customOnError, suppressErrorToast: true })
+
+    const options = vi.mocked(useMutation).mock.calls[0][0]
+    const testError = new Error("Validasi gagal")
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(options as any).onError(testError)
+
+    expect(toast.error).not.toHaveBeenCalled()
     expect(customOnError).toHaveBeenCalledWith(testError)
   })
 })

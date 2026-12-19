@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { useUpdateAsset } from "./use-update-asset"
 import * as apiModule from "../api/assets.api"
 import { assetKeys } from "../api/asset-keys"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { Asset } from "../types"
 
 vi.mock("@tanstack/react-query", async (importOriginal) => {
@@ -100,6 +101,51 @@ describe("useUpdateAsset hook (EMPTRACK-91)", () => {
     expect(context.previousAsset).toEqual(dummyAsset)
   })
 
+  it("membersihkan assignedTo, assignedToId, dan assignedAt secara optimistik saat status berubah dari assigned", async () => {
+    const assignedAsset: Asset = {
+      ...dummyAsset,
+      status: "assigned",
+      assignedToId: "10",
+      assignedAt: "2024-02-01",
+      assignedTo: {
+        id: "10",
+        employeeNumber: "EMP-00010",
+        fullName: "Rina Sari",
+        department: "Engineering",
+        email: "rina@emptrack.test",
+      },
+    }
+
+    mockGetQueryData.mockReturnValue(assignedAsset)
+    mockGetQueriesData.mockReturnValue([])
+
+    useUpdateAsset("ast-42")
+    const options = vi.mocked(useMutation).mock.calls[0][0]
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await (options as any).onMutate({ status: "maintenance" })
+
+    expect(mockSetQueryData).toHaveBeenCalledWith(assetKeys.detail("ast-42"), {
+      ...assignedAsset,
+      status: "maintenance",
+      assignedToId: null,
+      assignedAt: null,
+      assignedTo: null,
+    })
+
+    const listUpdater = mockSetQueriesData.mock.calls[0]?.[1] as (old: {
+      data: Asset[]
+      meta: { page: number; pageSize: number; total: number; totalPages: number }
+    }) => { data: Asset[] }
+    const updatedList = listUpdater({
+      data: [assignedAsset],
+      meta: { page: 1, pageSize: 10, total: 1, totalPages: 1 },
+    })
+    expect(updatedList.data[0].assignedTo).toBeNull()
+    expect(updatedList.data[0].assignedToId).toBeNull()
+    expect(updatedList.data[0].assignedAt).toBeNull()
+  })
+
   it("melakukan rollback saat onError terjadi", () => {
     useUpdateAsset("ast-42")
     const options = vi.mocked(useMutation).mock.calls[0][0]
@@ -149,6 +195,20 @@ describe("useUpdateAsset hook (EMPTRACK-91)", () => {
     ;(options as any).onSettled(dummyAsset, null)
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: assetKeys.detail("ast-42") })
     expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: assetKeys.lists() })
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: dashboardKeys.summary() })
     expect(customOnSettled).toHaveBeenCalledWith(dummyAsset, null)
+  })
+
+  it("menekan toast error ketika suppressErrorToast bernilai true", () => {
+    const customOnError = vi.fn()
+    useUpdateAsset("ast-42", { onError: customOnError, suppressErrorToast: true })
+    const options = vi.mocked(useMutation).mock.calls[0][0]
+    const err = new Error("Conflict")
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(options as any).onError(err, {}, undefined)
+
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(customOnError).toHaveBeenCalledWith(err, undefined)
   })
 })

@@ -4,6 +4,8 @@ import { toast } from "sonner"
 import { useUpdateEmployee } from "./use-update-employee"
 import * as apiModule from "../api/employees.api"
 import { employeeKeys } from "../api/employees.api"
+import { assetKeys } from "@/features/assets/api/asset-keys"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { Employee } from "../types"
 import type { EmployeeListResponse } from "../schema/employee.schema"
 import type { EmployeeFormValues } from "../schema/employee-form.schema"
@@ -313,6 +315,21 @@ describe("useUpdateEmployee (Optimistic Update - EMPTRACK-68)", () => {
 
       expect(onErrorCallback).toHaveBeenCalledWith(testError, mockContext)
     })
+
+    it("menekan toast error ketika suppressErrorToast bernilai true", () => {
+      const onErrorCallback = vi.fn()
+      useUpdateEmployee("emp-42", { onError: onErrorCallback, suppressErrorToast: true })
+
+      const mutationConfig = vi.mocked(useMutation).mock.calls[0][0] as {
+        onError: (error: Error, values: EmployeeFormValues, context?: unknown) => void
+      }
+
+      const testError = new Error("Validation failed")
+      mutationConfig.onError(testError, dummyFormValues, undefined)
+
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(onErrorCallback).toHaveBeenCalledWith(testError, undefined)
+    })
   })
 
   describe("onSuccess", () => {
@@ -361,6 +378,12 @@ describe("useUpdateEmployee (Optimistic Update - EMPTRACK-68)", () => {
       })
       expect(mockInvalidateQueries).toHaveBeenCalledWith({
         queryKey: employeeKeys.infiniteLists(),
+      })
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({
+        queryKey: assetKeys.all,
+      })
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({
+        queryKey: dashboardKeys.summary(),
       })
 
       expect(onSettledCallback).toHaveBeenCalledWith(dummyUpdatedEmployee, null)

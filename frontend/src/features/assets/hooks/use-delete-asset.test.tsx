@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { useDeleteAsset, type DeleteAssetMutationContext } from "./use-delete-asset"
 import * as apiModule from "../api/assets.api"
 import { assetKeys } from "../api/assets.api"
+import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { Asset } from "../types"
 
 const mockPush = vi.fn()
@@ -221,6 +222,9 @@ describe("useDeleteAsset (EMPTRACK-93)", () => {
 
       expect(mockInvalidateQueries).toHaveBeenCalledWith({
         queryKey: assetKeys.lists(),
+      })
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({
+        queryKey: dashboardKeys.summary(),
       })
       expect(onSettledMock).toHaveBeenCalledWith(null, "ast-1", undefined)
     })
