@@ -9,42 +9,106 @@ use App\Listeners\InvalidateDashboardCacheOnEmployeeMutation;
 use App\Models\Asset;
 use App\Models\Department;
 use App\Models\Employee;
+use App\Models\User;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
 
 class GetDashboardSummaryAction
 {
     public const CACHE_TTL_SECONDS = 300;
 
     /**
-     * Retrieve aggregated employee and asset dashboard KPIs using SQL aggregates and Redis cache.
+     * Retrieve aggregated employee and asset dashboard KPIs using SQL aggregates,
+     * serving the global Redis cache only for full-visibility callers.
      *
      * @return array<string, mixed>
      */
-    public function execute(): array
+    public function execute(?User $actor = null): array
     {
-        /** @var array<string, mixed> $summary */
-        $summary = Cache::remember(
-            InvalidateDashboardCacheOnEmployeeMutation::DASHBOARD_SUMMARY_CACHE_KEY,
-            self::CACHE_TTL_SECONDS,
-            fn (): array => [
-                'employees' => $this->buildEmployeeMetrics(),
-                'assets' => $this->buildAssetMetrics(),
-                'recentAssets' => $this->fetchRecentAssets(),
-            ],
-        );
+        $isEmployeeSelfScoped = $actor instanceof User && $actor->isEmployeeSelfScoped();
+        $canViewEmployees = ! $actor instanceof User || Gate::forUser($actor)->allows('employees.view');
+        $canViewAssets = ! $actor instanceof User || Gate::forUser($actor)->allows('assets.view');
 
-        return $summary;
+        if (! $isEmployeeSelfScoped && $canViewEmployees && $canViewAssets) {
+            /** @var array<string, mixed> $summary */
+            $summary = Cache::remember(
+                InvalidateDashboardCacheOnEmployeeMutation::DASHBOARD_SUMMARY_CACHE_KEY,
+                self::CACHE_TTL_SECONDS,
+                fn (): array => [
+                    'employees' => $this->buildEmployeeMetrics(),
+                    'assets' => $this->buildAssetMetrics(),
+                    'recentAssets' => $this->fetchRecentAssets(),
+                ],
+            );
+
+            return $summary;
+        }
+
+        $employeeId = $isEmployeeSelfScoped ? $actor->resolveEmployeeId() : null;
+
+        return [
+            'employees' => $canViewEmployees
+                ? $this->buildEmployeeMetrics($isEmployeeSelfScoped ? $actor->id : null)
+                : $this->emptyEmployeeMetrics(),
+            'assets' => $canViewAssets && (! $isEmployeeSelfScoped || $employeeId !== null)
+                ? $this->buildAssetMetrics($employeeId, $isEmployeeSelfScoped)
+                : $this->emptyAssetMetrics(),
+            'recentAssets' => $canViewAssets && (! $isEmployeeSelfScoped || $employeeId !== null)
+                ? $this->fetchRecentAssets($employeeId, $isEmployeeSelfScoped)
+                : [],
+        ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function buildEmployeeMetrics(): array
+    private function emptyEmployeeMetrics(): array
     {
-        $statusCounts = Employee::query()
+        return [
+            'total' => 0,
+            'active' => 0,
+            'onLeave' => 0,
+            'inactive' => 0,
+            'departments' => [],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function emptyAssetMetrics(): array
+    {
+        return [
+            'total' => 0,
+            'assigned' => 0,
+            'available' => 0,
+            'maintenance' => 0,
+            'retired' => 0,
+            'allocationRate' => 0,
+            'totalValue' => 0,
+            'categories' => array_map(static fn (AssetCategory $category): array => [
+                'category' => $category->value,
+                'count' => 0,
+                'percentage' => 0,
+            ], AssetCategory::cases()),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildEmployeeMetrics(?int $scopedUserId = null): array
+    {
+        $statusQuery = Employee::query()
             ->toBase()
-            ->whereNull('deleted_at')
+            ->whereNull('deleted_at');
+
+        if ($scopedUserId !== null) {
+            $statusQuery->where('user_id', $scopedUserId);
+        }
+
+        $statusCounts = $statusQuery
             ->selectRaw('status, COUNT(*) as aggregate')
             ->groupBy('status')
             ->pluck('aggregate', 'status');
@@ -54,12 +118,22 @@ class GetDashboardSummaryAction
         $inactive = (int) ($statusCounts[EmployeeStatus::Inactive->value] ?? 0);
         $total = $active + $onLeave + $inactive;
 
-        $departments = Department::query()
-            ->toBase()
-            ->leftJoin('employees', function (JoinClause $join): void {
+        $departmentsQuery = Department::query()->toBase();
+
+        if ($scopedUserId !== null) {
+            $departmentsQuery->join('employees', function (JoinClause $join) use ($scopedUserId): void {
+                $join->on('departments.id', '=', 'employees.department_id')
+                    ->whereNull('employees.deleted_at')
+                    ->where('employees.user_id', '=', $scopedUserId);
+            });
+        } else {
+            $departmentsQuery->leftJoin('employees', function (JoinClause $join): void {
                 $join->on('departments.id', '=', 'employees.department_id')
                     ->whereNull('employees.deleted_at');
-            })
+            });
+        }
+
+        $departments = $departmentsQuery
             ->select('departments.name')
             ->selectRaw('COUNT(employees.id) as aggregate')
             ->groupBy('departments.id', 'departments.name')
@@ -91,11 +165,17 @@ class GetDashboardSummaryAction
     /**
      * @return array<string, mixed>
      */
-    private function buildAssetMetrics(): array
+    private function buildAssetMetrics(?int $scopedEmployeeId = null, bool $maskFinancials = false): array
     {
-        $statusRows = Asset::query()
+        $statusQuery = Asset::query()
             ->toBase()
-            ->whereNull('deleted_at')
+            ->whereNull('deleted_at');
+
+        if ($scopedEmployeeId !== null) {
+            $statusQuery->where('assigned_to_id', $scopedEmployeeId);
+        }
+
+        $statusRows = $statusQuery
             ->selectRaw('status, COUNT(*) as aggregate, COALESCE(SUM(purchase_cost), 0) as total_cost')
             ->groupBy('status')
             ->get()
@@ -108,16 +188,24 @@ class GetDashboardSummaryAction
         $total = $assigned + $available + $maintenance + $retired;
 
         $totalValue = 0;
-        foreach ($statusRows as $row) {
-            /** @var object{total_cost: int|string} $row */
-            $totalValue += (int) $row->total_cost;
+        if (! $maskFinancials) {
+            foreach ($statusRows as $row) {
+                /** @var object{total_cost: int|string} $row */
+                $totalValue += (int) $row->total_cost;
+            }
         }
 
         $allocationRate = $total > 0 ? min(100, round(($assigned / $total) * 100, 1)) : 0;
 
-        $categoryCounts = Asset::query()
+        $categoryQuery = Asset::query()
             ->toBase()
-            ->whereNull('deleted_at')
+            ->whereNull('deleted_at');
+
+        if ($scopedEmployeeId !== null) {
+            $categoryQuery->where('assigned_to_id', $scopedEmployeeId);
+        }
+
+        $categoryCounts = $categoryQuery
             ->selectRaw('category, COUNT(*) as aggregate')
             ->groupBy('category')
             ->pluck('aggregate', 'category');
@@ -147,22 +235,35 @@ class GetDashboardSummaryAction
     /**
      * @return list<array<string, mixed>>
      */
-    private function fetchRecentAssets(): array
+    private function fetchRecentAssets(?int $scopedEmployeeId = null, bool $maskFinancials = false): array
     {
-        return Asset::query()
+        $query = Asset::query()
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(5)
+            ->limit(5);
+
+        if ($scopedEmployeeId !== null) {
+            $query->where('assigned_to_id', $scopedEmployeeId);
+        }
+
+        return $query
             ->get(['id', 'asset_tag', 'name', 'category', 'status', 'purchase_date', 'purchase_cost'])
-            ->map(static fn (Asset $asset): array => [
-                'id' => (string) $asset->id,
-                'assetTag' => $asset->asset_tag,
-                'name' => $asset->name,
-                'category' => $asset->category->value,
-                'status' => $asset->status->value,
-                'purchaseDate' => $asset->purchase_date->toDateString(),
-                'purchaseCost' => $asset->purchase_cost,
-            ])
+            ->map(static function (Asset $asset) use ($maskFinancials): array {
+                $item = [
+                    'id' => (string) $asset->id,
+                    'assetTag' => $asset->asset_tag,
+                    'name' => $asset->name,
+                    'category' => $asset->category->value,
+                    'status' => $asset->status->value,
+                    'purchaseDate' => $asset->purchase_date->toDateString(),
+                ];
+
+                if (! $maskFinancials) {
+                    $item['purchaseCost'] = $asset->purchase_cost;
+                }
+
+                return $item;
+            })
             ->values()
             ->all();
     }

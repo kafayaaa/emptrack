@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\ApprovalRequest;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,6 +19,28 @@ class ApprovalRequestResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $user = $request->user();
+        $maskSensitive = $user instanceof User && $user->isEmployeeSelfScoped();
+        $payloadSnapshot = $this->payload_snapshot;
+
+        if ($maskSensitive) {
+            if (
+                isset($payloadSnapshot['submittedBy'])
+                && is_array($payloadSnapshot['submittedBy'])
+                && (string) ($payloadSnapshot['submittedBy']['id'] ?? '') !== (string) $user->id
+            ) {
+                unset($payloadSnapshot['submittedBy']['email']);
+            }
+
+            if (
+                isset($payloadSnapshot['requester'])
+                && is_array($payloadSnapshot['requester'])
+                && (int) ($payloadSnapshot['requester']['id'] ?? 0) !== $user->resolveEmployeeId()
+            ) {
+                unset($payloadSnapshot['requester']['email']);
+            }
+        }
+
         return [
             'id' => (string) $this->id,
             'requesterEmployeeId' => (string) $this->requester_employee_id,
@@ -25,7 +48,7 @@ class ApprovalRequestResource extends JsonResource
             'targetId' => $this->target_id !== null ? (string) $this->target_id : null,
             'status' => $this->status->value,
             'currentStepOrder' => $this->current_step_order,
-            'payloadSnapshot' => $this->payload_snapshot,
+            'payloadSnapshot' => $payloadSnapshot,
             'submittedAt' => $this->submitted_at?->toISOString(),
             'completedAt' => $this->completed_at?->toISOString(),
             'requester' => $this->whenLoaded('requester', fn (): ?array => $this->requester !== null ? [

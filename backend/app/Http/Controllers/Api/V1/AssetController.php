@@ -37,6 +37,11 @@ class AssetController extends Controller
     {
         Gate::authorize('viewAny', Asset::class);
 
+        /** @var User $actor */
+        $actor = $request->user();
+        $actor->loadMissing('roles:id,name');
+        $isEmployeeSelfScoped = $actor->isEmployeeSelfScoped();
+
         $page = max($request->integer('page', 1), 1);
         $pageSize = min(max($request->integer('pageSize', 20), 1), 100);
 
@@ -44,6 +49,30 @@ class AssetController extends Controller
             'assignedTo:id,employee_number,full_name,department_id,email',
             'assignedTo.department:id,name',
         ]);
+
+        if ($isEmployeeSelfScoped) {
+            $actor->loadMissing('employee:id,user_id');
+            $employeeId = $actor->resolveEmployeeId();
+
+            if ($employeeId !== null) {
+                $baseQuery->where('assets.assigned_to_id', $employeeId);
+            } else {
+                $baseQuery->whereRaw('1 = 0');
+            }
+        }
+
+        $allowedSorts = [
+            AllowedSort::field('assetTag', 'asset_tag'),
+            AllowedSort::field('name'),
+            AllowedSort::field('category'),
+            AllowedSort::field('model'),
+            AllowedSort::field('status'),
+            AllowedSort::field('purchaseDate', 'purchase_date'),
+        ];
+
+        if (! $isEmployeeSelfScoped) {
+            $allowedSorts[] = AllowedSort::field('purchaseCost', 'purchase_cost');
+        }
 
         $assets = QueryBuilder::for($baseQuery, $request)
             ->allowedFilters(
@@ -63,15 +92,7 @@ class AssetController extends Controller
                     });
                 }),
             )
-            ->allowedSorts(
-                AllowedSort::field('assetTag', 'asset_tag'),
-                AllowedSort::field('name'),
-                AllowedSort::field('category'),
-                AllowedSort::field('model'),
-                AllowedSort::field('status'),
-                AllowedSort::field('purchaseDate', 'purchase_date'),
-                AllowedSort::field('purchaseCost', 'purchase_cost'),
-            )
+            ->allowedSorts(...$allowedSorts)
             ->defaultSort('asset_tag')
             ->paginate($pageSize, ['*'], 'page', $page);
 
@@ -136,9 +157,13 @@ class AssetController extends Controller
     /**
      * Display the specified asset.
      */
-    public function show(Asset $asset): AssetResource
+    public function show(Request $request, Asset $asset): AssetResource
     {
         Gate::authorize('view', $asset);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $actor->loadMissing('roles:id,name');
 
         $asset->load([
             'assignedTo:id,employee_number,full_name,department_id,email',
@@ -253,13 +278,29 @@ class AssetController extends Controller
     {
         Gate::authorize('view', $asset);
 
+        /** @var User $actor */
+        $actor = $request->user();
+        $actor->loadMissing('roles:id,name');
+
         $page = max($request->integer('page', 1), 1);
         $pageSize = min(max($request->integer('pageSize', 20), 1), 100);
 
-        $assignments = $asset->assignments()
+        $query = $asset->assignments()
             ->orderByDesc('assigned_at')
-            ->orderByDesc('id')
-            ->paginate($pageSize, ['*'], 'page', $page);
+            ->orderByDesc('id');
+
+        if ($actor->isEmployeeSelfScoped()) {
+            $actor->loadMissing('employee:id,user_id');
+            $employeeId = $actor->resolveEmployeeId();
+
+            if ($employeeId !== null) {
+                $query->where('employee_id', $employeeId);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
+
+        $assignments = $query->paginate($pageSize, ['*'], 'page', $page);
 
         return response()->json([
             'data' => AssetAssignmentResource::collection($assignments->getCollection())->resolve($request),
