@@ -8,11 +8,11 @@ use App\Http\Requests\Projects\StoreProjectRequest;
 use App\Http\Requests\Projects\UpdateProjectRequest;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
+use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
@@ -40,11 +40,9 @@ class ProjectController extends Controller
                         return;
                     }
 
-                    $operator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
-
-                    $query->where(function (Builder $q) use ($operator, $term): void {
-                        $q->where('project_code', $operator, "%{$term}%")
-                            ->orWhere('name', $operator, "%{$term}%");
+                    $query->where(function (Builder $q) use ($term): void {
+                        SqlLike::applyContains($q, 'project_code', $term);
+                        SqlLike::orApplyContains($q, 'name', $term);
                     });
                 }),
             )

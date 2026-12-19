@@ -14,10 +14,10 @@ use App\Http\Resources\EmployeeResource;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Position;
+use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
@@ -115,8 +115,7 @@ class EmployeeController extends Controller
                         return;
                     }
 
-                    $operator = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
-                    $query->where('employees.full_name', $operator, "%{$term}%");
+                    SqlLike::applyContains($query, 'employees.full_name', $term);
                 }),
             )
             ->allowedSorts(
@@ -160,7 +159,7 @@ class EmployeeController extends Controller
      */
     public function checkEmail(Request $request): JsonResponse
     {
-        Gate::authorize('viewAny', Employee::class);
+        Gate::authorize('checkEmail', Employee::class);
 
         $validated = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
