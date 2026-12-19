@@ -212,7 +212,9 @@ describe("BFF 5s Timeout Guard, Double-Submit UI & E2E Smoke Suite (EMPTRACK-181
 
     // 5. Logout via BFF: menghapus HttpOnly cookie
     globalThis.fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 200 }))
-    const logoutRes = await logoutPost()
+    const logoutRes = await logoutPost(
+      new NextRequest("http://localhost:3000/api/auth/logout", { method: "POST" }),
+    )
     expect(logoutRes.status).toBe(200)
     expect(logoutRes.cookies.get(AUTH_TOKEN_COOKIE_NAME)?.maxAge).toBe(0)
     expect(logoutRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)?.maxAge).toBe(0)

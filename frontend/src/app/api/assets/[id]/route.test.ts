@@ -16,6 +16,7 @@ vi.mock("@/env.server", () => ({
 }))
 
 import { GET, PATCH, DELETE } from "./route"
+import { resetRateLimitStore } from "@/lib/rate-limit"
 
 const mockAsset = {
   id: "101",
@@ -38,6 +39,7 @@ describe("GET /api/assets/[id]", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
@@ -99,6 +101,7 @@ describe("PATCH /api/assets/[id]", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 
@@ -139,6 +142,27 @@ describe("PATCH /api/assets/[id]", () => {
     expect(res.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
     expect((await res.json()).status).toBe("maintenance")
   })
+
+  it("tidak membocorkan Zod fieldErrors pada respons 502 UPSTREAM_INVALID (EMPTRACK-189)", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: { invalidShape: true } }),
+    })
+
+    const res = await PATCH(
+      new NextRequest("http://localhost:3000/api/assets/101", {
+        method: "PATCH",
+        body: JSON.stringify({ status: "maintenance" }),
+      }),
+      { params: Promise.resolve({ id: "101" }) },
+    )
+
+    expect(res.status).toBe(502)
+    const json = await res.json()
+    expect(json.error.code).toBe("UPSTREAM_INVALID")
+    expect(json.error.details).toBeUndefined()
+  })
 })
 
 describe("DELETE /api/assets/[id]", () => {
@@ -146,6 +170,7 @@ describe("DELETE /api/assets/[id]", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRateLimitStore()
     mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
   })
 

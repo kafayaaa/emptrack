@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest"
-import { securityHeaders, nextConfig, contentSecurityPolicy } from "../../next.config"
+import {
+  securityHeaders,
+  nextConfig,
+  contentSecurityPolicy,
+  buildContentSecurityPolicy,
+} from "../../next.config"
 
 describe("Security Headers Configuration (EMPTRACK-112)", () => {
   it("menonaktifkan poweredByHeader untuk menyembunyikan X-Powered-By", () => {
@@ -24,6 +29,12 @@ describe("Security Headers Configuration (EMPTRACK-112)", () => {
     expect(contentSecurityPolicy).toContain("object-src 'none'")
     expect(contentSecurityPolicy).toContain("base-uri 'self'")
     expect(contentSecurityPolicy).toContain("form-action 'self'")
+    expect(contentSecurityPolicy).not.toContain("'unsafe-eval'")
+  })
+
+  it("menghapus 'unsafe-eval' dari CSP produksi dan hanya mengizinkannya di development (EMPTRACK-189)", () => {
+    expect(buildContentSecurityPolicy(false)).not.toContain("'unsafe-eval'")
+    expect(buildContentSecurityPolicy(true)).toContain("'unsafe-eval'")
   })
 
   it("mencegah clickjacking dengan X-Frame-Options DENY", () => {
