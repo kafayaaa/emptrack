@@ -26,6 +26,7 @@ Route::prefix('auth')->group(function (): void {
 
     Route::middleware(['auth:sanctum', EnsureTokenAndUserValid::class])->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
+        Route::post('/logout-all', [AuthController::class, 'logoutAll']);
         Route::get('/me', [AuthController::class, 'me']);
     });
 });

@@ -18,12 +18,18 @@ class UserResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $employeeId = $this->getAttribute('employee_id');
+
+        if ($employeeId === null && $this->relationLoaded('employee')) {
+            $employeeId = $this->employee?->id;
+        }
+
         return [
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
             'isActive' => $this->is_active,
-            'employeeId' => $this->getAttribute('employee_id'),
+            'employeeId' => $employeeId !== null ? (int) $employeeId : null,
             'roles' => $this->getRoleNames()->values()->all(),
             'permissions' => $this->getAllPermissions()->pluck('name')->values()->all(),
             'createdAt' => $this->created_at?->toISOString(),
