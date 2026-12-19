@@ -4,6 +4,15 @@ import { renderToStaticMarkup } from "react-dom/server"
 import DashboardPage, { metadata } from "./page"
 import * as serverModule from "@/features/dashboard/api/dashboard.server"
 import type { DashboardSummary } from "@/features/dashboard/types"
+import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
+
+const mockRedirect = vi.fn()
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    mockRedirect(url)
+    throw new Error(`NEXT_REDIRECT:${url}`)
+  },
+}))
 
 vi.mock("@/env.server", () => ({
   serverEnv: {
@@ -76,5 +85,27 @@ describe("DashboardPage heading structure (EMPTRACK-59 & EMPTRACK-94)", () => {
 
     expect(html).toContain('data-testid="dashboard-view"')
     expect(html).toContain('data-testid="dashboard-stats-grid"')
+  })
+
+  it("mengarahkan ke /login?reason=... saat getDashboardSummaryServer melempar ServerAuthError", async () => {
+    vi.spyOn(serverModule, "getDashboardSummaryServer").mockRejectedValue(
+      new ServerAuthError("idle", "Session expired due to inactivity."),
+    )
+
+    await expect(DashboardPage()).rejects.toThrow(
+      "NEXT_REDIRECT:/login?reason=idle&redirect=%2Fdashboard",
+    )
+    expect(mockRedirect).toHaveBeenCalledWith("/login?reason=idle&redirect=%2Fdashboard")
+  })
+
+  it("melempar error ke boundary error.tsx saat backend mengembalikan ServerUpstreamError", async () => {
+    vi.spyOn(serverModule, "getDashboardSummaryServer").mockRejectedValue(
+      new ServerUpstreamError(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons."),
+    )
+
+    await expect(DashboardPage()).rejects.toMatchObject({
+      name: "ServerUpstreamError",
+      status: 504,
+    })
   })
 })

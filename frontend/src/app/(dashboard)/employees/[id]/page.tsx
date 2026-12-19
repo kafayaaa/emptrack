@@ -1,8 +1,10 @@
 import * as React from "react"
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { EmployeeDetailContainer } from "@/features/employees"
 import { getEmployeeByIdServer } from "@/features/employees/api/employees.server"
+import { buildLoginUrl } from "@/lib/auth-cookie"
+import { ServerAuthError } from "@/lib/auth-server"
 
 interface EmployeeDetailPageProps {
   params: Promise<{ id: string }>
@@ -10,7 +12,20 @@ interface EmployeeDetailPageProps {
 
 export async function generateMetadata({ params }: EmployeeDetailPageProps): Promise<Metadata> {
   const { id } = await params
-  const employee = await getEmployeeByIdServer(id)
+  let employee
+  try {
+    employee = await getEmployeeByIdServer(id)
+  } catch (error) {
+    if (error instanceof ServerAuthError) {
+      redirect(
+        buildLoginUrl({
+          reason: error.reason,
+          redirect: `/employees/${encodeURIComponent(id)}`,
+        }),
+      )
+    }
+    throw error
+  }
 
   if (!employee) {
     return {
@@ -51,11 +66,24 @@ export async function generateMetadata({ params }: EmployeeDetailPageProps): Pro
 
 export default async function EmployeeDetailPage({ params }: EmployeeDetailPageProps) {
   const { id } = await params
-  const employee = await getEmployeeByIdServer(id)
+  let employee
+  try {
+    employee = await getEmployeeByIdServer(id)
+  } catch (error) {
+    if (error instanceof ServerAuthError) {
+      redirect(
+        buildLoginUrl({
+          reason: error.reason,
+          redirect: `/employees/${encodeURIComponent(id)}`,
+        }),
+      )
+    }
+    throw error
+  }
 
   if (!employee) {
     notFound()
   }
 
-  return <EmployeeDetailContainer id={id} />
+  return <EmployeeDetailContainer id={id} initialData={employee} />
 }

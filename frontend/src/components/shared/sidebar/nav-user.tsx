@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -38,6 +39,7 @@ export function NavUser({
   }
 }) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const { isMobile } = useSidebar()
   const { theme, setTheme } = useTheme()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -47,6 +49,9 @@ export function NavUser({
     setIsLoggingOut(true)
     try {
       await logoutSession()
+      // Batalkan query yang masih berjalan & bersihkan seluruh cache sebelum keluar sesi.
+      await queryClient.cancelQueries()
+      queryClient.clear()
       toast.success("Berhasil keluar dari sesi.")
       router.replace("/login")
       router.refresh()

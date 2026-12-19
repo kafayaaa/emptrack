@@ -1,7 +1,65 @@
-import { QueryClient, isServer } from "@tanstack/react-query"
+import { MutationCache, QueryCache, QueryClient, isServer } from "@tanstack/react-query"
+import { ApiError } from "@/lib/api-client"
+import { buildLoginUrl, resolveAuthExpiryReasonFromMessage } from "@/lib/auth-cookie"
 
-function makeQueryClient() {
-  return new QueryClient({
+let isRedirectingToLogin = false
+
+export function resetAuthRedirectState(): void {
+  isRedirectingToLogin = false
+}
+
+/**
+ * Jangan retry error 4xx (termasuk 401/403/404/422) karena mengulang request yang sama
+ * tidak akan memperbaiki kesalahan autentikasi, otorisasi, atau input.
+ */
+export function shouldRetryRequest(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+    return false
+  }
+  return failureCount < 1
+}
+
+export function handleUnauthorizedClientError(error: unknown, queryClient?: QueryClient): void {
+  // Gunakan pengecekan runtime `typeof window` agar aman di SSR dan tetap akurat saat window di-stub di unit test.
+  if (typeof window === "undefined") {
+    return
+  }
+
+  if (!(error instanceof ApiError) || error.status !== 401) {
+    return
+  }
+
+  // Bersihkan seluruh cache segera agar data akun sebelumnya tidak pernah bocor ke layar berikutnya.
+  queryClient?.clear()
+
+  const { pathname, search } = window.location
+  if (pathname === "/login" || isRedirectingToLogin) {
+    return
+  }
+
+  isRedirectingToLogin = true
+  const reason = resolveAuthExpiryReasonFromMessage(error.message)
+  const loginUrl = buildLoginUrl({
+    reason,
+    redirect: `${pathname}${search}`,
+  })
+  window.location.assign(loginUrl)
+}
+
+export function makeQueryClient() {
+  const clientRef: { current?: QueryClient } = {}
+
+  const queryClient = new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error) => {
+        handleUnauthorizedClientError(error, clientRef.current)
+      },
+    }),
+    mutationCache: new MutationCache({
+      onError: (error) => {
+        handleUnauthorizedClientError(error, clientRef.current)
+      },
+    }),
     defaultOptions: {
       queries: {
         // Data dianggap "segar" selama 60 detik. Selama itu, kembali ke page-1
@@ -16,11 +74,14 @@ function makeQueryClient() {
         // refetch otomatis itu mahal. Refresh dilakukan lewat tombol atau invalidate setelah mutasi.
         refetchOnWindowFocus: false,
 
-        // Retry 1 kali saja. Default 3 kali membuat error terasa lambat.
-        retry: 1,
+        // Retry 1 kali saja untuk error transient (5xx/jaringan); matikan retry untuk 4xx.
+        retry: shouldRetryRequest,
       },
     },
   })
+
+  clientRef.current = queryClient
+  return queryClient
 }
 
 // Client singleton khusus browser.

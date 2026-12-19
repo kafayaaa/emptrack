@@ -87,7 +87,7 @@ describe("GET /api/assets/[id]", () => {
     })
 
     expect(res.status).toBe(200)
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=60, stale-while-revalidate=120")
+    expect(res.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
     const json = await res.json()
     expect(json.id).toBe("101")
     expect(json.name).toBe("MacBook Pro 14")
@@ -136,6 +136,7 @@ describe("PATCH /api/assets/[id]", () => {
     )
 
     expect(res.status).toBe(200)
+    expect(res.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
     expect((await res.json()).status).toBe("maintenance")
   })
 })
@@ -160,6 +161,7 @@ describe("DELETE /api/assets/[id]", () => {
       { params: Promise.resolve({ id: "101" }) },
     )
     expect(res.status).toBe(204)
+    expect(res.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
   })
 
   it("mengembalikan 404 NOT_FOUND jika aset tidak ditemukan", async () => {

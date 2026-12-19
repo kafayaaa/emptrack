@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import * as serverModule from "@/features/dashboard/api/dashboard.server"
 import type { DashboardSummary } from "@/features/dashboard/types"
+import { AUTH_CACHE_CONTROL_HEADER, AUTH_TOKEN_COOKIE_NAME } from "@/lib/auth-cookie"
+import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
 
 const mockCookieGet = vi.fn()
 
@@ -51,17 +53,39 @@ describe("GET /api/dashboard/summary (EMPTRACK-180)", () => {
     expect(response.status).toBe(401)
   })
 
-  it("mengembalikan response 200 dengan summary data dan private cache header", async () => {
+  it("mengembalikan response 200 dengan summary data dan header Cache-Control no-store", async () => {
     const spy = vi.spyOn(serverModule, "getDashboardSummaryServer").mockResolvedValue(dummySummary)
 
     const response = await GET()
     expect(response.status).toBe(200)
-    expect(response.headers.get("Cache-Control")).toContain("private")
+    expect(response.headers.get("Cache-Control")).toBe(AUTH_CACHE_CONTROL_HEADER)
     expect(spy).toHaveBeenCalledWith("test-sanctum-token")
 
     const json = await response.json()
     expect(json.employees.total).toBe(50)
     expect(json.assets.total).toBe(100)
+  })
+
+  it("mengembalikan 401 dan membersihkan cookie jika getDashboardSummaryServer melempar ServerAuthError", async () => {
+    vi.spyOn(serverModule, "getDashboardSummaryServer").mockRejectedValue(
+      new ServerAuthError("idle", "Session expired due to inactivity."),
+    )
+
+    const response = await GET()
+    expect(response.status).toBe(401)
+    expect(response.headers.get("Cache-Control")).toBe(AUTH_CACHE_CONTROL_HEADER)
+    expect(response.cookies.get(AUTH_TOKEN_COOKIE_NAME)?.maxAge).toBe(0)
+  })
+
+  it("meneruskan status 502/504 untuk ServerUpstreamError dengan Cache-Control no-store", async () => {
+    vi.spyOn(serverModule, "getDashboardSummaryServer").mockRejectedValue(
+      new ServerUpstreamError(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons."),
+    )
+
+    const response = await GET()
+    expect(response.status).toBe(504)
+    expect(response.headers.get("Cache-Control")).toBe(AUTH_CACHE_CONTROL_HEADER)
+    expect((await response.json()).error.code).toBe("UPSTREAM_TIMEOUT")
   })
 
   it("mengembalikan status 500 jika getDashboardSummaryServer melempar error", async () => {
@@ -71,6 +95,7 @@ describe("GET /api/dashboard/summary (EMPTRACK-180)", () => {
 
     const response = await GET()
     expect(response.status).toBe(500)
+    expect(response.headers.get("Cache-Control")).toBe(AUTH_CACHE_CONTROL_HEADER)
 
     const json = await response.json()
     expect(json.error.code).toBe("DASHBOARD_ERROR")

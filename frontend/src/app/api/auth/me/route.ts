@@ -6,7 +6,10 @@ import {
   authErrorResponse,
   clearAuthCookie,
   extractUpstreamError,
+  getServerAuthActivityCookie,
   getServerAuthToken,
+  setAuthActivityCookie,
+  touchAuthActivityCookie,
   upstreamAuthHeaders,
 } from "@/lib/auth-server"
 import { handleLaravelException } from "@/lib/bff-proxy"
@@ -60,7 +63,7 @@ export async function GET() {
       )
     }
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       { user: validatedUpstream.data.data },
       {
         status: 200,
@@ -69,6 +72,14 @@ export async function GET() {
         },
       },
     )
+
+    if (validatedUpstream.data.meta) {
+      setAuthActivityCookie(response, validatedUpstream.data.meta)
+    } else {
+      touchAuthActivityCookie(response, await getServerAuthActivityCookie())
+    }
+
+    return response
   } catch (error) {
     return handleLaravelException(error)
   }

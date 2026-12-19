@@ -29,12 +29,20 @@ export const laravelLoginUpstreamSchema = z.object({
   data: z.object({
     token: z.string().min(1),
     tokenType: z.string().default("Bearer"),
+    expiresAt: z.string().nullable().optional(),
+    idleTimeoutMinutes: z.number().int().nonnegative().nullable().optional(),
     user: authUserSchema,
   }),
 })
 
 export const laravelMeUpstreamSchema = z.object({
   data: authUserSchema,
+  meta: z
+    .object({
+      expiresAt: z.string().nullable().optional(),
+      idleTimeoutMinutes: z.number().int().nonnegative().nullable().optional(),
+    })
+    .optional(),
 })
 
 export const authSessionResponseSchema = z.object({

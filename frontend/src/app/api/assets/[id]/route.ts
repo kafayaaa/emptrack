@@ -2,8 +2,11 @@ import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { laravelAssetItemSchema } from "@/features/assets/schema/asset.schema"
 import { patchAssetFormSchema } from "@/features/assets/schema/asset-form.schema"
+import { AUTH_CACHE_CONTROL_HEADER } from "@/lib/auth-cookie"
+import { getServerAuthActivityCookie, touchAuthActivityCookie } from "@/lib/auth-server"
 import {
   bffErrorResponse,
+  bffPrivateResponse,
   fetchLaravelBackend,
   handleLaravelException,
   handleLaravelUpstreamFailure,
@@ -44,11 +47,7 @@ export async function GET(_request: NextRequest, segmentData: { params: Promise<
       return bffErrorResponse(502, "UPSTREAM_INVALID", "Format data backend tidak sesuai.")
     }
 
-    return NextResponse.json(parsed.data.data, {
-      headers: {
-        "Cache-Control": "private, max-age=60, stale-while-revalidate=120",
-      },
-    })
+    return await bffPrivateResponse(parsed.data.data)
   } catch (error) {
     return handleLaravelException(error)
   }
@@ -126,7 +125,7 @@ export async function PATCH(
       )
     }
 
-    return NextResponse.json(parsedAsset.data.data)
+    return await bffPrivateResponse(parsedAsset.data.data)
   } catch (error) {
     return handleLaravelException(error)
   }
@@ -164,7 +163,14 @@ export async function DELETE(
       })
     }
 
-    return new NextResponse(null, { status: 204 })
+    const response = new NextResponse(null, {
+      status: 204,
+      headers: {
+        "Cache-Control": AUTH_CACHE_CONTROL_HEADER,
+      },
+    })
+    touchAuthActivityCookie(response, await getServerAuthActivityCookie())
+    return response
   } catch (error) {
     return handleLaravelException(error)
   }

@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server"
+import { type NextRequest } from "next/server"
 import { z } from "zod"
 import { serverEnv } from "@/env.server"
 import {
@@ -10,6 +10,7 @@ import {
 import { assetFormSchema } from "@/features/assets/schema/asset-form.schema"
 import {
   bffErrorResponse,
+  bffPrivateResponse,
   fetchLaravelBackend,
   handleLaravelException,
   handleLaravelUpstreamFailure,
@@ -70,11 +71,7 @@ export async function GET(request: NextRequest) {
     }
 
     const body: AssetListResponse = { data, meta }
-    return NextResponse.json(body, {
-      headers: {
-        "Cache-Control": "no-store, no-cache, must-revalidate",
-      },
-    })
+    return await bffPrivateResponse(body)
   } catch (error) {
     return handleLaravelException(error)
   }
@@ -132,7 +129,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    return NextResponse.json(parsedAsset.data.data, { status: 201 })
+    return await bffPrivateResponse(parsedAsset.data.data, { status: 201 })
   } catch (error) {
     return handleLaravelException(error)
   }

@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { AUTH_TOKEN_COOKIE_NAME } from "@/lib/auth-cookie"
+import {
+  AUTH_ACTIVITY_COOKIE_NAME,
+  AUTH_TOKEN_COOKIE_NAME,
+  parseAuthActivityCookie,
+} from "@/lib/auth-cookie"
 
 const mockCookieGet = vi.fn()
 
@@ -95,5 +99,49 @@ describe("GET /api/auth/me", () => {
     const response = await GET()
     expect(response.status).toBe(401)
     expect(response.cookies.get(AUTH_TOKEN_COOKIE_NAME)?.maxAge).toBe(0)
+    expect(response.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)?.maxAge).toBe(0)
+  })
+
+  it("menyinkronkan cookie aktivitas dari meta expiresAt dan idleTimeoutMinutes respons Laravel", async () => {
+    const now = Date.UTC(2026, 11, 19, 10, 0, 0)
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+    const expiresAt = new Date(now + 4 * 60 * 60 * 1000).toISOString()
+
+    mockCookieGet.mockImplementation((name: string) =>
+      name === AUTH_TOKEN_COOKIE_NAME ? { value: "valid-sanctum-token" } : undefined,
+    )
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          id: 5,
+          name: "Rina HR",
+          email: "rina@emptrack.test",
+          isActive: true,
+          employeeId: 22,
+          roles: ["HR Staff"],
+          permissions: ["employees.view"],
+        },
+        meta: {
+          expiresAt,
+          idleTimeoutMinutes: 60,
+        },
+      }),
+    })
+
+    const response = await GET()
+    expect(response.status).toBe(200)
+    const activityCookie = response.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)
+    expect(activityCookie?.maxAge).toBe(14_400)
+    expect(parseAuthActivityCookie(activityCookie?.value)).toEqual({
+      lastActivityAt: now,
+      expiresAt: now + 14_400_000,
+      idleTimeoutMinutes: 60,
+    })
+
+    vi.useRealTimers()
   })
 })

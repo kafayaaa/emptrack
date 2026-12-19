@@ -179,6 +179,7 @@ describe("POST /api/employees", () => {
 
     const response = await POST(request)
     expect(response.status).toBe(201)
+    expect(response.headers.get("Cache-Control")).toBe("no-store, no-cache, must-revalidate")
     const json = await response.json()
     expect(json.id).toBe("999")
     expect(json.email).toBe(validPayload.email)

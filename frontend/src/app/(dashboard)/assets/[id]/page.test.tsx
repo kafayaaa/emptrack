@@ -4,18 +4,26 @@ import { renderToStaticMarkup } from "react-dom/server"
 import AssetDetailPage, { generateMetadata } from "./page"
 import * as serverApiModule from "@/features/assets/api/assets.server"
 import type { Asset } from "@/features/assets/schema/asset.schema"
+import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
 
 const mockNotFound = vi.fn()
+const mockRedirect = vi.fn()
 vi.mock("next/navigation", () => ({
   notFound: () => {
     mockNotFound()
     throw new Error("NEXT_NOT_FOUND")
   },
+  redirect: (url: string) => {
+    mockRedirect(url)
+    throw new Error(`NEXT_REDIRECT:${url}`)
+  },
 }))
 
 vi.mock("@/features/assets", () => ({
-  AssetDetailContainer: ({ id }: { id: string }) => (
-    <div data-testid="mock-asset-detail-container">Asset Container ID: {id}</div>
+  AssetDetailContainer: ({ id, initialData }: { id: string; initialData?: Asset }) => (
+    <div data-testid="mock-asset-detail-container">
+      Asset Container ID: {id} Initial: {initialData?.name ?? "none"}
+    </div>
   ),
   AssetDetailSkeleton: () => <div data-testid="mock-skeleton">Skeleton</div>,
 }))
@@ -69,7 +77,7 @@ describe("AssetDetailPage (/assets/[id]) (EMPTRACK-92)", () => {
   })
 
   describe("AssetDetailPage Component", () => {
-    it("merender AssetDetailContainer saat aset valid ditemukan di server", async () => {
+    it("merender AssetDetailContainer dengan initialData SSR saat aset valid ditemukan di server", async () => {
       vi.spyOn(serverApiModule, "getAssetByIdServer").mockResolvedValue(sampleAsset)
 
       const jsx = await AssetDetailPage({
@@ -78,9 +86,10 @@ describe("AssetDetailPage (/assets/[id]) (EMPTRACK-92)", () => {
 
       const html = renderToStaticMarkup(jsx)
       expect(html).toContain("Asset Container ID: ast-1")
+      expect(html).toContain("Initial: MacBook Pro 16")
     })
 
-    it("memanggil notFound() saat aset tidak ditemukan", async () => {
+    it("memanggil notFound() saat aset tidak ditemukan (404)", async () => {
       vi.spyOn(serverApiModule, "getAssetByIdServer").mockResolvedValue(null)
 
       await expect(
@@ -90,6 +99,41 @@ describe("AssetDetailPage (/assets/[id]) (EMPTRACK-92)", () => {
       ).rejects.toThrow("NEXT_NOT_FOUND")
 
       expect(mockNotFound).toHaveBeenCalledTimes(1)
+    })
+
+    it("mengarahkan ke /login?reason=idle saat 401 di generateMetadata dan page", async () => {
+      vi.spyOn(serverApiModule, "getAssetByIdServer").mockRejectedValue(
+        new ServerAuthError("idle", "Session expired due to inactivity."),
+      )
+
+      await expect(
+        generateMetadata({
+          params: Promise.resolve({ id: "ast-1" }),
+        }),
+      ).rejects.toThrow("NEXT_REDIRECT:/login?reason=idle&redirect=%2Fassets%2Fast-1")
+
+      await expect(
+        AssetDetailPage({
+          params: Promise.resolve({ id: "ast-1" }),
+        }),
+      ).rejects.toThrow("NEXT_REDIRECT:/login?reason=idle&redirect=%2Fassets%2Fast-1")
+      expect(mockRedirect).toHaveBeenCalledTimes(2)
+    })
+
+    it("melempar error ke error.tsx (bukan 404) saat backend mengembalikan 5xx/timeout", async () => {
+      vi.spyOn(serverApiModule, "getAssetByIdServer").mockRejectedValue(
+        new ServerUpstreamError(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons."),
+      )
+
+      await expect(
+        AssetDetailPage({
+          params: Promise.resolve({ id: "ast-1" }),
+        }),
+      ).rejects.toMatchObject({
+        name: "ServerUpstreamError",
+        status: 504,
+      })
+      expect(mockNotFound).not.toHaveBeenCalled()
     })
   })
 })

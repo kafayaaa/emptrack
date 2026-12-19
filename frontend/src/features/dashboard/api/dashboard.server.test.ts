@@ -15,8 +15,9 @@ vi.mock("@/env.server", () => ({
 }))
 
 import { getDashboardSummaryServer } from "./dashboard.server"
+import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
 
-describe("getDashboardSummaryServer (EMPTRACK-180)", () => {
+describe("getDashboardSummaryServer (EMPTRACK-180 & EMPTRACK-188)", () => {
   const originalFetch = globalThis.fetch
 
   beforeEach(() => {
@@ -28,7 +29,7 @@ describe("getDashboardSummaryServer (EMPTRACK-180)", () => {
     globalThis.fetch = originalFetch
   })
 
-  it("mengambil ringkasan metrik dashboard dari Laravel GET /api/v1/dashboard/summary", async () => {
+  it("mengambil ringkasan metrik dashboard dari Laravel GET /api/v1/dashboard/summary dengan cache no-store", async () => {
     const laravelSummary = {
       employees: {
         total: 100,
@@ -73,26 +74,65 @@ describe("getDashboardSummaryServer (EMPTRACK-180)", () => {
 
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [URL, RequestInit]
     expect(calledUrl.toString()).toBe("http://localhost:8000/api/v1/dashboard/summary")
+    expect(calledInit.cache).toBe("no-store")
     expect((calledInit.headers as Record<string, string>).Authorization).toBe(
       "Bearer test-sanctum-token",
     )
   })
 
-  it("mengembalikan nilai default yang aman jika token tidak ada atau terjadi kegagalan koneksi", async () => {
+  it("melempar ServerAuthError jika token tidak ada atau Laravel mengembalikan 401", async () => {
     mockCookieGet.mockReturnValue(undefined)
     const fetchMock = vi.fn()
     globalThis.fetch = fetchMock
 
-    const unauthenticatedResult = await getDashboardSummaryServer()
-    expect(unauthenticatedResult.employees.total).toBe(0)
+    await expect(getDashboardSummaryServer()).rejects.toBeInstanceOf(ServerAuthError)
     expect(fetchMock).not.toHaveBeenCalled()
 
-    mockCookieGet.mockReturnValue({ value: "test-sanctum-token" })
-    globalThis.fetch = vi.fn().mockRejectedValue(new Error("Connection refused"))
+    mockCookieGet.mockReturnValue({ value: "idle-token" })
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "UNAUTHENTICATED",
+            message: "Session expired due to inactivity.",
+          },
+        }),
+        { status: 401, headers: { "Content-Type": "application/json" } },
+      ),
+    )
 
-    const errorResult = await getDashboardSummaryServer()
-    expect(errorResult.employees.total).toBe(0)
-    expect(errorResult.assets.total).toBe(0)
-    expect(errorResult.recentAssets).toEqual([])
+    await expect(getDashboardSummaryServer()).rejects.toMatchObject({
+      name: "ServerAuthError",
+      reason: "idle",
+    })
+  })
+
+  it("melempar ServerUpstreamError saat terjadi 5xx, timeout, format invalid, atau kegagalan koneksi", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(new Response("Server Error", { status: 500 }))
+    await expect(getDashboardSummaryServer()).rejects.toMatchObject({
+      name: "ServerUpstreamError",
+      status: 502,
+    })
+
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { invalid: true } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    )
+    await expect(getDashboardSummaryServer()).rejects.toMatchObject({
+      name: "ServerUpstreamError",
+      code: "UPSTREAM_INVALID",
+    })
+
+    globalThis.fetch = vi.fn().mockRejectedValue(new DOMException("Timeout", "TimeoutError"))
+    await expect(getDashboardSummaryServer()).rejects.toMatchObject({
+      name: "ServerUpstreamError",
+      status: 504,
+      code: "UPSTREAM_TIMEOUT",
+    })
+
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error("Connection refused"))
+    await expect(getDashboardSummaryServer()).rejects.toBeInstanceOf(ServerUpstreamError)
   })
 })
