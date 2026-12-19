@@ -12,9 +12,10 @@ import {
 } from "../../../hooks"
 import type { ColumnVisibilityState, OnChangeFn, RowSelectionState } from "@tanstack/react-table"
 import { EMPLOYEE_SORT_FIELDS, type EmployeeSortField } from "../schema/employee.schema"
-import { employeeColumns, getEmployeeColumnLabel } from "./columns"
+import { getEmployeeColumns, getEmployeeColumnLabel } from "./columns"
 import { EmployeeMobileCard } from "./employee-mobile-card"
 import type { Employee, EmployeeListInputQuery } from "../types"
+import { PERMISSIONS, usePermission } from "@/features/auth"
 
 export interface EmployeeTableProps {
   /**
@@ -75,6 +76,12 @@ function BaseEmployeeTable({
   onRowSelectionChange,
   showColumnVisibility = true,
 }: EmployeeTableProps) {
+  const canDeleteEmployees = usePermission(PERMISSIONS.employeesDelete)
+  const columns = React.useMemo(
+    () => getEmployeeColumns({ canSelect: canDeleteEmployees }),
+    [canDeleteEmployees],
+  )
+
   const {
     pagination,
     onPaginationChange,
@@ -136,7 +143,7 @@ function BaseEmployeeTable({
     >
       <DataTable
         ariaLabel="Tabel Data Karyawan"
-        columns={employeeColumns}
+        columns={columns}
         data={employees}
         rowCount={totalRows}
         pageCount={totalPages}
@@ -146,8 +153,9 @@ function BaseEmployeeTable({
         onSortingChange={onSortingChange}
         columnVisibility={columnVisibility}
         onColumnVisibilityChange={onColumnVisibilityChange}
-        rowSelection={rowSelection}
-        onRowSelectionChange={onRowSelectionChange}
+        rowSelection={canDeleteEmployees ? rowSelection : undefined}
+        onRowSelectionChange={canDeleteEmployees ? onRowSelectionChange : undefined}
+        enableRowSelection={canDeleteEmployees}
         getRowId={(row) => row.id}
         showColumnVisibility={showColumnVisibility}
         getColumnLabel={getEmployeeColumnLabel}
@@ -156,7 +164,11 @@ function BaseEmployeeTable({
         isFetching={isFetching}
         isPlaceholderData={isPlaceholderData}
         skeletonRowCount={pagination.pageSize}
-        cellWidths={["w-10", "w-20", "w-44", "w-32", "w-36", "w-20", "w-28"]}
+        cellWidths={
+          canDeleteEmployees
+            ? ["w-10", "w-20", "w-44", "w-32", "w-36", "w-20", "w-28"]
+            : ["w-20", "w-44", "w-32", "w-36", "w-20", "w-28"]
+        }
         isError={isError}
         errorTitle="Gagal memuat data karyawan"
         errorDescription="Terjadi kendala saat mengambil data karyawan dari server."
@@ -175,8 +187,8 @@ function BaseEmployeeTable({
           <EmployeeMobileCard
             key={employee.id}
             employee={employee}
-            isSelected={row?.getIsSelected?.()}
-            onSelectChange={(val) => row?.toggleSelected?.(val)}
+            isSelected={canDeleteEmployees ? row?.getIsSelected?.() : false}
+            onSelectChange={canDeleteEmployees ? (val) => row?.toggleSelected?.(val) : undefined}
           />
         )}
       />

@@ -1,3 +1,5 @@
+"use client"
+
 import * as React from "react"
 import Link from "next/link"
 import {
@@ -21,6 +23,7 @@ import dynamic from "next/dynamic"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatDate } from "@/lib/date"
+import { Can, PERMISSIONS, useAuth } from "@/features/auth"
 import type { Employee } from "../types"
 import { EmployeeInfoCard } from "./employee-info-card"
 import { EmployeeStatusBadge } from "./employee-status-badge"
@@ -46,20 +49,23 @@ function getInitials(name: string): string {
 }
 
 export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
+  const { isEmployeeSelfScoped } = useAuth()
   const initials = getInitials(employee.fullName)
+  const backHref = isEmployeeSelfScoped ? "/dashboard" : "/employees"
+  const backLabel = isEmployeeSelfScoped ? "Kembali ke Dashboard" : "Back to Employees"
 
   return (
     <article data-testid={`employee-detail-${employee.id}`} className="flex flex-col gap-6">
       {/* Back button navigation */}
       <nav aria-label="Back navigation">
-        <Link href="/employees">
+        <Link href={backHref}>
           <Button
             variant="ghost"
             size="sm"
             className="gap-2 text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
-            Back to Employees
+            {backLabel}
           </Button>
         </Link>
       </nav>
@@ -83,6 +89,15 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
                 <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-2xl">
                   {employee.fullName}
                 </h1>
+                {isEmployeeSelfScoped && (
+                  <Badge
+                    variant="outline"
+                    data-testid="self-profile-badge"
+                    className="border-primary/30 bg-primary/5 px-2 py-0.5 text-xs font-medium text-primary"
+                  >
+                    Data Saya
+                  </Badge>
+                )}
                 {employee.isManager && (
                   <Badge
                     variant="secondary"
@@ -113,8 +128,12 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
             aria-label="Employee actions"
             className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
           >
-            <EmployeeEditDialog employee={employee} />
-            <EmployeeDeleteDialog employee={employee} redirectToIndex />
+            <Can permission={PERMISSIONS.employeesUpdate}>
+              <EmployeeEditDialog employee={employee} />
+            </Can>
+            <Can permission={PERMISSIONS.employeesDelete}>
+              <EmployeeDeleteDialog employee={employee} redirectToIndex />
+            </Can>
             <a
               href={`mailto:${employee.email}`}
               aria-label={`Send email to ${employee.fullName} (${employee.email})`}
@@ -235,12 +254,16 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
                   <dt className="shrink-0 text-muted-foreground">Direct Manager</dt>
                   <dd className="text-right font-mono text-sm font-medium text-foreground">
                     {employee.managerId ? (
-                      <Link
-                        href={`/employees/${employee.managerId}`}
-                        className="text-primary hover:underline"
-                      >
-                        EMP-{employee.managerId.padStart(5, "0")}
-                      </Link>
+                      isEmployeeSelfScoped ? (
+                        <span>EMP-{employee.managerId.padStart(5, "0")}</span>
+                      ) : (
+                        <Link
+                          href={`/employees/${employee.managerId}`}
+                          className="text-primary hover:underline"
+                        >
+                          EMP-{employee.managerId.padStart(5, "0")}
+                        </Link>
+                      )
                     ) : (
                       <span className="font-sans text-xs text-muted-foreground">
                         None (Top-level)
@@ -384,12 +407,16 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
                     <dt className="shrink-0 text-muted-foreground">Reporting To</dt>
                     <dd className="text-right font-mono text-sm font-medium text-foreground">
                       {employee.managerId ? (
-                        <Link
-                          href={`/employees/${employee.managerId}`}
-                          className="text-primary hover:underline"
-                        >
-                          EMP-{employee.managerId.padStart(5, "0")}
-                        </Link>
+                        isEmployeeSelfScoped ? (
+                          <span>EMP-{employee.managerId.padStart(5, "0")}</span>
+                        ) : (
+                          <Link
+                            href={`/employees/${employee.managerId}`}
+                            className="text-primary hover:underline"
+                          >
+                            EMP-{employee.managerId.padStart(5, "0")}
+                          </Link>
+                        )
                       ) : (
                         <span className="font-sans text-xs text-muted-foreground">
                           Top-Level Executive
