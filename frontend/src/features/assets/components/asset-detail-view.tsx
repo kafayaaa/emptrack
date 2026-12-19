@@ -30,6 +30,7 @@ import { formatCurrency } from "./columns"
 import { AssetStatusBadge } from "./asset-status-badge"
 import type { Asset, AssetCategory } from "../types"
 import { usePrefetchEmployee } from "@/features/employees/hooks"
+import { Can, PERMISSIONS, useAuth } from "@/features/auth"
 
 const AssetEditDialog = dynamic(() => import("./asset-edit-dialog").then((m) => m.AssetEditDialog))
 
@@ -67,9 +68,12 @@ function getInitials(name?: string | null): string {
  * Menyajikan informasi spesifikasi, relasi penugasan karyawan, dan lifecycle hardware.
  */
 export function AssetDetailView({ asset }: AssetDetailViewProps) {
+  const { user, isEmployeeSelfScoped } = useAuth()
   const { prefetchEmployee } = usePrefetchEmployee()
   const assigned = asset.assignedTo
   const assignedId = asset.assignedToId
+  const canLinkAssignedEmployee =
+    Boolean(assignedId) && (!isEmployeeSelfScoped || user.employeeId === assignedId)
 
   return (
     <div data-testid="asset-detail-view" className="flex flex-col gap-6">
@@ -82,7 +86,7 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
             className="gap-2 text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>Kembali ke Daftar Aset</span>
+            <span>{isEmployeeSelfScoped ? "Kembali ke Aset Saya" : "Kembali ke Daftar Aset"}</span>
           </Button>
         </Link>
       </nav>
@@ -113,21 +117,25 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
           </div>
 
           <div className="flex w-full items-center gap-2 sm:w-auto">
-            <AssetEditDialog
-              asset={asset}
-              trigger={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full gap-1.5 text-xs sm:w-auto"
-                  data-testid="asset-detail-edit-button"
-                >
-                  <Pencil className="size-3.5" aria-hidden="true" />
-                  <span>Edit Aset</span>
-                </Button>
-              }
-            />
-            <AssetDeleteDialog asset={asset} redirectToIndex={true} />
+            <Can permission={PERMISSIONS.assetsUpdate}>
+              <AssetEditDialog
+                asset={asset}
+                trigger={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5 text-xs sm:w-auto"
+                    data-testid="asset-detail-edit-button"
+                  >
+                    <Pencil className="size-3.5" aria-hidden="true" />
+                    <span>Edit Aset</span>
+                  </Button>
+                }
+              />
+            </Can>
+            <Can permission={PERMISSIONS.assetsDelete}>
+              <AssetDeleteDialog asset={asset} redirectToIndex={true} />
+            </Can>
           </div>
         </div>
       </header>
@@ -218,18 +226,25 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                       <time dateTime={asset.purchaseDate}>{formatDate(asset.purchaseDate)}</time>
                     </dd>
                   </div>
-                  <div className="flex items-start justify-between gap-2">
-                    <dt className="shrink-0 text-muted-foreground">Biaya Pembelian</dt>
-                    <dd className="font-mono font-semibold text-foreground">
-                      {formatCurrency(asset.purchaseCost)}
-                    </dd>
-                  </div>
-                  <div className="flex flex-col gap-1 border-t pt-2">
-                    <dt className="text-muted-foreground">Catatan Tambahan</dt>
-                    <dd className="text-xs text-foreground/90 italic">
-                      {asset.notes || "Tidak ada catatan tambahan untuk perangkat ini."}
-                    </dd>
-                  </div>
+                  {!isEmployeeSelfScoped && asset.purchaseCost !== undefined && (
+                    <div
+                      data-testid="asset-detail-purchase-cost"
+                      className="flex items-start justify-between gap-2"
+                    >
+                      <dt className="shrink-0 text-muted-foreground">Biaya Pembelian</dt>
+                      <dd className="font-mono font-semibold text-foreground">
+                        {formatCurrency(asset.purchaseCost)}
+                      </dd>
+                    </div>
+                  )}
+                  {!isEmployeeSelfScoped && (
+                    <div className="flex flex-col gap-1 border-t pt-2">
+                      <dt className="text-muted-foreground">Catatan Tambahan</dt>
+                      <dd className="text-xs text-foreground/90 italic">
+                        {asset.notes || "Tidak ada catatan tambahan untuk perangkat ini."}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </CardContent>
             </Card>
@@ -264,15 +279,21 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                       </AvatarFallback>
                     </Avatar>
                     <div className="flex flex-col gap-0.5">
-                      <Link
-                        href={`/employees/${assignedId}`}
-                        onMouseEnter={() => prefetchEmployee(assignedId)}
-                        onFocus={() => prefetchEmployee(assignedId)}
-                        className="text-base font-semibold text-foreground transition-colors hover:text-primary hover:underline"
-                        data-testid="asset-assigned-employee-link"
-                      >
-                        {assigned?.fullName ?? "Lihat Karyawan"}
-                      </Link>
+                      {canLinkAssignedEmployee && assignedId ? (
+                        <Link
+                          href={`/employees/${assignedId}`}
+                          onMouseEnter={() => prefetchEmployee(assignedId)}
+                          onFocus={() => prefetchEmployee(assignedId)}
+                          className="text-base font-semibold text-foreground transition-colors hover:text-primary hover:underline"
+                          data-testid="asset-assigned-employee-link"
+                        >
+                          {assigned?.fullName ?? "Lihat Karyawan"}
+                        </Link>
+                      ) : (
+                        <span className="text-base font-semibold text-foreground">
+                          {assigned?.fullName ?? "Lihat Karyawan"}
+                        </span>
+                      )}
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         {assigned?.employeeNumber && (
                           <span className="font-mono font-medium">{assigned.employeeNumber}</span>
@@ -293,13 +314,15 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <Link href={`/employees/${assignedId}`}>
-                      <Button variant="outline" size="sm" className="w-full text-xs sm:w-auto">
-                        Buka Profil Karyawan
-                      </Button>
-                    </Link>
-                  </div>
+                  {canLinkAssignedEmployee && assignedId && (
+                    <div className="flex items-center gap-2">
+                      <Link href={`/employees/${assignedId}`}>
+                        <Button variant="outline" size="sm" className="w-full text-xs sm:w-auto">
+                          {isEmployeeSelfScoped ? "Buka Data Saya" : "Buka Profil Karyawan"}
+                        </Button>
+                      </Link>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div
@@ -318,17 +341,23 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                       karyawan yang membutuhkan.
                     </p>
                   </div>
-                  <div className="mt-3">
-                    <AssetEditDialog
-                      asset={asset}
-                      trigger={
-                        <Button size="sm" className="gap-1.5 text-xs">
-                          <UserCheck className="size-3.5" />
-                          <span>Tugaskan Aset Ini</span>
-                        </Button>
-                      }
-                    />
-                  </div>
+                  <Can permission={PERMISSIONS.assetsAssign}>
+                    <div className="mt-3">
+                      <AssetEditDialog
+                        asset={asset}
+                        trigger={
+                          <Button
+                            size="sm"
+                            className="gap-1.5 text-xs"
+                            data-testid="asset-assign-button"
+                          >
+                            <UserCheck className="size-3.5" />
+                            <span>Tugaskan Aset Ini</span>
+                          </Button>
+                        }
+                      />
+                    </div>
+                  </Can>
                 </div>
               )}
             </CardContent>

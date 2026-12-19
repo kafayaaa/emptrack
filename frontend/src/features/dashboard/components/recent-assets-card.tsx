@@ -8,19 +8,27 @@ import type { DashboardRecentAsset } from "../types"
 
 export interface RecentAssetsCardProps {
   assets: DashboardRecentAsset[]
+  title?: string
+  description?: string
+  viewAllLabel?: string
+  emptyTitle?: string
+  emptyDescription?: string
 }
 
-export function RecentAssetsCard({ assets }: RecentAssetsCardProps) {
+export function RecentAssetsCard({
+  assets,
+  title = "Aset Baru & Terkini",
+  description = "Inventaris perangkat keras yang tercatat dalam sistem.",
+  viewAllLabel = "Semua Aset",
+  emptyTitle = "Belum ada data aset tercatat.",
+  emptyDescription = "Aset atau perangkat baru yang ditambahkan ke sistem akan tampil di sini.",
+}: RecentAssetsCardProps) {
   return (
     <Card data-testid="recent-assets-card" className="flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <div>
-          <CardTitle className="text-base font-semibold text-foreground">
-            Aset Baru &amp; Terkini
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Inventaris perangkat keras yang tercatat dalam sistem.
-          </CardDescription>
+          <CardTitle className="text-base font-semibold text-foreground">{title}</CardTitle>
+          <CardDescription className="text-xs">{description}</CardDescription>
         </div>
         <Link href="/assets">
           <Button
@@ -28,7 +36,7 @@ export function RecentAssetsCard({ assets }: RecentAssetsCardProps) {
             size="sm"
             className="h-8 gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
-            <span>Semua Aset</span>
+            <span>{viewAllLabel}</span>
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </Button>
         </Link>
@@ -41,10 +49,8 @@ export function RecentAssetsCard({ assets }: RecentAssetsCardProps) {
               <Laptop className="size-5.5 stroke-[1.75]" aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-0.5">
-              <p className="text-xs font-semibold text-foreground">Belum ada data aset tercatat.</p>
-              <p className="text-[11px] text-muted-foreground">
-                Aset atau perangkat baru yang ditambahkan ke sistem akan tampil di sini.
-              </p>
+              <p className="text-xs font-semibold text-foreground">{emptyTitle}</p>
+              <p className="text-[11px] text-muted-foreground">{emptyDescription}</p>
             </div>
           </div>
         ) : (

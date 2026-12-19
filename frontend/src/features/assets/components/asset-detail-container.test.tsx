@@ -1,6 +1,8 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import { AuthProvider, ROLE_NAMES } from "@/features/auth"
+import { createTestUser } from "@/test/auth-test-utils"
 import { AssetDetailContainer } from "./asset-detail-container"
 import * as hooksModule from "../hooks/use-asset"
 import { ApiError } from "@/lib/api-client"
@@ -28,6 +30,8 @@ const sampleAsset: Asset = {
 }
 
 describe("AssetDetailContainer component (EMPTRACK-92)", () => {
+  const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
+
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -42,7 +46,11 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useAsset>)
 
-    const html = renderToStaticMarkup(<AssetDetailContainer id="ast-1" />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <AssetDetailContainer id="ast-1" />
+      </AuthProvider>,
+    )
     expect(html).toContain('data-testid="asset-detail-skeleton"')
   })
 
@@ -56,7 +64,11 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useAsset>)
 
-    const html = renderToStaticMarkup(<AssetDetailContainer id="unknown-id" />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <AssetDetailContainer id="unknown-id" />
+      </AuthProvider>,
+    )
     expect(html).toContain('data-testid="asset-detail-not-found"')
     expect(html).toContain("Asset Not Found")
     expect(html).toContain("unknown-id")
@@ -72,7 +84,11 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useAsset>)
 
-    const html = renderToStaticMarkup(<AssetDetailContainer id="ast-1" />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <AssetDetailContainer id="ast-1" />
+      </AuthProvider>,
+    )
     expect(html).toContain('data-testid="asset-detail-error"')
     expect(html).toContain("Gagal Memuat Detail Aset")
     expect(html).toContain("Database network failure")
@@ -89,7 +105,11 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useAsset>)
 
-    const html = renderToStaticMarkup(<AssetDetailContainer id="ast-1" />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <AssetDetailContainer id="ast-1" />
+      </AuthProvider>,
+    )
     expect(html).toContain('data-testid="asset-detail-view"')
     expect(html).toContain("Dell UltraSharp 27")
     expect(html).toContain("AST-00001")
@@ -105,7 +125,11 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useAsset>)
 
-    const html = renderToStaticMarkup(<AssetDetailContainer id="ast-1" initialData={sampleAsset} />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <AssetDetailContainer id="ast-1" initialData={sampleAsset} />
+      </AuthProvider>,
+    )
     expect(spy).toHaveBeenCalledWith("ast-1", { initialData: sampleAsset })
     expect(html).toContain('data-testid="asset-detail-view"')
     expect(html).toContain("Dell UltraSharp 27")

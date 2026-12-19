@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,22 +28,27 @@ import {
 import { ChevronsUpDownIcon, BellIcon, LogOutIcon, Sun, Moon } from "lucide-react"
 import { useTheme } from "next-themes"
 import { toast } from "sonner"
-import { logoutSession } from "@/features/auth"
+import { getPrimaryRoleLabel, getUserInitials, logoutSession } from "@/features/auth"
 
-export function NavUser({
-  user,
-}: {
+export interface NavUserProps {
   user: {
     name: string
     email: string
-    avatar: string
+    avatar?: string | null
+    roles?: readonly string[]
   }
-}) {
+}
+
+export function NavUser({ user }: NavUserProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
   const { isMobile } = useSidebar()
   const { theme, setTheme } = useTheme()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+  const initials = getUserInitials(user.name)
+  const primaryRole = getPrimaryRoleLabel(user.roles)
+  const roleBadges = user.roles && user.roles.length > 0 ? user.roles : [primaryRole]
 
   async function handleLogout() {
     if (isLoggingOut) return
@@ -67,17 +73,31 @@ export function NavUser({
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<SidebarMenuButton size="lg" className="aria-expanded:bg-muted" />}
+            render={
+              <SidebarMenuButton
+                size="lg"
+                className="h-auto min-h-12 py-2 aria-expanded:bg-muted"
+              />
+            }
           >
             <Avatar aria-label={`Foto profil ${user.name}`}>
-              <AvatarImage src={user.avatar} alt={`Foto profil ${user.name}`} />
-              <AvatarFallback>ET</AvatarFallback>
+              {user.avatar ? (
+                <AvatarImage src={user.avatar} alt={`Foto profil ${user.name}`} />
+              ) : null}
+              <AvatarFallback data-testid="nav-user-initials">{initials}</AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{user.name}</span>
-              <span className="truncate text-xs">{user.email}</span>
+              <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+              <Badge
+                variant="secondary"
+                data-testid="nav-user-role-badge"
+                className="mt-1 w-fit px-1.5 py-0 text-[10px] leading-4 font-medium"
+              >
+                {primaryRole}
+              </Badge>
             </div>
-            <ChevronsUpDownIcon className="ml-auto size-4" />
+            <ChevronsUpDownIcon className="ml-auto size-4 shrink-0" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
             className="min-w-56 rounded-lg"
@@ -87,14 +107,27 @@ export function NavUser({
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
-                <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                <div className="flex items-start gap-2 px-1 py-1.5 text-left text-sm">
                   <Avatar aria-label={`Foto profil ${user.name}`}>
-                    <AvatarImage src={user.avatar} alt={`Foto profil ${user.name}`} />
-                    <AvatarFallback>ET</AvatarFallback>
+                    {user.avatar ? (
+                      <AvatarImage src={user.avatar} alt={`Foto profil ${user.name}`} />
+                    ) : null}
+                    <AvatarFallback>{initials}</AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{user.name}</span>
-                    <span className="truncate text-xs">{user.email}</span>
+                    <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {roleBadges.map((role) => (
+                        <Badge
+                          key={role}
+                          variant="secondary"
+                          className="w-fit px-1.5 py-0 text-[10px] leading-4 font-medium"
+                        >
+                          {role}
+                        </Badge>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </DropdownMenuLabel>

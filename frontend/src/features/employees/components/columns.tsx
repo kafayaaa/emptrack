@@ -42,6 +42,10 @@ export function EmployeeNameCell({ employee }: { employee: Employee }) {
 
 const columnHelper = createColumnHelper<typeof dataTableFeatures, Employee>()
 
+export interface GetEmployeeColumnsOptions {
+  canSelect?: boolean
+}
+
 export const employeeColumns = columnHelper.columns([
   columnHelper.display({
     id: "select",
@@ -118,3 +122,7 @@ export const employeeColumns = columnHelper.columns([
     enableSorting: true,
   }),
 ])
+
+export function getEmployeeColumns({ canSelect = true }: GetEmployeeColumnsOptions = {}) {
+  return canSelect ? employeeColumns : employeeColumns.filter((column) => column.id !== "select")
+}

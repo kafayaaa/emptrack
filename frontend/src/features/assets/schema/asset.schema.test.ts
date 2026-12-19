@@ -79,6 +79,16 @@ describe("assetSchema (EMPTRACK-86)", () => {
     expect(result.success).toBe(false)
   })
 
+  it("berhasil memvalidasi aset tanpa purchaseCost dan notes untuk role Employee self-scoped", () => {
+    const { purchaseCost: _, notes: __, ...maskedAsset } = validAsset
+    const result = assetSchema.safeParse(maskedAsset)
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.purchaseCost).toBeUndefined()
+      expect(result.data.notes).toBeUndefined()
+    }
+  })
+
   it("gagal validasi jika field wajib seperti assetTag atau name hilang", () => {
     const { assetTag: _, ...missingTag } = validAsset
     expect(assetSchema.safeParse(missingTag).success).toBe(false)

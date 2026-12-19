@@ -11,6 +11,7 @@ import { EmployeeViewToggle, VIEW_MODES, type ViewMode } from "./employee-view-t
 import { EmployeeSearchInput } from "./employee-search-input"
 import { EmployeeFilters, type EmployeeFiltersState } from "./employee-filters"
 import { useDataTableVisibility } from "@/hooks"
+import { Can, PERMISSIONS, usePermission } from "@/features/auth"
 
 const EmployeeInfiniteTable = dynamic(
   () => import("./employee-infinite-table").then((mod) => mod.EmployeeInfiniteTable),
@@ -29,6 +30,8 @@ const EmployeeBulkDeleteDialog = dynamic(() =>
  * and debounced search & dropdown filtering.
  */
 export function EmployeeViewContainer() {
+  const canDeleteEmployees = usePermission(PERMISSIONS.employeesDelete)
+
   const [viewMode, setViewMode] = useQueryState(
     "view",
     parseAsStringLiteral(VIEW_MODES).withDefault("paginated").withOptions({
@@ -88,8 +91,8 @@ export function EmployeeViewContainer() {
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
 
   const selectedEmployeeIds = React.useMemo(
-    () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
-    [rowSelection],
+    () => (canDeleteEmployees ? Object.keys(rowSelection).filter((id) => rowSelection[id]) : []),
+    [canDeleteEmployees, rowSelection],
   )
   const selectedCount = selectedEmployeeIds.length
 
@@ -144,22 +147,22 @@ export function EmployeeViewContainer() {
             height={580}
             columnVisibility={columnVisibility}
             onColumnVisibilityChange={onColumnVisibilityChange}
-            rowSelection={rowSelection}
-            onRowSelectionChange={setRowSelection}
+            rowSelection={canDeleteEmployees ? rowSelection : undefined}
+            onRowSelectionChange={canDeleteEmployees ? setRowSelection : undefined}
           />
         ) : (
           <EmployeeTable
             filters={tableFilters}
             columnVisibility={columnVisibility}
             onColumnVisibilityChange={onColumnVisibilityChange}
-            rowSelection={rowSelection}
-            onRowSelectionChange={setRowSelection}
+            rowSelection={canDeleteEmployees ? rowSelection : undefined}
+            onRowSelectionChange={canDeleteEmployees ? setRowSelection : undefined}
           />
         )}
       </React.Suspense>
 
       {/* Floating Bulk Actions Bar (EMPTRACK-78) */}
-      {selectedCount > 0 && (
+      {canDeleteEmployees && selectedCount > 0 && (
         <div
           data-slot="bulk-actions-bar"
           className="fixed bottom-6 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 animate-in items-center gap-3 rounded-full border border-border/80 bg-background/95 px-4 py-2 shadow-2xl backdrop-blur-md transition-all duration-200 fade-in slide-in-from-bottom-4"
@@ -179,10 +182,12 @@ export function EmployeeViewContainer() {
           >
             Batal
           </Button>
-          <EmployeeBulkDeleteDialog
-            employeeIds={selectedEmployeeIds}
-            onSuccess={() => setRowSelection({})}
-          />
+          <Can permission={PERMISSIONS.employeesDelete}>
+            <EmployeeBulkDeleteDialog
+              employeeIds={selectedEmployeeIds}
+              onSuccess={() => setRowSelection({})}
+            />
+          </Can>
         </div>
       )}
     </div>

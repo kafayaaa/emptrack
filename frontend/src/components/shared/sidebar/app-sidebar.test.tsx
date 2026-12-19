@@ -1,0 +1,119 @@
+import React from "react"
+import { describe, it, expect, vi } from "vitest"
+import { renderToStaticMarkup } from "react-dom/server"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { AuthProvider, ROLE_NAMES } from "@/features/auth"
+import { SidebarProvider } from "@/components/ui/sidebar"
+import { AppSidebar } from "./app-sidebar"
+import { NavUser } from "./nav-user"
+import { createTestUser } from "@/test/auth-test-utils"
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/dashboard",
+  useRouter: () => ({
+    replace: vi.fn(),
+    refresh: vi.fn(),
+  }),
+}))
+
+function renderSidebar(user: ReturnType<typeof createTestUser>) {
+  const queryClient = new QueryClient()
+  return renderToStaticMarkup(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider user={user}>
+        <SidebarProvider defaultOpen={true}>
+          <AppSidebar />
+        </SidebarProvider>
+      </AuthProvider>
+    </QueryClientProvider>,
+  )
+}
+
+describe("AppSidebar & NavUser real user + RBAC menu (EMPTRACK-191)", () => {
+  it("menghapus hardcode 'Empy' / 'empy@example.com' / 'ET' dan menampilkan user aktif asli", () => {
+    const html = renderSidebar(createTestUser(ROLE_NAMES.HrStaff))
+
+    expect(html).not.toContain("Empy")
+    expect(html).not.toContain("empy@example.com")
+    expect(html).not.toContain(">ET<")
+    expect(html).toContain("Rina Wulandari")
+    expect(html).toContain("hr@emptrack.test")
+    expect(html).toContain("HR Staff")
+    expect(html).toContain(">RW<")
+  })
+
+  it("menampilkan navigasi self-only 'Data Saya' & 'Aset Saya' untuk role Employee", () => {
+    const employee = createTestUser(ROLE_NAMES.Employee, { employeeId: "42" })
+    const html = renderSidebar(employee)
+
+    expect(html).toContain("Dina Sari")
+    expect(html).toContain("employee@emptrack.test")
+    expect(html).toContain("Employee")
+    expect(html).toContain(">DS<")
+    expect(html).toContain("Portal Karyawan")
+    expect(html).toContain("Dashboard")
+    expect(html).toContain("Data Saya")
+    expect(html).toContain('href="/employees/42"')
+    expect(html).toContain("Aset Saya")
+    expect(html).toContain('href="/assets"')
+    expect(html).not.toContain(">Employees<")
+    expect(html).not.toContain(">Assets<")
+  })
+
+  it("menampilkan menu direktori penuh untuk non-Employee roles", () => {
+    for (const role of [
+      ROLE_NAMES.SuperAdmin,
+      ROLE_NAMES.HrStaff,
+      ROLE_NAMES.InventoryStaff,
+      ROLE_NAMES.Manager,
+    ]) {
+      const html = renderSidebar(createTestUser(role))
+      expect(html).toContain("Dashboard")
+      expect(html).toContain(">Employees<")
+      expect(html).toContain('href="/employees"')
+      expect(html).toContain(">Assets<")
+      expect(html).toContain('href="/assets"')
+      expect(html).toContain(role)
+      expect(html).not.toContain("Data Saya")
+      expect(html).not.toContain("Aset Saya")
+    }
+  })
+
+  it("menyembunyikan menu yang permission view-nya tidak dimiliki user", () => {
+    const restrictedUser = createTestUser(ROLE_NAMES.Employee, {
+      roles: ["CustomViewer"],
+      permissions: ["dashboard.view"],
+    })
+    const html = renderSidebar(restrictedUser)
+
+    expect(html).toContain("Dashboard")
+    expect(html).not.toContain("Employees")
+    expect(html).not.toContain("Assets")
+    expect(html).not.toContain("Data Saya")
+    expect(html).not.toContain("Aset Saya")
+  })
+
+  it("NavUser menampilkan role badge dan inisial dari props user", () => {
+    const queryClient = new QueryClient()
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <SidebarProvider defaultOpen={true}>
+          <NavUser
+            user={{
+              name: "Bagus Pratama",
+              email: "inventory@emptrack.test",
+              roles: [ROLE_NAMES.InventoryStaff],
+            }}
+          />
+        </SidebarProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(html).toContain('data-testid="nav-user-initials"')
+    expect(html).toContain(">BP<")
+    expect(html).toContain('data-testid="nav-user-role-badge"')
+    expect(html).toContain("Inventory Staff")
+    expect(html).toContain("inventory@emptrack.test")
+    expect(html).not.toContain(">ET<")
+  })
+})

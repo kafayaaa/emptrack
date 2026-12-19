@@ -1,9 +1,14 @@
 import type { Metadata } from "next"
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/shared/sidebar/app-sidebar"
 import { Separator } from "@/components/ui/separator"
 import BreadcrumbNav from "@/components/shared/breadcrumb/breadcrumb-nav"
+import { AuthProvider } from "@/features/auth"
+import { getCurrentUserServer } from "@/features/auth/api/auth.server"
+import { buildLoginUrl } from "@/lib/auth-cookie"
+import { ServerAuthError } from "@/lib/auth-server"
 
 export const metadata: Metadata = {
   robots: {
@@ -16,25 +21,37 @@ export const metadata: Metadata = {
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  let user
+  try {
+    user = await getCurrentUserServer()
+  } catch (error) {
+    if (error instanceof ServerAuthError) {
+      redirect(buildLoginUrl({ reason: error.reason }))
+    }
+    throw error
+  }
+
   const cookieStore = await cookies()
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false"
 
   return (
-    <SidebarProvider defaultOpen={defaultOpen}>
-      <AppSidebar />
-      <SidebarInset id="main-content">
-        <header className="flex h-16 shrink-0 items-center gap-2">
-          <div className="flex items-center gap-2 px-4">
-            <SidebarTrigger className="-ml-1" />
-            <Separator
-              orientation="vertical"
-              className="mr-2 data-vertical:h-4 data-vertical:self-auto"
-            />
-            <BreadcrumbNav />
-          </div>
-        </header>
-        <div className="flex flex-1 flex-col gap-4 p-4 pt-0">{children}</div>
-      </SidebarInset>
-    </SidebarProvider>
+    <AuthProvider user={user}>
+      <SidebarProvider defaultOpen={defaultOpen}>
+        <AppSidebar />
+        <SidebarInset id="main-content">
+          <header className="flex h-16 shrink-0 items-center gap-2">
+            <div className="flex items-center gap-2 px-4">
+              <SidebarTrigger className="-ml-1" />
+              <Separator
+                orientation="vertical"
+                className="mr-2 data-vertical:h-4 data-vertical:self-auto"
+              />
+              <BreadcrumbNav />
+            </div>
+          </header>
+          <div className="flex flex-1 flex-col gap-4 p-4 pt-0">{children}</div>
+        </SidebarInset>
+      </SidebarProvider>
+    </AuthProvider>
   )
 }

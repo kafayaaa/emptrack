@@ -1,6 +1,8 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import { AuthProvider, ROLE_NAMES } from "@/features/auth"
+import { createTestUser } from "@/test/auth-test-utils"
 import { AssetDetailView } from "./asset-detail-view"
 import type { Asset } from "../types"
 
@@ -17,6 +19,7 @@ vi.mock("./asset-delete-dialog", () => ({
 }))
 
 describe("AssetDetailView component (EMPTRACK-92)", () => {
+  const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
   const dummyAsset: Asset = {
     id: "ast-1",
     assetTag: "AST-00001",
@@ -39,7 +42,11 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
   }
 
   it("merender informasi detail aset lengkap dan semantik", () => {
-    const html = renderToStaticMarkup(<AssetDetailView asset={dummyAsset} />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <AssetDetailView asset={dummyAsset} />
+      </AuthProvider>,
+    )
 
     // Heading utama
     expect(html).toContain("<h1")
@@ -72,7 +79,11 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
   })
 
   it("merender kartu informasi karyawan penerima jika aset ditugaskan (assigned)", () => {
-    const html = renderToStaticMarkup(<AssetDetailView asset={dummyAsset} />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <AssetDetailView asset={dummyAsset} />
+      </AuthProvider>,
+    )
 
     expect(html).toContain('data-testid="asset-assigned-info"')
     expect(html).toContain("Siti Rahmawati")
@@ -91,7 +102,11 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
       assignedTo: null,
     }
 
-    const html = renderToStaticMarkup(<AssetDetailView asset={unassignedAsset} />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <AssetDetailView asset={unassignedAsset} />
+      </AuthProvider>,
+    )
 
     expect(html).toContain('data-testid="asset-unassigned-info"')
     expect(html).toContain("Aset Belum Ditugaskan (Available)")

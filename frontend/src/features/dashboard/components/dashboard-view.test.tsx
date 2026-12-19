@@ -1,6 +1,8 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import { AuthProvider, ROLE_NAMES } from "@/features/auth"
+import { createTestUser } from "@/test/auth-test-utils"
 import { DashboardView } from "./dashboard-view"
 import * as hooksModule from "../hooks/use-dashboard-summary"
 import type { DashboardSummary } from "../types"
@@ -63,7 +65,11 @@ describe("DashboardView component (EMPTRACK-94)", () => {
       isError: false,
     } as unknown as ReturnType<typeof hooksModule.useDashboardSummary>)
 
-    const html = renderToStaticMarkup(<DashboardView initialData={dummySummary} />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={createTestUser(ROLE_NAMES.SuperAdmin)}>
+        <DashboardView initialData={dummySummary} />
+      </AuthProvider>,
+    )
 
     expect(html).toContain('data-testid="dashboard-view"')
     expect(html).toContain("Dashboard")
@@ -88,7 +94,11 @@ describe("DashboardView component (EMPTRACK-94)", () => {
       isError: false,
     } as unknown as ReturnType<typeof hooksModule.useDashboardSummary>)
 
-    const html = renderToStaticMarkup(<DashboardView />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={createTestUser(ROLE_NAMES.SuperAdmin)}>
+        <DashboardView />
+      </AuthProvider>,
+    )
 
     expect(html).toContain('data-testid="dashboard-skeleton"')
   })
@@ -100,7 +110,11 @@ describe("DashboardView component (EMPTRACK-94)", () => {
       isError: true,
     } as unknown as ReturnType<typeof hooksModule.useDashboardSummary>)
 
-    const html = renderToStaticMarkup(<DashboardView />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={createTestUser(ROLE_NAMES.SuperAdmin)}>
+        <DashboardView />
+      </AuthProvider>,
+    )
 
     expect(html).toContain('data-testid="dashboard-error-state"')
     expect(html).toContain("Terjadi kesalahan saat memuat data ringkasan dashboard.")

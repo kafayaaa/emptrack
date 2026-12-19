@@ -63,7 +63,7 @@ export const assetSchema = z.object({
   serialNumber: z.string(),
   status: z.enum(ASSET_STATUSES),
   purchaseDate: z.string(), // ISO format YYYY-MM-DD
-  purchaseCost: z.number().nonnegative(),
+  purchaseCost: z.number().nonnegative().optional(),
   assignedToId: z.string().nullable(),
   assignedAt: z.string().nullable().optional(),
   assignedTo: assetAssignedEmployeeSchema.nullable().optional(),

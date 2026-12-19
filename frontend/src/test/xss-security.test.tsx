@@ -1,6 +1,8 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import { AuthProvider, ROLE_NAMES } from "@/features/auth"
+import { createTestUser } from "@/test/auth-test-utils"
 import { EmployeeDetailView } from "@/features/employees/components/employee-detail-view"
 import { AssetDetailView } from "@/features/assets/components/asset-detail-view"
 import type { Employee } from "@/features/employees/types"
@@ -36,6 +38,8 @@ vi.mock("@/features/assets/components", () => ({
 }))
 
 describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () => {
+  const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
+
   describe("React Output Escaping in EmployeeDetailView", () => {
     const maliciousEmployee: Employee = {
       id: "emp-malicious-1",
@@ -53,7 +57,11 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     }
 
     it("meng-escape payload script berbahaya pada nama karyawan dan tidak merender tag script mentah", () => {
-      const html = renderToStaticMarkup(<EmployeeDetailView employee={maliciousEmployee} />)
+      const html = renderToStaticMarkup(
+        <AuthProvider user={adminUser}>
+          <EmployeeDetailView employee={maliciousEmployee} />
+        </AuthProvider>,
+      )
 
       // Pastikan tag script TIDAK pernah muncul dalam bentuk tag mentah executable
       expect(html).not.toContain("<script>alert('xss-employee-name')</script>")
@@ -62,7 +70,11 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     })
 
     it("meng-escape payload img onerror pada department dan tidak mengeksekusi atribut event handler", () => {
-      const html = renderToStaticMarkup(<EmployeeDetailView employee={maliciousEmployee} />)
+      const html = renderToStaticMarkup(
+        <AuthProvider user={adminUser}>
+          <EmployeeDetailView employee={maliciousEmployee} />
+        </AuthProvider>,
+      )
 
       // Pastikan tidak ada tag <img> berbahaya yang dieksekusi browser
       expect(html).not.toContain("<img src=x onerror=")
@@ -71,7 +83,11 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     })
 
     it("meng-escape payload svg onload pada position", () => {
-      const html = renderToStaticMarkup(<EmployeeDetailView employee={maliciousEmployee} />)
+      const html = renderToStaticMarkup(
+        <AuthProvider user={adminUser}>
+          <EmployeeDetailView employee={maliciousEmployee} />
+        </AuthProvider>,
+      )
 
       expect(html).not.toContain("<svg onload=")
       expect(html).toContain("&lt;svg onload=alert(&#x27;xss-pos&#x27;)&gt;")
@@ -94,7 +110,11 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     }
 
     it("meng-escape payload script berbahaya pada nama aset", () => {
-      const html = renderToStaticMarkup(<AssetDetailView asset={maliciousAsset} />)
+      const html = renderToStaticMarkup(
+        <AuthProvider user={adminUser}>
+          <AssetDetailView asset={maliciousAsset} />
+        </AuthProvider>,
+      )
 
       expect(html).not.toContain("<script>window.location=")
       expect(html).toContain(
@@ -103,14 +123,22 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     })
 
     it("meng-escape tag iframe dan model berbahaya", () => {
-      const html = renderToStaticMarkup(<AssetDetailView asset={maliciousAsset} />)
+      const html = renderToStaticMarkup(
+        <AuthProvider user={adminUser}>
+          <AssetDetailView asset={maliciousAsset} />
+        </AuthProvider>,
+      )
 
       expect(html).not.toContain("<iframe")
       expect(html).toContain("&lt;iframe src=&#x27;javascript:alert(1)&#x27;&gt;&lt;/iframe&gt;")
     })
 
     it("meng-escape serial number dan catatan tanpa mengeksekusi tag b atau event handler onmouseover", () => {
-      const html = renderToStaticMarkup(<AssetDetailView asset={maliciousAsset} />)
+      const html = renderToStaticMarkup(
+        <AuthProvider user={adminUser}>
+          <AssetDetailView asset={maliciousAsset} />
+        </AuthProvider>,
+      )
 
       expect(html).not.toContain("<b onmouseover=")
       expect(html).toContain(

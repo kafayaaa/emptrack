@@ -7,9 +7,10 @@ import { useInfiniteEmployees, type UseInfiniteEmployeesOptions } from "../hooks
 import { useDataTableSorting, type UseDataTableSortingOptions } from "../../../hooks"
 import type { ColumnVisibilityState, OnChangeFn, RowSelectionState } from "@tanstack/react-table"
 import { EMPLOYEE_SORT_FIELDS, type EmployeeSortField } from "../schema/employee.schema"
-import { employeeColumns, getEmployeeColumnLabel } from "./columns"
+import { getEmployeeColumns, getEmployeeColumnLabel } from "./columns"
 import { EmployeeMobileCard } from "./employee-mobile-card"
 import type { Employee, EmployeeListInputQuery } from "../types"
+import { PERMISSIONS, usePermission } from "@/features/auth"
 
 export interface EmployeeInfiniteTableProps {
   /**
@@ -67,6 +68,12 @@ function BaseEmployeeInfiniteTable({
   onRowSelectionChange,
   showColumnVisibility = true,
 }: EmployeeInfiniteTableProps) {
+  const canDeleteEmployees = usePermission(PERMISSIONS.employeesDelete)
+  const columns = React.useMemo(
+    () => getEmployeeColumns({ canSelect: canDeleteEmployees }),
+    [canDeleteEmployees],
+  )
+
   const {
     sorting,
     onSortingChange,
@@ -141,7 +148,7 @@ function BaseEmployeeInfiniteTable({
 
         <VirtualizedDataTable
           ariaLabel="Tabel Data Karyawan (Scroll Tak Hingga)"
-          columns={employeeColumns}
+          columns={columns}
           data={employees}
           height={height}
           estimateRowHeight={48}
@@ -151,13 +158,18 @@ function BaseEmployeeInfiniteTable({
           onSortingChange={onSortingChange}
           columnVisibility={columnVisibility}
           onColumnVisibilityChange={onColumnVisibilityChange}
-          rowSelection={rowSelection}
-          onRowSelectionChange={onRowSelectionChange}
+          rowSelection={canDeleteEmployees ? rowSelection : undefined}
+          onRowSelectionChange={canDeleteEmployees ? onRowSelectionChange : undefined}
+          enableRowSelection={canDeleteEmployees}
           getRowId={(row) => row.id}
           showColumnVisibility={showColumnVisibility}
           getColumnLabel={getEmployeeColumnLabel}
           isLoading={isLoading}
-          cellWidths={["w-10", "w-20", "w-44", "w-32", "w-36", "w-20", "w-28"]}
+          cellWidths={
+            canDeleteEmployees
+              ? ["w-10", "w-20", "w-44", "w-32", "w-36", "w-20", "w-28"]
+              : ["w-20", "w-44", "w-32", "w-36", "w-20", "w-28"]
+          }
           isFetching={isFetching}
           isFetchingNextPage={isFetchingNextPage}
           onScrollToBottom={handleScrollToBottom}
@@ -181,8 +193,8 @@ function BaseEmployeeInfiniteTable({
             <EmployeeMobileCard
               key={employee.id}
               employee={employee}
-              isSelected={row?.getIsSelected?.()}
-              onSelectChange={(val) => row?.toggleSelected?.(val)}
+              isSelected={canDeleteEmployees ? row?.getIsSelected?.() : false}
+              onSelectChange={canDeleteEmployees ? (val) => row?.toggleSelected?.(val) : undefined}
             />
           )}
         />

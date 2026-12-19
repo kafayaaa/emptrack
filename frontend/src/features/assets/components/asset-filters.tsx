@@ -26,6 +26,10 @@ export interface AssetFiltersProps {
    */
   onResetFilters?: () => void
   /**
+   * Menampilkan filter penugasan (assigned/unassigned). Default: true.
+   */
+  showAssignedFilter?: boolean
+  /**
    * Class name tambahan untuk wrapper container.
    */
   className?: string
@@ -39,6 +43,7 @@ export function AssetFilters({
   filters,
   onFiltersChange,
   onResetFilters,
+  showAssignedFilter = true,
   className,
 }: AssetFiltersProps) {
   const { category, status, assignedTo } = filters
@@ -73,7 +78,7 @@ export function AssetFilters({
     [filters, onFiltersChange],
   )
 
-  const hasActiveFilters = Boolean(category || status || assignedTo)
+  const hasActiveFilters = Boolean(category || status || (showAssignedFilter && assignedTo))
 
   const handleReset = React.useCallback(() => {
     if (onResetFilters) {
@@ -108,13 +113,15 @@ export function AssetFilters({
         ariaLabel="Filter status aset"
       />
 
-      <DataTableSelectFilter
-        title="Penugasan"
-        options={ASSET_ASSIGNED_OPTIONS}
-        value={assignedTo}
-        onValueChange={handleAssignedToChange}
-        ariaLabel="Filter penugasan aset"
-      />
+      {showAssignedFilter && (
+        <DataTableSelectFilter
+          title="Penugasan"
+          options={ASSET_ASSIGNED_OPTIONS}
+          value={assignedTo}
+          onValueChange={handleAssignedToChange}
+          ariaLabel="Filter penugasan aset"
+        />
+      )}
 
       {hasActiveFilters && (
         <Button

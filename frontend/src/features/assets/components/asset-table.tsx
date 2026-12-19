@@ -12,9 +12,10 @@ import {
 } from "@/hooks"
 import type { ColumnVisibilityState, OnChangeFn, RowSelectionState } from "@tanstack/react-table"
 import { ASSET_SORT_FIELDS, type AssetSortField } from "../schema/asset.schema"
-import { assetColumns, getAssetColumnLabel } from "./columns"
+import { getAssetColumns, getAssetColumnLabel } from "./columns"
 import { AssetMobileCard } from "./asset-mobile-card"
 import type { Asset, AssetListInputQuery } from "../types"
+import { PERMISSIONS, useAuth } from "@/features/auth"
 
 export interface AssetTableProps {
   /**
@@ -76,6 +77,19 @@ function BaseAssetTable({
   onRowSelectionChange,
   showColumnVisibility = true,
 }: AssetTableProps) {
+  const { user, hasPermission, isEmployeeSelfScoped } = useAuth()
+  const canDeleteAssets = hasPermission(PERMISSIONS.assetsDelete)
+
+  const columns = React.useMemo(
+    () =>
+      getAssetColumns({
+        canSelect: canDeleteAssets,
+        showCost: !isEmployeeSelfScoped,
+        canLinkEmployee: (employeeId) => !isEmployeeSelfScoped || user.employeeId === employeeId,
+      }),
+    [canDeleteAssets, isEmployeeSelfScoped, user.employeeId],
+  )
+
   const {
     pagination,
     onPaginationChange,
@@ -128,6 +142,14 @@ function BaseAssetTable({
     filters && Object.values(filters).some((v) => Boolean(v && String(v).trim() !== "")),
   )
 
+  const cellWidths = React.useMemo(() => {
+    const widths = ["w-24", "w-44", "w-28", "w-36", "w-24", "w-32"]
+    if (canDeleteAssets) widths.unshift("w-10")
+    if (!isEmployeeSelfScoped) widths.push("w-28")
+    widths.push("w-28")
+    return widths
+  }, [canDeleteAssets, isEmployeeSelfScoped])
+
   return (
     <TableErrorBoundary
       title="Gagal memuat data aset"
@@ -136,7 +158,7 @@ function BaseAssetTable({
     >
       <DataTable
         ariaLabel="Tabel Data Aset Inventaris"
-        columns={assetColumns}
+        columns={columns}
         data={assets}
         rowCount={totalRows}
         pageCount={totalPages}
@@ -146,8 +168,9 @@ function BaseAssetTable({
         onSortingChange={onSortingChange}
         columnVisibility={columnVisibility}
         onColumnVisibilityChange={onColumnVisibilityChange}
-        rowSelection={rowSelection}
-        onRowSelectionChange={onRowSelectionChange}
+        rowSelection={canDeleteAssets ? rowSelection : undefined}
+        onRowSelectionChange={canDeleteAssets ? onRowSelectionChange : undefined}
+        enableRowSelection={canDeleteAssets}
         getRowId={(row) => row.id}
         showColumnVisibility={showColumnVisibility}
         getColumnLabel={getAssetColumnLabel}
@@ -156,7 +179,7 @@ function BaseAssetTable({
         isFetching={isFetching}
         isPlaceholderData={isPlaceholderData}
         skeletonRowCount={pagination.pageSize}
-        cellWidths={["w-10", "w-24", "w-44", "w-28", "w-36", "w-24", "w-32", "w-28", "w-28"]}
+        cellWidths={cellWidths}
         isError={isError}
         errorTitle="Gagal memuat data aset"
         errorDescription="Terjadi kendala saat mengambil data aset dari server."
@@ -164,19 +187,31 @@ function BaseAssetTable({
         retryLabel="Coba Lagi"
         onRetry={handleRetry}
         emptyIcon={hasActiveFilters ? SearchX : Box}
-        emptyTitle={hasActiveFilters ? "Tidak ada aset yang cocok" : "Belum ada data aset"}
+        emptyTitle={
+          hasActiveFilters
+            ? "Tidak ada aset yang cocok"
+            : isEmployeeSelfScoped
+              ? "Belum ada aset yang ditugaskan"
+              : "Belum ada data aset"
+        }
         emptyDescription={
           hasActiveFilters
             ? "Belum ada data aset inventaris yang cocok dengan kriteria pencarian atau filter yang dipilih. Silakan sesuaikan kata kunci atau atur ulang filter Anda."
-            : "Sistem belum memiliki catatan aset inventaris. Silakan daftarkan aset pertama untuk memulai pelacakan perangkat keras."
+            : isEmployeeSelfScoped
+              ? "Saat ini belum ada perangkat inventaris perusahaan yang ditugaskan kepada Anda."
+              : "Sistem belum memiliki catatan aset inventaris. Silakan daftarkan aset pertama untuk memulai pelacakan perangkat keras."
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         renderMobileCard={(asset: Asset, _index: number, row?: any) => (
           <AssetMobileCard
             key={asset.id}
             asset={asset}
-            isSelected={row?.getIsSelected?.()}
-            onSelectChange={(val) => row?.toggleSelected?.(val)}
+            isSelected={canDeleteAssets ? row?.getIsSelected?.() : false}
+            onSelectChange={canDeleteAssets ? (val) => row?.toggleSelected?.(val) : undefined}
+            canLinkEmployee={
+              !isEmployeeSelfScoped ||
+              (Boolean(asset.assignedToId) && user.employeeId === asset.assignedToId)
+            }
           />
         )}
       />

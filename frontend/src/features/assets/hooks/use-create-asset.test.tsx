@@ -84,7 +84,7 @@ describe("useCreateAsset hook (EMPTRACK-91)", () => {
       serialNumber: dummyCreatedAsset.serialNumber,
       status: dummyCreatedAsset.status,
       purchaseDate: dummyCreatedAsset.purchaseDate,
-      purchaseCost: dummyCreatedAsset.purchaseCost,
+      purchaseCost: dummyCreatedAsset.purchaseCost ?? 0,
       assignedToId: null,
       notes: null,
     }

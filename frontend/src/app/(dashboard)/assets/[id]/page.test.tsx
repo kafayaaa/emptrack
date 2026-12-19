@@ -135,5 +135,20 @@ describe("AssetDetailPage (/assets/[id]) (EMPTRACK-92)", () => {
       })
       expect(mockNotFound).not.toHaveBeenCalled()
     })
+
+    it("menampilkan AccessDeniedCard saat backend mengembalikan 403 (IDOR self-only)", async () => {
+      vi.spyOn(serverApiModule, "getAssetByIdServer").mockRejectedValue(
+        new ServerUpstreamError(403, "FORBIDDEN", "This action is unauthorized."),
+      )
+
+      const jsx = await AssetDetailPage({
+        params: Promise.resolve({ id: "ast-99" }),
+      })
+      const html = renderToStaticMarkup(jsx)
+
+      expect(html).toContain('data-testid="asset-detail-forbidden"')
+      expect(html).toContain('href="/assets"')
+      expect(html).toContain("Kembali ke Aset Saya")
+    })
   })
 })

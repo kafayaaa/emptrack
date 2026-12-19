@@ -1,6 +1,8 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import { AuthProvider, ROLE_NAMES } from "@/features/auth"
+import { createTestUser } from "@/test/auth-test-utils"
 import { EmployeeDetailView } from "./employee-detail-view"
 import { EmployeeDetailSkeleton } from "./employee-detail-skeleton"
 import { EmployeeDetailContainer } from "./employee-detail-container"
@@ -70,8 +72,14 @@ describe("EmployeeDetailSkeleton", () => {
 })
 
 describe("EmployeeDetailView", () => {
+  const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
+
   it("merender informasi detail employee lengkap dengan struktur semantic HTML yang kaya", () => {
-    const html = renderToStaticMarkup(<EmployeeDetailView employee={mockEmployee} />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <EmployeeDetailView employee={mockEmployee} />
+      </AuthProvider>,
+    )
 
     // Heading utama
     expect(html).toContain("<h1")
@@ -143,7 +151,11 @@ describe("EmployeeDetailView", () => {
   })
 
   it("menerapkan kelas tata letak responsif untuk mobile dan desktop (EMPTRACK-57)", () => {
-    const html = renderToStaticMarkup(<EmployeeDetailView employee={mockEmployee} />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <EmployeeDetailView employee={mockEmployee} />
+      </AuthProvider>,
+    )
 
     // Hero Profile Card padding responsif (p-4 di mobile, p-6 di sm/desktop)
     expect(html).toContain("p-4")
@@ -171,7 +183,11 @@ describe("EmployeeDetailView", () => {
       managerId: "1",
     }
 
-    const html = renderToStaticMarkup(<EmployeeDetailView employee={staffEmployee} />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <EmployeeDetailView employee={staffEmployee} />
+      </AuthProvider>,
+    )
 
     expect(html).toContain("Individual Contributor")
     expect(html).toContain("EMP-00001")
@@ -180,6 +196,8 @@ describe("EmployeeDetailView", () => {
 })
 
 describe("EmployeeDetailContainer", () => {
+  const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
+
   beforeEach(() => {
     vi.clearAllMocks()
   })
@@ -194,7 +212,11 @@ describe("EmployeeDetailContainer", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useEmployee>)
 
-    const html = renderToStaticMarkup(<EmployeeDetailContainer id="1" />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <EmployeeDetailContainer id="1" />
+      </AuthProvider>,
+    )
     expect(html).toContain('data-testid="employee-detail-skeleton"')
   })
 
@@ -208,7 +230,11 @@ describe("EmployeeDetailContainer", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useEmployee>)
 
-    const html = renderToStaticMarkup(<EmployeeDetailContainer id="999" />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <EmployeeDetailContainer id="999" />
+      </AuthProvider>,
+    )
     expect(html).toContain('data-testid="employee-detail-not-found"')
     expect(html).toContain('role="region"')
     expect(html).toContain("Employee Not Found")
@@ -224,7 +250,11 @@ describe("EmployeeDetailContainer", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useEmployee>)
 
-    const html = renderToStaticMarkup(<EmployeeDetailContainer id="1" />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <EmployeeDetailContainer id="1" />
+      </AuthProvider>,
+    )
     expect(html).toContain('data-testid="employee-detail-error"')
     expect(html).toContain('role="alert"')
     expect(html).toContain("Unable to Load Employee Details")
@@ -241,7 +271,11 @@ describe("EmployeeDetailContainer", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useEmployee>)
 
-    const html = renderToStaticMarkup(<EmployeeDetailContainer id="1" />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <EmployeeDetailContainer id="1" />
+      </AuthProvider>,
+    )
     expect(html).toContain(`data-testid="employee-detail-${mockEmployee.id}"`)
     expect(html).toContain("Daruna Daruna Oktovian")
   })
@@ -256,7 +290,11 @@ describe("EmployeeDetailContainer", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useEmployee>)
 
-    const html = renderToStaticMarkup(<EmployeeDetailContainer id="1" initialData={mockEmployee} />)
+    const html = renderToStaticMarkup(
+      <AuthProvider user={adminUser}>
+        <EmployeeDetailContainer id="1" initialData={mockEmployee} />
+      </AuthProvider>,
+    )
     expect(spy).toHaveBeenCalledWith("1", { initialData: mockEmployee })
     expect(html).toContain(`data-testid="employee-detail-${mockEmployee.id}"`)
   })
