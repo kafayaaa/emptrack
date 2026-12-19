@@ -17,6 +17,7 @@ use App\Models\Employee;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -125,7 +126,7 @@ class ApprovalRequestController extends Controller
     /**
      * Display the specified approval request with timeline steps and snapshots.
      */
-    public function show(ApprovalRequest $approvalRequest): ApprovalRequestResource
+    public function show(Request $request, ApprovalRequest $approvalRequest): ApprovalRequestResource
     {
         $approvalRequest->load([
             'requester.department:id,name',
@@ -135,6 +136,10 @@ class ApprovalRequestController extends Controller
         ]);
 
         Gate::authorize('view', $approvalRequest);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $actor->loadMissing(['roles:id,name', 'employee:id,user_id']);
 
         return new ApprovalRequestResource($approvalRequest);
     }
@@ -149,6 +154,8 @@ class ApprovalRequestController extends Controller
         ApprovalRequest $approvalRequest,
         ProcessApprovalStepAction $processAction,
     ): ApprovalRequestResource {
+        Gate::authorize('approve', $approvalRequest);
+
         /** @var User $actor */
         $actor = $request->user();
         $validated = $request->validated();
@@ -177,13 +184,25 @@ class ApprovalRequestController extends Controller
         $actorEmployee = $actor->employee;
 
         if ($tab === 'pending-my-approval') {
+            if (! Gate::forUser($actor)->allows('approvals.approve')) {
+                $query->whereRaw('1 = 0');
+
+                return;
+            }
+
             $actorRoles = $actor->getRoleNames()->values()->all();
             $actorLevel = $actorEmployee?->position->level;
 
             $query->whereIn('status', [
                 ApprovalRequestStatus::Pending->value,
                 ApprovalRequestStatus::InProgress->value,
-            ])->whereHas('steps', function (Builder $stepQuery) use ($actorEmployee, $actorRoles, $actorLevel): void {
+            ]);
+
+            if ($actorEmployee !== null) {
+                $query->where('requester_employee_id', '!=', $actorEmployee->id);
+            }
+
+            $query->whereHas('steps', function (Builder $stepQuery) use ($actorEmployee, $actorRoles, $actorLevel): void {
                 $stepQuery->whereColumn('approval_steps.step_order', 'approval_requests.current_step_order')
                     ->where('approval_steps.status', ApprovalStepStatus::Pending->value)
                     ->where(function (Builder $eligibility) use ($actorEmployee, $actorRoles, $actorLevel): void {
