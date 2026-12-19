@@ -10,11 +10,15 @@ import {
 import { employeeFormSchema } from "@/features/employees/schema/employee-form.schema"
 import { isEmployeeEmailUniqueServer } from "@/features/employees/api/employees.server"
 import {
+  assertSameOrigin,
   bffErrorResponse,
   bffPrivateResponse,
+  enforceBffRateLimit,
   fetchLaravelBackend,
+  getTrustedClientIp,
   handleLaravelException,
   handleLaravelUpstreamFailure,
+  readJsonBodyWithLimit,
   requireServerAuthToken,
 } from "@/lib/bff-proxy"
 
@@ -55,7 +59,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const res = await fetchLaravelBackend(upstream, { token: auth.token })
+    const res = await fetchLaravelBackend(upstream, {
+      token: auth.token,
+      clientIp: getTrustedClientIp(request),
+    })
     if (!res.ok) {
       return handleLaravelUpstreamFailure(res, "Backend mengembalikan error.")
     }
@@ -78,19 +85,30 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const csrfError = assertSameOrigin(request)
+  if (csrfError) {
+    return csrfError
+  }
+
+  const rateLimitError = enforceBffRateLimit(request, "employees:mutate", {
+    limit: 60,
+    windowMs: 60_000,
+  })
+  if (rateLimitError) {
+    return rateLimitError
+  }
+
   const auth = await requireServerAuthToken()
   if ("response" in auth) {
     return auth.response
   }
 
-  let bodyJson: unknown
-  try {
-    bodyJson = await request.json()
-  } catch {
-    return bffErrorResponse(400, "INVALID_JSON", "Format body request bukan JSON yang valid.")
+  const bodyResult = await readJsonBodyWithLimit(request)
+  if ("response" in bodyResult) {
+    return bodyResult.response
   }
 
-  const parsed = employeeFormSchema.safeParse(bodyJson)
+  const parsed = employeeFormSchema.safeParse(bodyResult.data)
   if (!parsed.success) {
     return bffErrorResponse(
       400,
@@ -100,8 +118,15 @@ export async function POST(request: NextRequest) {
     )
   }
 
+  const clientIp = getTrustedClientIp(request)
+
   try {
-    const isUnique = await isEmployeeEmailUniqueServer(parsed.data.email, undefined, auth.token)
+    const isUnique = await isEmployeeEmailUniqueServer(
+      parsed.data.email,
+      undefined,
+      auth.token,
+      clientIp,
+    )
     if (!isUnique) {
       return bffErrorResponse(
         409,
@@ -119,6 +144,7 @@ export async function POST(request: NextRequest) {
       token: auth.token,
       method: "POST",
       body: parsed.data,
+      clientIp,
     })
 
     if (!res.ok) {

@@ -9,11 +9,15 @@ import {
 } from "@/features/assets/schema/asset.schema"
 import { assetFormSchema } from "@/features/assets/schema/asset-form.schema"
 import {
+  assertSameOrigin,
   bffErrorResponse,
   bffPrivateResponse,
+  enforceBffRateLimit,
   fetchLaravelBackend,
+  getTrustedClientIp,
   handleLaravelException,
   handleLaravelUpstreamFailure,
+  readJsonBodyWithLimit,
   requireServerAuthToken,
 } from "@/lib/bff-proxy"
 
@@ -54,7 +58,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const res = await fetchLaravelBackend(upstream, { token: auth.token })
+    const res = await fetchLaravelBackend(upstream, {
+      token: auth.token,
+      clientIp: getTrustedClientIp(request),
+    })
 
     if (!res.ok) {
       return handleLaravelUpstreamFailure(res, "Backend mengembalikan error.")
@@ -78,19 +85,30 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const csrfError = assertSameOrigin(request)
+  if (csrfError) {
+    return csrfError
+  }
+
+  const rateLimitError = enforceBffRateLimit(request, "assets:mutate", {
+    limit: 60,
+    windowMs: 60_000,
+  })
+  if (rateLimitError) {
+    return rateLimitError
+  }
+
   const auth = await requireServerAuthToken()
   if ("response" in auth) {
     return auth.response
   }
 
-  let bodyJson: unknown
-  try {
-    bodyJson = await request.json()
-  } catch {
-    return bffErrorResponse(400, "INVALID_JSON", "Format body request bukan JSON yang valid.")
+  const bodyResult = await readJsonBodyWithLimit(request)
+  if ("response" in bodyResult) {
+    return bodyResult.response
   }
 
-  const parsed = assetFormSchema.safeParse(bodyJson)
+  const parsed = assetFormSchema.safeParse(bodyResult.data)
   if (!parsed.success) {
     return bffErrorResponse(
       400,
@@ -113,6 +131,7 @@ export async function POST(request: NextRequest) {
       token: auth.token,
       method: "POST",
       body: payload,
+      clientIp: getTrustedClientIp(request),
     })
 
     if (!res.ok) {
@@ -125,7 +144,6 @@ export async function POST(request: NextRequest) {
         502,
         "UPSTREAM_INVALID",
         "Data aset yang disimpan tidak sesuai spesifikasi schema.",
-        z.flattenError(parsedAsset.error).fieldErrors,
       )
     }
 

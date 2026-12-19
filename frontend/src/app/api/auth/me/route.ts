@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server"
+import { NextResponse, type NextRequest } from "next/server"
 import { serverEnv } from "@/env.server"
 import { laravelMeUpstreamSchema } from "@/features/auth/schema/auth.schema"
 import { AUTH_CACHE_CONTROL_HEADER } from "@/lib/auth-cookie"
@@ -12,9 +12,9 @@ import {
   touchAuthActivityCookie,
   upstreamAuthHeaders,
 } from "@/lib/auth-server"
-import { handleLaravelException } from "@/lib/bff-proxy"
+import { getTrustedClientIp, handleLaravelException } from "@/lib/bff-proxy"
 
-export async function GET() {
+export async function GET(request?: NextRequest) {
   const token = await getServerAuthToken()
 
   if (!token) {
@@ -27,13 +27,15 @@ export async function GET() {
     return response
   }
 
+  const clientIp = request ? getTrustedClientIp(request) : null
+
   try {
     const upstreamUrl = new URL("/api/v1/auth/me", serverEnv.BACKEND_URL)
     const upstreamRes = await fetch(upstreamUrl, {
       method: "GET",
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
-      headers: upstreamAuthHeaders(token),
+      headers: upstreamAuthHeaders(token, clientIp),
     })
 
     if (!upstreamRes.ok) {

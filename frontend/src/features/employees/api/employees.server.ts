@@ -91,6 +91,7 @@ export async function isEmployeeEmailUniqueServer(
   email: string,
   excludeId?: string,
   tokenOverride?: string,
+  clientIp?: string | null,
 ): Promise<boolean> {
   const normalizedEmail = email?.trim().toLowerCase()
   if (!normalizedEmail) {
@@ -110,7 +111,7 @@ export async function isEmployeeEmailUniqueServer(
 
   let res: Response
   try {
-    res = await fetchLaravelBackend(upstream, { token })
+    res = await fetchLaravelBackend(upstream, { token, clientIp })
   } catch (error) {
     if (isAbortOrTimeoutError(error)) {
       throw new ServerUpstreamError(504, "UPSTREAM_TIMEOUT", "Backend terlalu lama merespons.")
