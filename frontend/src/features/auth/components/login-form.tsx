@@ -2,25 +2,35 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { LockIcon, MailIcon, Loader2Icon, AlertCircleIcon } from "lucide-react"
+import { LockIcon, MailIcon, Loader2Icon, AlertCircleIcon, ClockAlertIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ApiError } from "@/lib/api-client"
-import { sanitizeRedirectPath } from "@/lib/auth-cookie"
+import { sanitizeRedirectPath, type AuthExpiryReason } from "@/lib/auth-cookie"
 import { loginWithCredentials } from "../api/auth.api"
 import { loginCredentialsSchema, type LoginCredentials } from "../schema/auth.schema"
 
-interface LoginFormProps {
-  redirectPath?: string
+const AUTH_EXPIRY_MESSAGES: Record<AuthExpiryReason, string> = {
+  expired: "Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.",
+  idle: "Sesi Anda telah berakhir karena tidak ada aktivitas (idle timeout). Silakan masuk kembali untuk melanjutkan.",
+  inactive:
+    "Akun Anda sudah tidak aktif. Silakan hubungi administrator untuk informasi lebih lanjut.",
 }
 
-export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
+interface LoginFormProps {
+  redirectPath?: string
+  reason?: AuthExpiryReason
+}
+
+export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const [serverError, setServerError] = useState<string | null>(null)
 
   const {
@@ -40,6 +50,9 @@ export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
 
     try {
       const session = await loginWithCredentials(values)
+      // Batalkan request aktif & hapus cache akun sebelumnya sebelum berpindah halaman.
+      await queryClient.cancelQueries()
+      queryClient.clear()
       toast.success(`Selamat datang, ${session.user.name}`)
       router.replace(sanitizeRedirectPath(redirectPath, "/dashboard"))
       router.refresh()
@@ -62,6 +75,17 @@ export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          {reason && !serverError ? (
+            <div
+              role="status"
+              data-testid="auth-expiry-banner"
+              className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning-foreground dark:text-warning"
+            >
+              <ClockAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{AUTH_EXPIRY_MESSAGES[reason]}</span>
+            </div>
+          ) : null}
+
           {serverError ? (
             <div
               role="alert"
