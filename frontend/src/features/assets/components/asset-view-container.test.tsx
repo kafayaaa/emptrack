@@ -84,7 +84,7 @@ describe("AssetViewContainer component (EMPTRACK-89)", () => {
     })
   })
 
-  it("memetakan filter penugasan (assignedTo) ke status aset saat status belum disetel spesifik", () => {
+  it("memetakan filter penugasan (assignedTo) ke isAssigned secara independen dari status", () => {
     vi.mocked(nuqsModule.useQueryState).mockImplementation((key) => {
       if (key === "assignedTo") {
         return ["assigned", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
@@ -97,7 +97,26 @@ describe("AssetViewContainer component (EMPTRACK-89)", () => {
 
     renderView()
     expect(capturedTableFilters).toEqual({
-      status: "assigned",
+      isAssigned: "true",
+    })
+
+    vi.mocked(nuqsModule.useQueryState).mockImplementation((key) => {
+      if (key === "assignedTo") {
+        return ["unassigned", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
+      }
+      if (key === "status") {
+        return ["maintenance", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
+      }
+      if (key === "page") {
+        return [1, vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
+      }
+      return ["", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
+    })
+
+    renderView()
+    expect(capturedTableFilters).toEqual({
+      status: "maintenance",
+      isAssigned: "false",
     })
   })
 

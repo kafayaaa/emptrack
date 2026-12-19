@@ -90,6 +90,15 @@ export function EmployeeViewContainer() {
 
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
 
+  const selectionScopeKey = `${viewMode}|${page}|${search}|${department}|${position}|${status}`
+  const [prevSelectionScopeKey, setPrevSelectionScopeKey] = React.useState(selectionScopeKey)
+  if (prevSelectionScopeKey !== selectionScopeKey) {
+    setPrevSelectionScopeKey(selectionScopeKey)
+    if (Object.keys(rowSelection).length > 0) {
+      setRowSelection({})
+    }
+  }
+
   const selectedEmployeeIds = React.useMemo(
     () => (canDeleteEmployees ? Object.keys(rowSelection).filter((id) => rowSelection[id]) : []),
     [canDeleteEmployees, rowSelection],

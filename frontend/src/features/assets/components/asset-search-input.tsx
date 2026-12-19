@@ -39,7 +39,7 @@ export interface AssetSearchInputProps {
 export function AssetSearchInput({
   search: controlledSearch,
   onSearchChange,
-  placeholder = "Cari nama aset, tag, atau model...",
+  placeholder = "Cari nama aset, tag, model, atau nomor seri...",
   debounceMs = 300,
   className,
   containerClassName,

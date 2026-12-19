@@ -31,7 +31,7 @@ describe("AssetSearchInput component (EMPTRACK-89)", () => {
 
   it("merender dengan placeholder default pencarian aset", () => {
     const html = renderToStaticMarkup(<AssetSearchInput />)
-    expect(html).toContain('placeholder="Cari nama aset, tag, atau model..."')
+    expect(html).toContain('placeholder="Cari nama aset, tag, model, atau nomor seri..."')
     expect(html).toContain('aria-label="Cari aset"')
   })
 
