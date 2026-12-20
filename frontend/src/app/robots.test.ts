@@ -21,6 +21,8 @@ describe("robots.txt metadata route", () => {
     expect(mainRule.disallow).toContain("/employees/benchmark")
     expect(mainRule.disallow).toContain("/assets")
     expect(mainRule.disallow).toContain("/approvals")
+    expect(mainRule.disallow).toContain("/profile")
+    expect(mainRule.disallow).toContain("/notifications")
     expect(mainRule.disallow).toContain("/login")
   })
 
