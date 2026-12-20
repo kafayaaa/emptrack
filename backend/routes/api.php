@@ -36,6 +36,8 @@ Route::middleware(['auth:sanctum', EnsureTokenAndUserValid::class])->group(funct
     Route::prefix('users')->group(function (): void {
         Route::get('/', [UserController::class, 'index']);
         Route::post('/', [UserController::class, 'store']);
+        Route::get('/{user}', [UserController::class, 'show'])->whereNumber('user');
+        Route::patch('/{user}', [UserController::class, 'update'])->whereNumber('user');
         Route::patch('/{user}/role', [UserController::class, 'updateRole'])->whereNumber('user');
     });
 

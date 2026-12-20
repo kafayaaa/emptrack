@@ -26,13 +26,10 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 
-import {
-  EMPLOYEE_DEPARTMENTS,
-  EMPLOYEE_POSITIONS,
-  ALL_EMPLOYEE_POSITIONS,
-  EMPLOYEE_STATUS_OPTIONS,
-  type EmployeeDepartment,
-} from "../constants"
+import { EMPLOYEE_STATUS_OPTIONS } from "../constants"
+import { useDepartments, usePositions } from "@/features/master-data/hooks/use-master-data"
+import { ProjectCombobox } from "@/features/master-data/components/project-combobox"
+import { EmployeePickerCombobox } from "./employee-picker-combobox"
 import {
   createEmployeeFormSchema,
   defaultEmployeeFormValues,
@@ -166,7 +163,7 @@ export function EmployeeForm({
       hireDate: initialData.hireDate ?? defaultEmployeeFormValues.hireDate,
       isManager: initialData.isManager ?? false,
       managerId: initialData.managerId ?? null,
-      projectId: initialData.projectId ?? "1",
+      projectId: initialData.projectId ?? "",
     }
   }, [initialData])
 
@@ -182,18 +179,45 @@ export function EmployeeForm({
     reValidateMode: "onChange",
   })
 
-  // Pantau perubahan departemen untuk memperbarui opsi posisi secara dinamis
+  // Ambil master data departemen & posisi secara dinamis dari API
   const selectedDepartment = useWatch({
     control: form.control,
     name: "department",
   })
 
+  const {
+    data: departmentsData,
+    isLoading: isLoadingDepartments,
+    isError: isDepartmentsError,
+  } = useDepartments({ page: 1, pageSize: 100 })
+
+  const departments = React.useMemo(() => departmentsData?.data ?? [], [departmentsData?.data])
+
+  const selectedDepartmentRecord = React.useMemo(
+    () => departments.find((dept) => dept.name === selectedDepartment) ?? null,
+    [departments, selectedDepartment],
+  )
+
+  const {
+    data: positionsData,
+    isLoading: isLoadingPositions,
+    isError: isPositionsError,
+  } = usePositions(
+    {
+      page: 1,
+      pageSize: 100,
+      ...(selectedDepartmentRecord ? { departmentId: selectedDepartmentRecord.id } : {}),
+    },
+    { enabled: Boolean(selectedDepartmentRecord) || !selectedDepartment },
+  )
+
   const availablePositions = React.useMemo(() => {
-    if (selectedDepartment && selectedDepartment in EMPLOYEE_POSITIONS) {
-      return EMPLOYEE_POSITIONS[selectedDepartment as EmployeeDepartment]
+    const uniqueTitles = new Set<string>()
+    for (const pos of positionsData?.data ?? []) {
+      uniqueTitles.add(pos.title)
     }
-    return ALL_EMPLOYEE_POSITIONS
-  }, [selectedDepartment])
+    return Array.from(uniqueTitles)
+  }, [positionsData?.data])
 
   // Pantau input email untuk validasi asinkron dengan debounce & guard race/stale state
   const currentEmail = useWatch({
@@ -439,33 +463,44 @@ export function EmployeeForm({
                   <Select
                     value={field.value}
                     onValueChange={(val) => {
-                      field.onChange(val ?? "")
-                      // Reset posisi jika posisi saat ini tidak ada di departemen baru
-                      const currentPosition = form.getValues("position")
-                      if (val && val in EMPLOYEE_POSITIONS) {
-                        const validPositions = EMPLOYEE_POSITIONS[val as EmployeeDepartment]
-                        if (currentPosition && !validPositions.includes(currentPosition)) {
-                          form.setValue("position", "", { shouldValidate: true })
-                        }
+                      const nextDept = val ?? ""
+                      if (nextDept !== field.value) {
+                        form.setValue("position", "", { shouldValidate: false })
                       }
+                      field.onChange(nextDept)
                     }}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isLoadingDepartments}
                   >
                     <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih Departemen">
-                          {(val) => val || "Pilih Departemen"}
+                      <SelectTrigger className="w-full" data-testid="employee-department-select">
+                        <SelectValue
+                          placeholder={
+                            isLoadingDepartments ? "Memuat departemen..." : "Pilih Departemen"
+                          }
+                        >
+                          {(val) =>
+                            val ||
+                            (isLoadingDepartments ? "Memuat departemen..." : "Pilih Departemen")
+                          }
                         </SelectValue>
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {EMPLOYEE_DEPARTMENTS.map((dept) => (
-                        <SelectItem key={dept} value={dept}>
-                          {dept}
+                      {departments.map((dept) => (
+                        <SelectItem key={dept.id} value={dept.name}>
+                          {dept.name}
                         </SelectItem>
                       ))}
+                      {field.value && !departments.some((d) => d.name === field.value) && (
+                        <SelectItem value={field.value}>{field.value}</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
+                  {isDepartmentsError && (
+                    <FormDescription className="text-destructive">
+                      Gagal memuat daftar departemen dari server.
+                    </FormDescription>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
@@ -480,12 +515,16 @@ export function EmployeeForm({
                   <Select
                     value={field.value}
                     onValueChange={(val) => field.onChange(val ?? "")}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isLoadingPositions}
                   >
                     <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih Posisi">
-                          {(val) => val || "Pilih Posisi"}
+                      <SelectTrigger className="w-full" data-testid="employee-position-select">
+                        <SelectValue
+                          placeholder={isLoadingPositions ? "Memuat posisi..." : "Pilih Posisi"}
+                        >
+                          {(val) =>
+                            val || (isLoadingPositions ? "Memuat posisi..." : "Pilih Posisi")
+                          }
                         </SelectValue>
                       </SelectTrigger>
                     </FormControl>
@@ -495,8 +534,25 @@ export function EmployeeForm({
                           {pos}
                         </SelectItem>
                       ))}
+                      {field.value && !availablePositions.includes(field.value) && (
+                        <SelectItem value={field.value}>{field.value}</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
+                  {isPositionsError && (
+                    <FormDescription className="text-destructive">
+                      Gagal memuat daftar posisi dari server.
+                    </FormDescription>
+                  )}
+                  {!isLoadingPositions &&
+                    !isPositionsError &&
+                    selectedDepartment &&
+                    availablePositions.length === 0 && (
+                      <FormDescription>
+                        Belum ada posisi untuk departemen {selectedDepartment}. Tambahkan di menu
+                        Master Data → Positions.
+                      </FormDescription>
+                    )}
                   <FormMessage />
                 </FormItem>
               )}
@@ -554,12 +610,22 @@ export function EmployeeForm({
               control={form.control}
               name="projectId"
               render={({ field }) => (
-                <FormItem>
-                  <FormLabel>ID Proyek</FormLabel>
+                <FormItem className="md:col-span-2">
+                  <FormLabel>Proyek</FormLabel>
                   <FormControl>
-                    <Input placeholder="misal: 1" disabled={isSubmitting} {...field} />
+                    <ProjectCombobox
+                      value={field.value || null}
+                      initialProject={initialData?.project ?? null}
+                      onValueChange={(nextId) => field.onChange(nextId ?? "")}
+                      placeholder="Cari kode atau nama proyek..."
+                      ariaLabel="Pilih proyek karyawan"
+                      disabled={isSubmitting}
+                      data-testid="employee-project-combobox"
+                    />
                   </FormControl>
-                  <FormDescription>ID proyek aktif yang ditugaskan</FormDescription>
+                  <FormDescription>
+                    Cari berdasarkan kode proyek atau nama proyek aktif yang ditugaskan.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -606,16 +672,25 @@ export function EmployeeForm({
               name="managerId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>ID Manajer (Opsional)</FormLabel>
+                  <FormLabel>Atasan Langsung / Manajer (Opsional)</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="Kosongkan jika pimpinan tertinggi"
-                      value={field.value ?? ""}
-                      onChange={(e) => field.onChange(e.target.value || null)}
+                    <EmployeePickerCombobox
+                      value={field.value ?? null}
+                      initialEmployee={initialData?.manager ?? null}
+                      onlyManagers={true}
+                      status="active"
+                      excludeId={initialData?.id}
+                      onValueChange={(nextId) => field.onChange(nextId)}
+                      placeholder="Cari nama manajer aktif..."
+                      ariaLabel="Pilih manajer karyawan"
+                      clearAriaLabel="Hapus pilihan manajer"
                       disabled={isSubmitting}
+                      data-testid="employee-manager-combobox"
                     />
                   </FormControl>
-                  <FormDescription>ID numerik pegawai atasan langsung</FormDescription>
+                  <FormDescription>
+                    Kosongkan jika karyawan ini adalah pimpinan tertinggi tanpa atasan langsung.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

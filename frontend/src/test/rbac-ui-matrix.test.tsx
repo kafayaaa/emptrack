@@ -38,6 +38,10 @@ vi.mock("@/features/employees/components/employee-bulk-delete-dialog", () => ({
     <button data-testid="btn-bulk-delete-employee">Hapus Karyawan Terpilih</button>
   ),
 }))
+vi.mock("@/features/employees/components/employee-filters", () => ({
+  EmployeeFilters: () => <div data-testid="employee-filters-mock" />,
+}))
+
 vi.mock("@/features/employees/components/employee-table", () => ({
   EmployeeTable: ({
     rowSelection,

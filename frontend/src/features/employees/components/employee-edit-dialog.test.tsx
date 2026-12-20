@@ -1,6 +1,7 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { EmployeeEditDialog } from "./employee-edit-dialog"
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { EmployeeForm } from "./employee-form"
@@ -74,17 +75,20 @@ describe("EmployeeEditDialog component", () => {
   })
 
   it("renders dialog header and prefilled EmployeeForm correctly", () => {
+    const queryClient = new QueryClient()
     const html = renderToStaticMarkup(
-      <Dialog>
-        <DialogHeader>
-          <DialogTitle>Edit Data Karyawan</DialogTitle>
-          <DialogDescription>
-            Perbarui rincian informasi data diri, jabatan, atau hierarki untuk{" "}
-            {dummyEmployee.fullName}.
-          </DialogDescription>
-        </DialogHeader>
-        <EmployeeForm initialData={dummyEmployee} onSubmit={vi.fn()} onCancel={vi.fn()} />
-      </Dialog>,
+      <QueryClientProvider client={queryClient}>
+        <Dialog>
+          <DialogHeader>
+            <DialogTitle>Edit Data Karyawan</DialogTitle>
+            <DialogDescription>
+              Perbarui rincian informasi data diri, jabatan, atau hierarki untuk{" "}
+              {dummyEmployee.fullName}.
+            </DialogDescription>
+          </DialogHeader>
+          <EmployeeForm initialData={dummyEmployee} onSubmit={vi.fn()} onCancel={vi.fn()} />
+        </Dialog>
+      </QueryClientProvider>,
     )
 
     expect(html).toContain("Edit Data Karyawan")

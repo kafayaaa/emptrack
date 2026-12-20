@@ -17,6 +17,10 @@ vi.mock("nuqs", async (importOriginal) => {
 let capturedTableFilters: unknown = null
 let capturedInfiniteFilters: unknown = null
 
+vi.mock("./employee-filters", () => ({
+  EmployeeFilters: () => <div data-testid="employee-filters-mock" />,
+}))
+
 vi.mock("./employee-table", () => ({
   EmployeeTable: (props: { filters?: unknown }) => {
     capturedTableFilters = props.filters
@@ -93,7 +97,7 @@ describe("EmployeeViewContainer", () => {
     expect(capturedInfiniteFilters).toEqual({ search: "Bob" })
   })
 
-  it("passes department, position, and status filters to EmployeeTable", () => {
+  it("passes department, position, status, projectId, and isManager filters to EmployeeTable", () => {
     vi.mocked(nuqsModule.useQueryState).mockImplementation((key) => {
       if (key === "view") {
         return ["paginated", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
@@ -109,6 +113,12 @@ describe("EmployeeViewContainer", () => {
       if (key === "status") {
         return ["active", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
       }
+      if (key === "projectId") {
+        return ["42", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
+      }
+      if (key === "isManager") {
+        return ["true", vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
+      }
       return [null, vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
 
@@ -118,6 +128,8 @@ describe("EmployeeViewContainer", () => {
       department: "Engineering",
       position: "Frontend Developer",
       status: "active",
+      projectId: "42",
+      isManager: "true",
     })
   })
 

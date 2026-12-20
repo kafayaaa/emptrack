@@ -8,6 +8,80 @@ vi.mock("../api/employees.api", () => ({
   checkEmployeeEmailUnique: vi.fn().mockResolvedValue(true),
 }))
 
+vi.mock("@/features/master-data/hooks/use-master-data", () => ({
+  useDepartments: () => ({
+    data: {
+      data: [
+        { id: "1", name: "Engineering", code: "ENG" },
+        { id: "2", name: "Finance", code: "FIN" },
+        { id: "9", name: "Data Analytics", code: "DATA" },
+      ],
+      meta: { page: 1, pageSize: 100, total: 3, totalPages: 1 },
+    },
+    isLoading: false,
+    isError: false,
+  }),
+  usePositions: () => ({
+    data: {
+      data: [
+        { id: "11", departmentId: "1", title: "Frontend Developer", level: 1 },
+        { id: "12", departmentId: "2", title: "Accountant", level: 1 },
+      ],
+      meta: { page: 1, pageSize: 100, total: 2, totalPages: 1 },
+    },
+    isLoading: false,
+    isError: false,
+  }),
+  useProjects: () => ({
+    data: {
+      data: [
+        {
+          id: "5",
+          projectCode: "PRJ-0005",
+          name: "Cloud Migration",
+          departmentId: "1",
+          status: "active",
+          startDate: "2025-01-01",
+        },
+      ],
+      meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+    },
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useProject: (id: string | null | undefined) => ({
+    data:
+      id === "5"
+        ? {
+            id: "5",
+            projectCode: "PRJ-0005",
+            name: "Cloud Migration",
+            departmentId: "1",
+            status: "active",
+            startDate: "2025-01-01",
+          }
+        : undefined,
+  }),
+}))
+
+vi.mock("./employee-picker-combobox", () => ({
+  EmployeePickerCombobox: ({
+    value,
+    ariaLabel,
+    "data-testid": testId,
+  }: {
+    value?: string | null
+    ariaLabel?: string
+    "data-testid"?: string
+  }) => (
+    <div data-testid={testId ?? "employee-picker-mock"} data-value={value ?? ""}>
+      {ariaLabel}
+    </div>
+  ),
+}))
+
 describe("EmployeeForm component", () => {
   const dummyEmployee: Employee = {
     id: "emp-1",
@@ -22,9 +96,14 @@ describe("EmployeeForm component", () => {
     isManager: true,
     managerId: null,
     projectId: "5",
+    project: {
+      id: "5",
+      projectCode: "PRJ-0005",
+      name: "Cloud Migration",
+    },
   }
 
-  it("renders all form fields, labels, and placeholders in Create mode", () => {
+  it("renders all form fields, dynamic API comboboxes, and labels in Create mode", () => {
     const handleSubmit = vi.fn()
     const html = renderToStaticMarkup(<EmployeeForm onSubmit={handleSubmit} />)
 
@@ -42,15 +121,21 @@ describe("EmployeeForm component", () => {
     expect(html).toContain("Posisi / Jabatan")
     expect(html).toContain("Status Karyawan")
     expect(html).toContain("Tanggal Mulai Kerja")
-    expect(html).toContain("ID Proyek")
+    expect(html).toContain("Proyek")
+    expect(html).toContain('data-testid="employee-project-combobox"')
     expect(html).toContain("Tingkat Manajer")
-    expect(html).toContain("ID Manajer (Opsional)")
+    expect(html).toContain("Atasan Langsung / Manajer (Opsional)")
+    expect(html).toContain('data-testid="employee-manager-combobox"')
+
+    // No hardcoded raw ID inputs
+    expect(html).not.toContain("ID Proyek")
+    expect(html).not.toContain("ID Manajer (Opsional)")
 
     // Button label
     expect(html).toContain("Tambah Karyawan")
   })
 
-  it("pre-fills form inputs with initialData in Edit mode", () => {
+  it("pre-fills form inputs and project summary with initialData in Edit mode", () => {
     const handleSubmit = vi.fn()
     const html = renderToStaticMarkup(
       <EmployeeForm initialData={dummyEmployee} onSubmit={handleSubmit} />,
@@ -61,7 +146,7 @@ describe("EmployeeForm component", () => {
     expect(html).toContain('value="siti.rahma@perusahaan.com"')
     expect(html).toContain('value="+62 811-2233-4455"')
     expect(html).toContain('value="2023-05-10"')
-    expect(html).toContain('value="5"')
+    expect(html).toContain("PRJ-0005 — Cloud Migration")
     expect(html).toContain("Simpan Perubahan")
   })
 
@@ -102,7 +187,6 @@ describe("EmployeeForm component", () => {
   })
 
   it("prevents stale or out-of-order check-email results from leaking to a different email", () => {
-    // Email lama sudah dicek tidak unik, user mengetik email baru sebelum debounce selesai
     const staleTaken = resolveEmailUniquenessState({
       currentEmail: "baru@perusahaan.com",
       debouncedEmail: "lama@perusahaan.com",
@@ -112,7 +196,6 @@ describe("EmployeeForm component", () => {
     expect(staleTaken.isEmailUnique).toBeNull()
     expect(staleTaken.isCheckingEmail).toBe(false)
 
-    // Email lama tersedia, user mengubah input menjadi email baru yang belum dicek
     const staleAvailable = resolveEmailUniquenessState({
       currentEmail: "duplikat@perusahaan.com",
       debouncedEmail: "duplikat@perusahaan.com",
@@ -122,7 +205,6 @@ describe("EmployeeForm component", () => {
     expect(staleAvailable.isEmailUnique).toBeNull()
     expect(staleAvailable.isCheckingEmail).toBe(true)
 
-    // Saat hasil cocok dengan input aktif saat ini, nilai akurat dikembalikan
     const matchedTaken = resolveEmailUniquenessState({
       currentEmail: "DUP@perusahaan.com",
       debouncedEmail: "dup@perusahaan.com",
@@ -132,7 +214,6 @@ describe("EmployeeForm component", () => {
     expect(matchedTaken.isEmailUnique).toBe(false)
     expect(matchedTaken.isCheckingEmail).toBe(false)
 
-    // Pada mode edit, email sama dengan initialEmail dianggap unik tanpa cek jaringan
     const sameInitial = resolveEmailUniquenessState({
       currentEmail: "siti.rahma@perusahaan.com",
       initialEmail: "siti.rahma@perusahaan.com",

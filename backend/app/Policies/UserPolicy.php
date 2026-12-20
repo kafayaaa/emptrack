@@ -31,6 +31,14 @@ class UserPolicy
     }
 
     /**
+     * Determine whether the user can update a user's profile, status, or employee link.
+     */
+    public function update(User $authUser, User $model): bool
+    {
+        return $authUser->hasPermissionTo('users.update');
+    }
+
+    /**
      * Determine whether the user can update a user's role.
      */
     public function updateRole(User $authUser, User $model): bool

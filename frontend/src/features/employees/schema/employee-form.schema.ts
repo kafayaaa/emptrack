@@ -1,6 +1,5 @@
 import { z } from "zod"
 import { isValidCalendarDate } from "@/lib/date"
-import { EMPLOYEE_DEPARTMENTS, EMPLOYEE_POSITIONS, type EmployeeDepartment } from "../constants"
 
 const baseEmployeeFormSchema = z.object({
   employeeNumber: z
@@ -40,10 +39,12 @@ const baseEmployeeFormSchema = z.object({
     .string()
     .trim()
     .min(1, "Departemen wajib dipilih")
-    .refine((dept) => EMPLOYEE_DEPARTMENTS.includes(dept as EmployeeDepartment), {
-      message: "Departemen yang dipilih tidak valid",
-    }),
-  position: z.string().trim().min(1, "Posisi / jabatan wajib dipilih"),
+    .max(255, "Departemen maksimal 255 karakter"),
+  position: z
+    .string()
+    .trim()
+    .min(1, "Posisi / jabatan wajib dipilih")
+    .max(255, "Posisi maksimal 255 karakter"),
   status: z.enum(["active", "on_leave", "inactive"], {
     error: "Status karyawan wajib dipilih",
   }),
@@ -86,7 +87,7 @@ const baseEmployeeFormSchema = z.object({
   projectId: z
     .string()
     .trim()
-    .min(1, "Project ID wajib diisi")
+    .min(1, "Proyek wajib dipilih")
     .max(20, "Project ID maksimal 20 digit")
     .regex(/^[1-9]\d*$/, "Project ID harus berupa angka positif (contoh: 1)"),
 })
@@ -94,22 +95,11 @@ const baseEmployeeFormSchema = z.object({
 /**
  * Factory schema validasi formulir karyawan agar validasi self-manager
  * membandingkan `managerId` dengan `employee.id` pada mode Edit.
+ * Validasi relasi departemen–posisi dilakukan secara dinamis terhadap master data API
+ * di UI serta secara otoritatif oleh backend Laravel.
  */
 export function createEmployeeFormSchema(currentEmployeeId?: string) {
   return baseEmployeeFormSchema.superRefine((data, ctx) => {
-    // 1. Validasi Silang: Posisi harus sesuai dengan Departemen yang dipilih
-    if (data.department && data.department in EMPLOYEE_POSITIONS) {
-      const validPositions = EMPLOYEE_POSITIONS[data.department as EmployeeDepartment]
-      if (data.position && !validPositions.includes(data.position)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["position"],
-          message: `Posisi "${data.position}" tidak tersedia di departemen ${data.department}`,
-        })
-      }
-    }
-
-    // 2. Validasi Silang: Karyawan tidak boleh menjadi manajer untuk dirinya sendiri (employee.id)
     if (currentEmployeeId && data.managerId && data.managerId.trim() === currentEmployeeId.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -136,5 +126,5 @@ export const defaultEmployeeFormValues: EmployeeFormInput = {
   hireDate: new Date().toISOString().split("T")[0],
   isManager: false,
   managerId: null,
-  projectId: "1",
+  projectId: "",
 }

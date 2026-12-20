@@ -137,28 +137,32 @@ describe("employeeFormSchema validation & error messages", () => {
     }
   })
 
-  it("fails validation when department is not in allowed departments", () => {
+  it("accepts dynamically created department and position names", () => {
     const result = employeeFormSchema.safeParse({
       ...validData,
-      department: "Unknown Department",
+      department: "Data Analytics",
+      position: "Analytics Engineer",
     })
-    expect(result.success).toBe(false)
-    if (!result.success) {
-      expect(result.error.issues[0].message).toBe("Departemen yang dipilih tidak valid")
-    }
+    expect(result.success).toBe(true)
   })
 
-  it("fails cross-field validation when position does not belong to selected department", () => {
-    const result = employeeFormSchema.safeParse({
+  it("rejects empty department or position", () => {
+    const missingDept = employeeFormSchema.safeParse({
       ...validData,
-      department: "Engineering",
-      position: "HR Generalist", // HR Generalist is in "Human Resources", not Engineering
+      department: "   ",
     })
-    expect(result.success).toBe(false)
-    if (!result.success) {
-      const issue = result.error.issues.find((i) => i.path[0] === "position")
-      expect(issue).toBeDefined()
-      expect(issue?.message).toBe('Posisi "HR Generalist" tidak tersedia di departemen Engineering')
+    expect(missingDept.success).toBe(false)
+    if (!missingDept.success) {
+      expect(missingDept.error.issues[0].message).toBe("Departemen wajib dipilih")
+    }
+
+    const missingPos = employeeFormSchema.safeParse({
+      ...validData,
+      position: "",
+    })
+    expect(missingPos.success).toBe(false)
+    if (!missingPos.success) {
+      expect(missingPos.error.issues[0].message).toBe("Posisi / jabatan wajib dipilih")
     }
   })
 
@@ -248,9 +252,9 @@ describe("employeeFormSchema validation & error messages", () => {
     ).toBe(false)
   })
 
-  it("has valid default structure in defaultEmployeeFormValues", () => {
+  it("has valid default structure in defaultEmployeeFormValues without hardcoded projectId", () => {
     expect(defaultEmployeeFormValues.status).toBe("active")
     expect(defaultEmployeeFormValues.isManager).toBe(false)
-    expect(defaultEmployeeFormValues.projectId).toBe("1")
+    expect(defaultEmployeeFormValues.projectId).toBe("")
   })
 })
