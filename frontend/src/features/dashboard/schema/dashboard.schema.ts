@@ -1,6 +1,5 @@
 import { z } from "zod"
 import { ASSET_CATEGORIES, ASSET_STATUSES } from "@/features/assets/schema/asset.schema"
-import { EMPLOYEE_DEPARTMENTS } from "@/features/employees/constants"
 
 /**
  * Schema untuk ringkasan metrik karyawan pada dashboard.
@@ -73,4 +72,4 @@ export const laravelDashboardSummarySchema = z.object({
 
 export type DashboardSummary = z.infer<typeof dashboardSummarySchema>
 
-export { ASSET_CATEGORIES, ASSET_STATUSES, EMPLOYEE_DEPARTMENTS }
+export { ASSET_CATEGORIES, ASSET_STATUSES }

@@ -82,6 +82,22 @@ export function EmployeeViewContainer() {
     }),
   )
 
+  const [projectId, setProjectId] = useQueryState(
+    "projectId",
+    parseAsString.withDefault("").withOptions({
+      shallow: true,
+      clearOnDefault: true,
+    }),
+  )
+
+  const [isManager, setIsManager] = useQueryState(
+    "isManager",
+    parseAsString.withDefault("").withOptions({
+      shallow: true,
+      clearOnDefault: true,
+    }),
+  )
+
   const isInfinite = viewMode === "infinite"
 
   const { columnVisibility, onColumnVisibilityChange } = useDataTableVisibility({
@@ -90,7 +106,7 @@ export function EmployeeViewContainer() {
 
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
 
-  const selectionScopeKey = `${viewMode}|${page}|${search}|${department}|${position}|${status}`
+  const selectionScopeKey = `${viewMode}|${page}|${search}|${department}|${position}|${status}|${projectId}|${isManager}`
   const [prevSelectionScopeKey, setPrevSelectionScopeKey] = React.useState(selectionScopeKey)
   if (prevSelectionScopeKey !== selectionScopeKey) {
     setPrevSelectionScopeKey(selectionScopeKey)
@@ -110,8 +126,10 @@ export function EmployeeViewContainer() {
       department: department || undefined,
       position: position || undefined,
       status: status || undefined,
+      projectId: projectId || undefined,
+      isManager: isManager || undefined,
     }),
-    [department, position, status],
+    [department, position, status, projectId, isManager],
   )
 
   const handleFiltersChange = React.useCallback(
@@ -119,12 +137,25 @@ export function EmployeeViewContainer() {
       void setDepartment(nextFilters.department || "")
       void setPosition(nextFilters.position || "")
       void setStatus(nextFilters.status || "")
+      void setProjectId(nextFilters.projectId || "")
+      void setIsManager(nextFilters.isManager || "")
       if (page !== 1) {
         void setPage(1)
       }
     },
-    [page, setDepartment, setPosition, setStatus, setPage],
+    [page, setDepartment, setPosition, setStatus, setProjectId, setIsManager, setPage],
   )
+
+  const handleResetFilters = React.useCallback(() => {
+    void setDepartment("")
+    void setPosition("")
+    void setStatus("")
+    void setProjectId("")
+    void setIsManager("")
+    if (page !== 1) {
+      void setPage(1)
+    }
+  }, [page, setDepartment, setPosition, setStatus, setProjectId, setIsManager, setPage])
 
   const tableFilters = React.useMemo(() => {
     const filters: Record<string, string> = {}
@@ -132,8 +163,10 @@ export function EmployeeViewContainer() {
     if (department) filters.department = department
     if (position) filters.position = position
     if (status) filters.status = status
+    if (projectId) filters.projectId = projectId
+    if (isManager === "true" || isManager === "false") filters.isManager = isManager
     return Object.keys(filters).length > 0 ? filters : undefined
-  }, [search, department, position, status])
+  }, [search, department, position, status, projectId, isManager])
 
   return (
     <div className="relative flex flex-col gap-4">
@@ -147,7 +180,11 @@ export function EmployeeViewContainer() {
         </div>
       </div>
 
-      <EmployeeFilters filters={filterState} onFiltersChange={handleFiltersChange} />
+      <EmployeeFilters
+        filters={filterState}
+        onFiltersChange={handleFiltersChange}
+        onResetFilters={handleResetFilters}
+      />
 
       <React.Suspense fallback={<EmployeeTableSkeleton rowCount={10} />}>
         {isInfinite ? (

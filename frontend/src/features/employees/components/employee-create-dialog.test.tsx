@@ -1,6 +1,7 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { EmployeeCreateDialog } from "./employee-create-dialog"
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { EmployeeForm } from "./employee-form"
@@ -36,16 +37,20 @@ describe("EmployeeCreateDialog component", () => {
   })
 
   it("renders dialog header and embedded form components correctly", () => {
+    const queryClient = new QueryClient()
     const html = renderToStaticMarkup(
-      <Dialog>
-        <DialogHeader>
-          <DialogTitle>Tambah Karyawan Baru</DialogTitle>
-          <DialogDescription>
-            Isi data lengkap di bawah ini untuk mendaftarkan karyawan baru ke dalam sistem EmpTrack.
-          </DialogDescription>
-        </DialogHeader>
-        <EmployeeForm onSubmit={vi.fn()} onCancel={vi.fn()} />
-      </Dialog>,
+      <QueryClientProvider client={queryClient}>
+        <Dialog>
+          <DialogHeader>
+            <DialogTitle>Tambah Karyawan Baru</DialogTitle>
+            <DialogDescription>
+              Isi data lengkap di bawah ini untuk mendaftarkan karyawan baru ke dalam sistem
+              EmpTrack.
+            </DialogDescription>
+          </DialogHeader>
+          <EmployeeForm onSubmit={vi.fn()} onCancel={vi.fn()} />
+        </Dialog>
+      </QueryClientProvider>,
     )
 
     expect(html).toContain("Tambah Karyawan Baru")

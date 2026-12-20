@@ -93,14 +93,16 @@ describe("BFF 5s Timeout Guard, Double-Submit UI & E2E Smoke Suite (EMPTRACK-181
   })
 
   it("menonaktifkan seluruh tombol aksi mutasi UI saat isSubmitting=true untuk mencegah double-submit", () => {
+    const queryClient = new QueryClient()
     const employeeFormHtml = renderToStaticMarkup(
-      <EmployeeForm onSubmit={vi.fn()} isSubmitting={true} />,
+      <QueryClientProvider client={queryClient}>
+        <EmployeeForm onSubmit={vi.fn()} isSubmitting={true} />
+      </QueryClientProvider>,
     )
     expect(employeeFormHtml).toContain("disabled")
     expect(employeeFormHtml).toContain('aria-busy="true"')
     expect(employeeFormHtml).toContain("Menyimpan...")
 
-    const queryClient = new QueryClient()
     const assetFormHtml = renderToStaticMarkup(
       <QueryClientProvider client={queryClient}>
         <AssetForm onSubmit={vi.fn()} isSubmitting={true} />
