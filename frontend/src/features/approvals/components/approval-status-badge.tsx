@@ -13,13 +13,9 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import {
-  APPROVAL_REQUEST_STATUS_LABELS,
-  APPROVAL_REQUEST_TYPE_LABELS,
-  APPROVAL_STEP_STATUS_LABELS,
-} from "../schema/approval.schema"
 import type { ApprovalRequestStatus, ApprovalRequestType, ApprovalStepStatus } from "../types"
 
 const STATUS_CLASSES: Record<ApprovalRequestStatus, string> = {
@@ -49,6 +45,7 @@ export function ApprovalStatusBadge({
   status: ApprovalRequestStatus
   className?: string
 }) {
+  const t = useTranslations("approvals.statuses")
   const Icon =
     status === "approved"
       ? CheckCircle2
@@ -67,7 +64,7 @@ export function ApprovalStatusBadge({
       className={cn("gap-1 font-medium whitespace-nowrap", STATUS_CLASSES[status], className)}
     >
       <Icon className="size-3 shrink-0" aria-hidden="true" />
-      <span>{APPROVAL_REQUEST_STATUS_LABELS[status]}</span>
+      <span>{t(status)}</span>
     </Badge>
   )
 }
@@ -79,6 +76,7 @@ export function ApprovalStepStatusBadge({
   status: ApprovalStepStatus
   className?: string
 }) {
+  const t = useTranslations("approvals.stepStatuses")
   const Icon =
     status === "approved"
       ? CheckCircle2
@@ -95,7 +93,7 @@ export function ApprovalStepStatusBadge({
       className={cn("gap-1 font-medium whitespace-nowrap", STEP_STATUS_CLASSES[status], className)}
     >
       <Icon className="size-3 shrink-0" aria-hidden="true" />
-      <span>{APPROVAL_STEP_STATUS_LABELS[status]}</span>
+      <span>{t(status)}</span>
     </Badge>
   )
 }
@@ -107,6 +105,7 @@ export function ApprovalTypeBadge({
   type: ApprovalRequestType
   className?: string
 }) {
+  const t = useTranslations("approvals.types")
   const Icon =
     type === "asset_assignment"
       ? PackageCheck
@@ -125,7 +124,7 @@ export function ApprovalTypeBadge({
       className={cn("gap-1 font-medium whitespace-nowrap", className)}
     >
       <Icon className="size-3 shrink-0" aria-hidden="true" />
-      <span>{APPROVAL_REQUEST_TYPE_LABELS[type]}</span>
+      <span>{t(type)}</span>
     </Badge>
   )
 }

@@ -109,19 +109,34 @@ export const departmentListQuerySchema = z.object({
 export type DepartmentListQuery = z.infer<typeof departmentListQuerySchema>
 export type DepartmentListInputQuery = z.input<typeof departmentListQuerySchema>
 
-export const departmentFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Nama departemen wajib diisi")
-    .max(255, "Nama departemen maksimal 255 karakter"),
-  code: z
-    .string()
-    .trim()
-    .min(1, "Kode departemen wajib diisi")
-    .max(20, "Kode departemen maksimal 20 karakter")
-    .transform((val) => val.toUpperCase()),
-})
+export interface DepartmentFormValidationMessages {
+  departmentNameRequired: string
+  departmentNameMax: string
+  departmentCodeRequired: string
+  departmentCodeMax: string
+}
+
+const DEFAULT_DEPARTMENT_FORM_MESSAGES: DepartmentFormValidationMessages = {
+  departmentNameRequired: "Nama departemen wajib diisi",
+  departmentNameMax: "Nama departemen maksimal 255 karakter",
+  departmentCodeRequired: "Kode departemen wajib diisi",
+  departmentCodeMax: "Kode departemen maksimal 20 karakter",
+}
+
+export function createDepartmentFormSchema(messages?: Partial<DepartmentFormValidationMessages>) {
+  const m = { ...DEFAULT_DEPARTMENT_FORM_MESSAGES, ...messages }
+  return z.object({
+    name: z.string().trim().min(1, m.departmentNameRequired).max(255, m.departmentNameMax),
+    code: z
+      .string()
+      .trim()
+      .min(1, m.departmentCodeRequired)
+      .max(20, m.departmentCodeMax)
+      .transform((val) => val.toUpperCase()),
+  })
+}
+
+export const departmentFormSchema = createDepartmentFormSchema()
 
 export type DepartmentFormValues = z.infer<typeof departmentFormSchema>
 export type DepartmentFormInput = z.input<typeof departmentFormSchema>
@@ -163,19 +178,43 @@ export const positionListQuerySchema = z.object({
 export type PositionListQuery = z.infer<typeof positionListQuerySchema>
 export type PositionListInputQuery = z.input<typeof positionListQuerySchema>
 
-export const positionFormSchema = z.object({
-  departmentId: numericIdStringSchema,
-  title: z
-    .string()
-    .trim()
-    .min(1, "Judul posisi wajib diisi")
-    .max(255, "Judul posisi maksimal 255 karakter"),
-  level: z.coerce
-    .number({ error: "Level posisi wajib dipilih" })
-    .int("Level posisi harus berupa bilangan bulat")
-    .min(1, "Level minimal 1")
-    .max(4, "Level maksimal 4"),
-})
+export interface PositionFormValidationMessages {
+  positiveId: string
+  positionTitleRequired: string
+  positionTitleMax: string
+  positionLevelRequired: string
+  positionLevelInt: string
+  positionLevelMin: string
+  positionLevelMax: string
+}
+
+const DEFAULT_POSITION_FORM_MESSAGES: PositionFormValidationMessages = {
+  positiveId: "ID harus berupa angka positif yang valid.",
+  positionTitleRequired: "Judul posisi wajib diisi",
+  positionTitleMax: "Judul posisi maksimal 255 karakter",
+  positionLevelRequired: "Level posisi wajib dipilih",
+  positionLevelInt: "Level posisi harus berupa bilangan bulat",
+  positionLevelMin: "Level minimal 1",
+  positionLevelMax: "Level maksimal 4",
+}
+
+export function createPositionFormSchema(messages?: Partial<PositionFormValidationMessages>) {
+  const m = { ...DEFAULT_POSITION_FORM_MESSAGES, ...messages }
+  return z.object({
+    departmentId: z
+      .union([z.string(), z.number()])
+      .transform((val) => String(val).trim())
+      .pipe(z.string().regex(/^[1-9]\d{0,14}$/, m.positiveId)),
+    title: z.string().trim().min(1, m.positionTitleRequired).max(255, m.positionTitleMax),
+    level: z.coerce
+      .number({ error: m.positionLevelRequired })
+      .int(m.positionLevelInt)
+      .min(1, m.positionLevelMin)
+      .max(4, m.positionLevelMax),
+  })
+}
+
+export const positionFormSchema = createPositionFormSchema()
 
 export type PositionFormValues = z.infer<typeof positionFormSchema>
 export type PositionFormInput = z.input<typeof positionFormSchema>
@@ -221,27 +260,55 @@ export const projectListQuerySchema = z.object({
 export type ProjectListQuery = z.infer<typeof projectListQuerySchema>
 export type ProjectListInputQuery = z.input<typeof projectListQuerySchema>
 
-export const projectFormSchema = z.object({
-  projectCode: z
-    .string()
-    .trim()
-    .min(1, "Kode proyek wajib diisi")
-    .max(30, "Kode proyek maksimal 30 karakter")
-    .transform((val) => val.toUpperCase()),
-  name: z
-    .string()
-    .trim()
-    .min(1, "Nama proyek wajib diisi")
-    .max(255, "Nama proyek maksimal 255 karakter"),
-  departmentId: numericIdStringSchema,
-  status: z.enum(PROJECT_STATUSES, { error: "Status proyek wajib dipilih" }).default("planning"),
-  startDate: z
-    .string()
-    .trim()
-    .min(1, "Tanggal mulai wajib diisi")
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD")
-    .refine(isValidCalendarDate, "Tanggal mulai tidak valid"),
-})
+export interface ProjectFormValidationMessages {
+  projectCodeRequired: string
+  projectCodeMax: string
+  projectNameRequired: string
+  projectNameMax: string
+  positiveId: string
+  projectStatusRequired: string
+  startDateRequired: string
+  dateFormat: string
+  startDateInvalid: string
+}
+
+const DEFAULT_PROJECT_FORM_MESSAGES: ProjectFormValidationMessages = {
+  projectCodeRequired: "Kode proyek wajib diisi",
+  projectCodeMax: "Kode proyek maksimal 30 karakter",
+  projectNameRequired: "Nama proyek wajib diisi",
+  projectNameMax: "Nama proyek maksimal 255 karakter",
+  positiveId: "ID harus berupa angka positif yang valid.",
+  projectStatusRequired: "Status proyek wajib dipilih",
+  startDateRequired: "Tanggal mulai wajib diisi",
+  dateFormat: "Format tanggal harus YYYY-MM-DD",
+  startDateInvalid: "Tanggal mulai tidak valid",
+}
+
+export function createProjectFormSchema(messages?: Partial<ProjectFormValidationMessages>) {
+  const m = { ...DEFAULT_PROJECT_FORM_MESSAGES, ...messages }
+  return z.object({
+    projectCode: z
+      .string()
+      .trim()
+      .min(1, m.projectCodeRequired)
+      .max(30, m.projectCodeMax)
+      .transform((val) => val.toUpperCase()),
+    name: z.string().trim().min(1, m.projectNameRequired).max(255, m.projectNameMax),
+    departmentId: z
+      .union([z.string(), z.number()])
+      .transform((val) => String(val).trim())
+      .pipe(z.string().regex(/^[1-9]\d{0,14}$/, m.positiveId)),
+    status: z.enum(PROJECT_STATUSES, { error: m.projectStatusRequired }).default("planning"),
+    startDate: z
+      .string()
+      .trim()
+      .min(1, m.startDateRequired)
+      .regex(/^\d{4}-\d{2}-\d{2}$/, m.dateFormat)
+      .refine(isValidCalendarDate, m.startDateInvalid),
+  })
+}
+
+export const projectFormSchema = createProjectFormSchema()
 
 export type ProjectFormValues = z.infer<typeof projectFormSchema>
 export type ProjectFormInput = z.input<typeof projectFormSchema>

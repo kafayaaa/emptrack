@@ -3,6 +3,7 @@
 import * as React from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslations } from "next-intl"
 import { Building2, Loader2, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -53,7 +54,7 @@ import {
   useUpdateDepartment,
 } from "../hooks/use-master-data"
 import {
-  departmentFormSchema,
+  createDepartmentFormSchema,
   type Department,
   type DepartmentFormInput,
   type DepartmentFormValues,
@@ -69,10 +70,24 @@ interface DepartmentDialogProps {
 }
 
 function DepartmentFormDialog({ open, onOpenChange, department }: DepartmentDialogProps) {
+  const t = useTranslations("masterData.departments")
+  const tCommon = useTranslations("common")
+  const tValidation = useTranslations("validation")
   const isEdit = Boolean(department)
   const createMutation = useCreateDepartment({ suppressErrorToast: true })
   const updateMutation = useUpdateDepartment({ suppressErrorToast: true })
   const isSubmitting = createMutation.isPending || updateMutation.isPending
+
+  const departmentFormSchema = React.useMemo(
+    () =>
+      createDepartmentFormSchema({
+        departmentNameRequired: tValidation("departmentNameRequired"),
+        departmentNameMax: tValidation("departmentNameMax"),
+        departmentCodeRequired: tValidation("departmentCodeRequired"),
+        departmentCodeMax: tValidation("departmentCodeMax"),
+      }),
+    [tValidation],
+  )
 
   const form = useForm<DepartmentFormInput, unknown, DepartmentFormValues>({
     resolver: zodResolver(departmentFormSchema),
@@ -105,10 +120,10 @@ function DepartmentFormDialog({ open, onOpenChange, department }: DepartmentDial
         allowedFields: DEPARTMENT_FIELDS,
       })
       if (mapping.mappedCount === 0 || mapping.unmappedMessages.length > 0) {
-        toast.error(isEdit ? "Gagal Memperbarui Departemen" : "Gagal Menambahkan Departemen", {
+        toast.error(isEdit ? t("toastUpdateError") : t("toastCreateError"), {
           description:
             mapping.unmappedMessages.join(" ") ||
-            (err instanceof Error ? err.message : "Terjadi kesalahan pada server."),
+            (err instanceof Error ? err.message : tCommon("serverError")),
         })
       }
     }
@@ -123,11 +138,9 @@ function DepartmentFormDialog({ open, onOpenChange, department }: DepartmentDial
     >
       <DialogContent showCloseButton={!isSubmitting} className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit Departemen" : "Tambah Departemen"}</DialogTitle>
+          <DialogTitle>{isEdit ? t("editTitle") : t("createTitle")}</DialogTitle>
           <DialogDescription>
-            {isEdit
-              ? `Perbarui informasi departemen ${department?.name}.`
-              : "Departemen baru akan langsung tersedia pada form dan filter karyawan."}
+            {isEdit ? t("editDesc", { name: department?.name ?? "" }) : t("createDesc")}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -137,9 +150,9 @@ function DepartmentFormDialog({ open, onOpenChange, department }: DepartmentDial
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nama Departemen</FormLabel>
+                  <FormLabel>{t("colName")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="misal: Data Analytics" disabled={isSubmitting} {...field} />
+                    <Input placeholder={t("namePlaceholder")} disabled={isSubmitting} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -150,10 +163,10 @@ function DepartmentFormDialog({ open, onOpenChange, department }: DepartmentDial
               name="code"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Kode Departemen</FormLabel>
+                  <FormLabel>{t("codeLabel")}</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="misal: DATA"
+                      placeholder={t("codePlaceholder")}
                       maxLength={20}
                       disabled={isSubmitting}
                       className="font-mono uppercase"
@@ -171,13 +184,17 @@ function DepartmentFormDialog({ open, onOpenChange, department }: DepartmentDial
                 disabled={isSubmitting}
                 onClick={() => onOpenChange(false)}
               >
-                Batal
+                {tCommon("cancel")}
               </Button>
               <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
                 {isSubmitting && (
                   <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
                 )}
-                {isSubmitting ? "Menyimpan..." : isEdit ? "Simpan Perubahan" : "Tambah"}
+                {isSubmitting
+                  ? tCommon("saving")
+                  : isEdit
+                    ? tCommon("saveChanges")
+                    : tCommon("create")}
               </Button>
             </div>
           </form>
@@ -188,6 +205,8 @@ function DepartmentFormDialog({ open, onOpenChange, department }: DepartmentDial
 }
 
 export function DepartmentsManager() {
+  const t = useTranslations("masterData.departments")
+  const tCommon = useTranslations("common")
   const canCreate = usePermission(PERMISSIONS.departmentsCreate)
   const canUpdate = usePermission(PERMISSIONS.departmentsUpdate)
   const canDelete = usePermission(PERMISSIONS.departmentsDelete)
@@ -225,9 +244,9 @@ export function DepartmentsManager() {
       await deleteMutation.mutateAsync(deletingDepartment.id)
       setDeletingDepartment(null)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal menghapus departemen."
+      const msg = err instanceof Error ? err.message : t("deleteError")
       setDeleteError(msg)
-      toast.error("Gagal Menghapus Departemen", { description: msg })
+      toast.error(t("toastDeleteError"), { description: msg })
     }
   }
 
@@ -236,12 +255,9 @@ export function DepartmentsManager() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Manajemen Departemen
+            {t("title")}
           </h1>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            Kelola daftar departemen organisasi yang digunakan pada data karyawan, posisi, dan
-            proyek.
-          </p>
+          <p className="text-xs text-muted-foreground sm:text-sm">{t("subtitle")}</p>
         </div>
         {canCreate && (
           <Button
@@ -254,7 +270,7 @@ export function DepartmentsManager() {
             }}
           >
             <Plus className="size-4" aria-hidden="true" />
-            <span>Tambah Departemen</span>
+            <span>{t("add")}</span>
           </Button>
         )}
       </div>
@@ -268,8 +284,8 @@ export function DepartmentsManager() {
           type="search"
           value={searchInput}
           onChange={(e) => handleSearchChange(e.target.value)}
-          placeholder="Cari nama atau kode departemen..."
-          aria-label="Cari departemen"
+          placeholder={t("searchPlaceholder")}
+          aria-label={t("searchAria")}
           className="h-9 pl-8 text-sm"
         />
       </div>
@@ -278,24 +294,26 @@ export function DepartmentsManager() {
         {isError ? (
           <div role="alert" className="flex flex-col items-center gap-3 p-10 text-center">
             <p className="text-sm font-medium text-destructive">
-              {error?.message || "Gagal memuat data departemen."}
+              {error?.message || t("loadError")}
             </p>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void refetch()}>
               <RefreshCw className="size-3.5" aria-hidden="true" />
-              <span>Coba Lagi</span>
+              <span>{tCommon("retry")}</span>
             </Button>
           </div>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <Table aria-label="Tabel Departemen">
+              <Table aria-label={t("tableAria")}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-28">Kode</TableHead>
-                    <TableHead>Nama Departemen</TableHead>
-                    <TableHead className="w-28 text-right">Posisi</TableHead>
-                    <TableHead className="w-28 text-right">Proyek</TableHead>
-                    {hasActions && <TableHead className="w-28 text-right">Aksi</TableHead>}
+                    <TableHead className="w-28">{t("colCode")}</TableHead>
+                    <TableHead>{t("colName")}</TableHead>
+                    <TableHead className="w-28 text-right">{t("colPositions")}</TableHead>
+                    <TableHead className="w-28 text-right">{t("colProjects")}</TableHead>
+                    {hasActions && (
+                      <TableHead className="w-28 text-right">{tCommon("actions")}</TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -334,8 +352,8 @@ export function DepartmentsManager() {
                           />
                           <span>
                             {debouncedSearch
-                              ? `Tidak ada departemen yang cocok dengan "${debouncedSearch}".`
-                              : "Belum ada data departemen."}
+                              ? t("emptySearch", { search: debouncedSearch })
+                              : t("emptyDefault")}
                           </span>
                         </div>
                       </TableCell>
@@ -363,7 +381,7 @@ export function DepartmentsManager() {
                                   type="button"
                                   variant="ghost"
                                   size="icon-sm"
-                                  aria-label={`Edit departemen ${dept.name}`}
+                                  aria-label={t("editAria", { name: dept.name })}
                                   onClick={() => {
                                     setEditingDepartment(dept)
                                     setDialogOpen(true)
@@ -378,7 +396,7 @@ export function DepartmentsManager() {
                                   variant="ghost"
                                   size="icon-sm"
                                   className="text-destructive hover:text-destructive"
-                                  aria-label={`Hapus departemen ${dept.name}`}
+                                  aria-label={t("deleteAria", { name: dept.name })}
                                   onClick={() => {
                                     setDeleteError(null)
                                     setDeletingDepartment(dept)
@@ -403,7 +421,7 @@ export function DepartmentsManager() {
                 total={meta.total}
                 isFetching={isFetching}
                 onPageChange={setPage}
-                itemLabel="departemen"
+                itemLabel={tCommon("items.departments")}
               />
             )}
           </>
@@ -427,12 +445,12 @@ export function DepartmentsManager() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus Departemen?</AlertDialogTitle>
+            <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Anda akan menghapus departemen{" "}
-              <strong className="text-foreground">{deletingDepartment?.name}</strong> (
-              {deletingDepartment?.code}). Departemen yang masih memiliki posisi, proyek, atau
-              karyawan tidak dapat dihapus.
+              {t("deleteDesc", {
+                name: deletingDepartment?.name ?? "",
+                code: deletingDepartment?.code ?? "",
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteError && (
@@ -441,7 +459,9 @@ export function DepartmentsManager() {
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>Batal</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>
+              {tCommon("cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteMutation.isPending}
               onClick={(event) => {
@@ -450,7 +470,7 @@ export function DepartmentsManager() {
               }}
               className="text-destructive-foreground bg-destructive hover:bg-destructive/90"
             >
-              {deleteMutation.isPending ? "Menghapus..." : "Hapus"}
+              {deleteMutation.isPending ? tCommon("deleting") : tCommon("delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

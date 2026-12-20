@@ -1,9 +1,9 @@
 "use client"
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { approvalKeys, submitApprovalRequest } from "../api"
-import { APPROVAL_REQUEST_TYPE_LABELS } from "../schema/approval.schema"
 import type { ApprovalRequest, SubmitApprovalRequestValues } from "../types"
 
 export interface UseSubmitApprovalOptions {
@@ -14,13 +14,15 @@ export interface UseSubmitApprovalOptions {
 
 export function useSubmitApproval(options?: UseSubmitApprovalOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("approvals.toasts")
+  const tTypes = useTranslations("approvals.types")
 
   return useMutation<ApprovalRequest, Error, SubmitApprovalRequestValues>({
     mutationFn: (values) => submitApprovalRequest(values),
     onError: (error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal mengajukan approval", {
-          description: error.message || "Terjadi kesalahan saat mengirim pengajuan.",
+        toast.error(t("submitError"), {
+          description: error.message || t("submitErrorFallback"),
         })
       }
       options?.onError?.(error)
@@ -28,7 +30,10 @@ export function useSubmitApproval(options?: UseSubmitApprovalOptions) {
     onSuccess: (created) => {
       queryClient.setQueryData(approvalKeys.detail(created.id), created)
       toast.success(
-        `Pengajuan ${APPROVAL_REQUEST_TYPE_LABELS[created.requestType]} #${created.id} berhasil dikirim`,
+        t("submitSuccess", {
+          type: tTypes(created.requestType),
+          id: created.id,
+        }),
       )
       options?.onSuccess?.(created)
     },

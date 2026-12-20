@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useTranslations } from "next-intl"
 import { AlertCircle, Check, Loader2, Plus, RefreshCw, Search, Send, X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -36,7 +37,6 @@ import { cn } from "@/lib/utils"
 import { useSubmitApproval } from "../hooks/use-submit-approval"
 import {
   APPROVAL_REQUEST_TYPES,
-  APPROVAL_REQUEST_TYPE_LABELS,
   LEAVE_TYPE_OPTIONS,
   submitApprovalRequestSchema,
 } from "../schema/approval.schema"
@@ -102,10 +102,16 @@ export function ApprovalRequestDialog({
   open: controlledOpen,
   onOpenChange: setControlledOpen,
   onSuccess,
-  title = "Ajukan Permintaan Approval",
-  description = "Pengajuan akan dikirim mengikuti rantai approval aktif untuk tipe yang dipilih.",
+  title,
+  description,
 }: ApprovalRequestDialogProps) {
   const router = useRouter()
+  const t = useTranslations("approvals.requestDialog")
+  const tTypes = useTranslations("approvals.types")
+  const tLeave = useTranslations("approvals.leaveTypes")
+  const tAssetStatus = useTranslations("assets.status")
+  const tCommon = useTranslations("common")
+  const tVal = useTranslations("validation")
   const { user, hasPermission } = useAuth()
   const canCreate = hasPermission(PERMISSIONS.approvalsCreate)
   const canSubmitOnBehalf = hasPermission(PERMISSIONS.approvalsManage)
@@ -135,7 +141,6 @@ export function ApprovalRequestDialog({
   const [requesterSearch, setRequesterSearch] = React.useState("")
   const debouncedRequesterSearch = useDebounce(requesterSearch.trim(), 300)
 
-  // Structured details per request type
   const [leaveType, setLeaveType] = React.useState("annual")
   const [startDate, setStartDate] = React.useState("")
   const [endDate, setEndDate] = React.useState("")
@@ -184,6 +189,7 @@ export function ApprovalRequestDialog({
 
   const needsAssetTarget = requestType === "asset_assignment" || requestType === "asset_return"
   const assetStatusFilter = requestType === "asset_assignment" ? "available" : "assigned"
+  const assetStatusLabel = tAssetStatus(assetStatusFilter)
 
   const {
     data: assetsData,
@@ -218,15 +224,12 @@ export function ApprovalRequestDialog({
   const { mutateAsync, isPending } = useSubmitApproval({
     suppressErrorToast: true,
     onSuccess: (created) => {
-      toast.success(
-        `Pengajuan ${APPROVAL_REQUEST_TYPE_LABELS[created.requestType]} #${created.id} terkirim`,
-        {
-          action: {
-            label: "Lihat Detail",
-            onClick: () => router.push(`/approvals/${created.id}`),
-          },
+      toast.success(t("submittedToast", { type: tTypes(created.requestType), id: created.id }), {
+        action: {
+          label: t("viewDetail"),
+          onClick: () => router.push(`/approvals/${created.id}`),
         },
-      )
+      })
       setIsOpen(false)
       onSuccess?.(created)
     },
@@ -251,37 +254,37 @@ export function ApprovalRequestDialog({
     const detailsPayload: Record<string, unknown> = {}
 
     if (requestType === "leave") {
-      if (!startDate) nextErrors.startDate = "Tanggal mulai cuti wajib diisi."
-      if (!endDate) nextErrors.endDate = "Tanggal selesai cuti wajib diisi."
+      if (!startDate) nextErrors.startDate = tVal("leaveStartRequired")
+      if (!endDate) nextErrors.endDate = tVal("leaveEndRequired")
       if (startDate && endDate && endDate < startDate) {
-        nextErrors.endDate = "Tanggal selesai tidak boleh sebelum tanggal mulai."
+        nextErrors.endDate = tVal("leaveEndBeforeStart")
       }
       detailsPayload.leaveType = leaveType
       if (startDate) detailsPayload.startDate = startDate
       if (endDate) detailsPayload.endDate = endDate
     } else if (requestType === "promotion") {
       if (!proposedPosition.trim()) {
-        nextErrors.proposedPosition = "Jabatan yang diusulkan wajib diisi."
+        nextErrors.proposedPosition = tVal("proposedPositionRequired")
       } else {
         detailsPayload.proposedPosition = proposedPosition.trim()
       }
       if (effectiveDate) detailsPayload.effectiveDate = effectiveDate
     } else if (requestType === "equipment_purchase") {
       if (!itemName.trim()) {
-        nextErrors.itemName = "Nama perangkat wajib diisi."
+        nextErrors.itemName = tVal("itemNameRequired")
       } else {
         detailsPayload.itemName = itemName.trim()
       }
       const parsedQty = Number(quantity)
       if (!Number.isInteger(parsedQty) || parsedQty < 1) {
-        nextErrors.quantity = "Jumlah unit minimal 1."
+        nextErrors.quantity = tVal("quantityMin")
       } else {
         detailsPayload.quantity = parsedQty
       }
       if (estimatedCost.trim()) {
         const parsedCost = Number(estimatedCost)
         if (!Number.isFinite(parsedCost) || parsedCost < 0) {
-          nextErrors.estimatedCost = "Estimasi biaya tidak valid."
+          nextErrors.estimatedCost = tVal("estimatedCostInvalid")
         } else {
           detailsPayload.estimatedCost = parsedCost
         }
@@ -292,12 +295,11 @@ export function ApprovalRequestDialog({
     }
 
     if (mustPickRequester && !selectedRequester) {
-      nextErrors.requesterEmployeeId =
-        "Akun Anda belum terhubung dengan profil karyawan. Pilih karyawan pemohon terlebih dahulu."
+      nextErrors.requesterEmployeeId = tVal("requesterEmployeeRequired")
     }
 
     if (needsAssetTarget && !selectedAsset) {
-      nextErrors.targetId = "Pilih aset target untuk pengajuan ini."
+      nextErrors.targetId = tVal("targetAssetRequired")
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -336,9 +338,9 @@ export function ApprovalRequestDialog({
       if (Object.keys(serverErrors).length > 0) {
         setFieldErrors(serverErrors)
       }
-      const message = error instanceof Error ? error.message : "Gagal mengirim pengajuan approval."
+      const message = error instanceof Error ? error.message : t("errorFallback")
       setFormError(message)
-      toast.error("Gagal Mengajukan Approval", { description: message })
+      toast.error(t("errorTitle"), { description: message })
     }
   }
 
@@ -351,7 +353,7 @@ export function ApprovalRequestDialog({
           render={
             <Button size="sm" className="gap-1.5" data-testid="new-approval-request-button">
               <Plus className="size-4" aria-hidden="true" />
-              <span>Ajukan Approval</span>
+              <span>{t("trigger")}</span>
             </Button>
           }
         />
@@ -363,8 +365,8 @@ export function ApprovalRequestDialog({
         className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
       >
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogTitle className="text-lg font-semibold">{title ?? t("title")}</DialogTitle>
+          <DialogDescription>{description ?? t("description")}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-1" noValidate>
@@ -379,17 +381,16 @@ export function ApprovalRequestDialog({
             </div>
           )}
 
-          {/* Tipe Pengajuan */}
           <div className="space-y-1.5">
             <Label htmlFor="approval-request-type">
-              Tipe Pengajuan <span className="text-destructive">*</span>
+              {t("typeLabel")} <span className="text-destructive">*</span>
             </Label>
             {lockedRequestType ? (
               <div
                 className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm font-medium text-foreground"
                 data-testid="approval-request-type-locked"
               >
-                {APPROVAL_REQUEST_TYPE_LABELS[requestType]}
+                {tTypes(requestType)}
               </div>
             ) : (
               <Select
@@ -411,14 +412,14 @@ export function ApprovalRequestDialog({
                   className="w-full"
                   data-testid="approval-request-type-select"
                 >
-                  <SelectValue placeholder="Pilih tipe pengajuan">
-                    {APPROVAL_REQUEST_TYPE_LABELS[requestType]}
+                  <SelectValue placeholder={t("typePlaceholder")}>
+                    {tTypes(requestType)}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {typeOptions.map((typeOption) => (
                     <SelectItem key={typeOption} value={typeOption}>
-                      {APPROVAL_REQUEST_TYPE_LABELS[typeOption]}
+                      {tTypes(typeOption)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -429,10 +430,9 @@ export function ApprovalRequestDialog({
             )}
           </div>
 
-          {/* Requester (locked preset or optional HR/Admin on-behalf picker) */}
           {defaultRequesterEmployee ? (
             <div className="space-y-1.5">
-              <Label>Karyawan Pemohon</Label>
+              <Label>{t("requesterLabel")}</Label>
               <div
                 data-testid="approval-requester-preset"
                 className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs"
@@ -449,19 +449,17 @@ export function ApprovalRequestDialog({
                 </p>
               </div>
               {defaultRequesterEmployee.id !== user.employeeId && (
-                <p className="text-[11px] text-muted-foreground">
-                  Diajukan atas nama karyawan ini oleh akun Anda.
-                </p>
+                <p className="text-[11px] text-muted-foreground">{t("onBehalfNote")}</p>
               )}
             </div>
           ) : canSubmitOnBehalf ? (
             <div className="space-y-1.5">
               <Label htmlFor="approval-requester-search">
-                Ajukan Atas Nama Karyawan{" "}
+                {t("onBehalfLabel")}{" "}
                 {mustPickRequester ? (
                   <span className="text-destructive">*</span>
                 ) : (
-                  <span className="font-normal text-muted-foreground">(Opsional)</span>
+                  <span className="font-normal text-muted-foreground">({tCommon("optional")})</span>
                 )}
               </Label>
 
@@ -482,7 +480,7 @@ export function ApprovalRequestDialog({
                     size="icon-xs"
                     disabled={isPending}
                     onClick={() => setSelectedRequester(null)}
-                    aria-label="Hapus pilihan karyawan pemohon"
+                    aria-label={t("clearRequesterAria")}
                   >
                     <X className="size-3.5" aria-hidden="true" />
                   </Button>
@@ -497,9 +495,7 @@ export function ApprovalRequestDialog({
                 <Input
                   id="approval-requester-search"
                   placeholder={
-                    mustPickRequester
-                      ? "Cari karyawan pemohon..."
-                      : "Kosongkan untuk diri sendiri, atau cari karyawan..."
+                    mustPickRequester ? t("requesterSearchRequired") : t("requesterSearchOptional")
                   }
                   value={requesterSearch}
                   onChange={(e) => setRequesterSearch(e.target.value)}
@@ -513,23 +509,23 @@ export function ApprovalRequestDialog({
                 <div className="overflow-hidden rounded-lg border border-border bg-popover shadow-xs">
                   {isEmployeesError ? (
                     <div className="flex flex-col items-center gap-2 p-3 text-center text-xs text-destructive">
-                      <span>Gagal memuat daftar karyawan.</span>
+                      <span>{t("loadEmployeesError")}</span>
                       <Button
                         type="button"
                         variant="outline"
                         size="xs"
                         onClick={() => void refetchEmployees()}
                       >
-                        <RefreshCw className="mr-1 size-3" /> Coba Lagi
+                        <RefreshCw className="mr-1 size-3" /> {tCommon("retry")}
                       </Button>
                     </div>
                   ) : isLoadingEmployees ? (
                     <div className="flex items-center justify-center gap-2 p-3 text-xs text-muted-foreground">
-                      <Loader2 className="size-3.5 animate-spin" /> Mencari karyawan...
+                      <Loader2 className="size-3.5 animate-spin" /> {t("loadingEmployees")}
                     </div>
                   ) : employees.length === 0 ? (
                     <p className="p-3 text-center text-xs text-muted-foreground">
-                      Tidak ada karyawan aktif ditemukan.
+                      {t("noActiveEmployees")}
                     </p>
                   ) : (
                     <ul className="max-h-40 overflow-y-auto p-1">
@@ -581,11 +577,10 @@ export function ApprovalRequestDialog({
             </div>
           ) : null}
 
-          {/* Target Asset Picker (for asset_assignment & asset_return) */}
           {needsAssetTarget && (
             <div className="space-y-1.5">
               <Label htmlFor="approval-target-asset-search">
-                Aset Target ({assetStatusFilter === "available" ? "Available" : "Assigned"}){" "}
+                {t("targetAssetLabel", { status: assetStatusLabel })}{" "}
                 <span className="text-destructive">*</span>
               </Label>
 
@@ -608,7 +603,7 @@ export function ApprovalRequestDialog({
                       size="icon-xs"
                       disabled={isPending}
                       onClick={() => setSelectedAsset(null)}
-                      aria-label="Hapus pilihan aset"
+                      aria-label={t("clearAssetAria")}
                     >
                       <X className="size-3.5" aria-hidden="true" />
                     </Button>
@@ -627,8 +622,8 @@ export function ApprovalRequestDialog({
                       id="approval-target-asset-search"
                       placeholder={
                         requestType === "asset_assignment"
-                          ? "Cari aset tersedia (nama / tag / serial)..."
-                          : "Cari aset yang sedang ditugaskan..."
+                          ? t("assetSearchAvailable")
+                          : t("assetSearchAssigned")
                       }
                       value={assetSearch}
                       onChange={(e) => setAssetSearch(e.target.value)}
@@ -641,23 +636,23 @@ export function ApprovalRequestDialog({
                   <div className="overflow-hidden rounded-lg border border-border bg-popover shadow-xs">
                     {isAssetsError ? (
                       <div className="flex flex-col items-center gap-2 p-3 text-center text-xs text-destructive">
-                        <span>Gagal memuat daftar aset.</span>
+                        <span>{t("loadAssetsError")}</span>
                         <Button
                           type="button"
                           variant="outline"
                           size="xs"
                           onClick={() => void refetchAssets()}
                         >
-                          <RefreshCw className="mr-1 size-3" /> Coba Lagi
+                          <RefreshCw className="mr-1 size-3" /> {tCommon("retry")}
                         </Button>
                       </div>
                     ) : isLoadingAssets ? (
                       <div className="flex items-center justify-center gap-2 p-3 text-xs text-muted-foreground">
-                        <Loader2 className="size-3.5 animate-spin" /> Memuat daftar aset...
+                        <Loader2 className="size-3.5 animate-spin" /> {t("loadingAssets")}
                       </div>
                     ) : assets.length === 0 ? (
                       <p className="p-3 text-center text-xs text-muted-foreground">
-                        Tidak ada aset berstatus {assetStatusFilter} yang cocok.
+                        {t("noMatchingAssets", { status: assetStatusLabel })}
                       </p>
                     ) : (
                       <ul className="max-h-40 overflow-y-auto p-1">
@@ -709,11 +704,10 @@ export function ApprovalRequestDialog({
             </div>
           )}
 
-          {/* Leave-specific fields */}
           {requestType === "leave" && (
             <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3">
               <div className="space-y-1.5">
-                <Label htmlFor="approval-leave-type">Jenis Cuti / Izin</Label>
+                <Label htmlFor="approval-leave-type">{t("leaveTypeLabel")}</Label>
                 <Select
                   value={leaveType}
                   onValueChange={(value) => {
@@ -722,14 +716,13 @@ export function ApprovalRequestDialog({
                 >
                   <SelectTrigger id="approval-leave-type" className="w-full">
                     <SelectValue>
-                      {LEAVE_TYPE_OPTIONS.find((opt) => opt.value === leaveType)?.label ??
-                        leaveType}
+                      {tLeave(leaveType as "annual" | "sick" | "unpaid" | "emergency" | "other")}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {LEAVE_TYPE_OPTIONS.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
+                        {tLeave(opt.value)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -739,7 +732,7 @@ export function ApprovalRequestDialog({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="approval-leave-start">
-                    Tanggal Mulai <span className="text-destructive">*</span>
+                    {t("startDateLabel")} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="approval-leave-start"
@@ -759,7 +752,7 @@ export function ApprovalRequestDialog({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="approval-leave-end">
-                    Tanggal Selesai <span className="text-destructive">*</span>
+                    {t("endDateLabel")} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="approval-leave-end"
@@ -780,16 +773,15 @@ export function ApprovalRequestDialog({
             </div>
           )}
 
-          {/* Promotion-specific fields */}
           {requestType === "promotion" && (
             <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3">
               <div className="space-y-1.5">
                 <Label htmlFor="approval-proposed-position">
-                  Jabatan yang Diusulkan <span className="text-destructive">*</span>
+                  {t("proposedPositionLabel")} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="approval-proposed-position"
-                  placeholder="misal: Senior Software Engineer"
+                  placeholder={t("proposedPositionPlaceholder")}
                   value={proposedPosition}
                   onChange={(e) => {
                     setProposedPosition(e.target.value)
@@ -804,7 +796,7 @@ export function ApprovalRequestDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="approval-effective-date">Tanggal Efektif (Opsional)</Label>
+                <Label htmlFor="approval-effective-date">{t("effectiveDateLabel")}</Label>
                 <Input
                   id="approval-effective-date"
                   type="date"
@@ -816,16 +808,15 @@ export function ApprovalRequestDialog({
             </div>
           )}
 
-          {/* Equipment purchase-specific fields */}
           {requestType === "equipment_purchase" && (
             <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3">
               <div className="space-y-1.5">
                 <Label htmlFor="approval-item-name">
-                  Nama Perangkat <span className="text-destructive">*</span>
+                  {t("itemNameLabel")} <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="approval-item-name"
-                  placeholder="misal: MacBook Pro 14 M4 Pro"
+                  placeholder={t("itemNamePlaceholder")}
                   value={itemName}
                   onChange={(e) => {
                     setItemName(e.target.value)
@@ -842,7 +833,7 @@ export function ApprovalRequestDialog({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="approval-quantity">
-                    Jumlah Unit <span className="text-destructive">*</span>
+                    {t("quantityLabel")} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="approval-quantity"
@@ -862,12 +853,12 @@ export function ApprovalRequestDialog({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="approval-estimated-cost">Estimasi Biaya (Rp)</Label>
+                  <Label htmlFor="approval-estimated-cost">{t("estimatedCostLabel")}</Label>
                   <Input
                     id="approval-estimated-cost"
                     type="number"
                     min={0}
-                    placeholder="misal: 28000000"
+                    placeholder="28000000"
                     value={estimatedCost}
                     onChange={(e) => {
                       setEstimatedCost(e.target.value)
@@ -882,10 +873,10 @@ export function ApprovalRequestDialog({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="approval-item-category">Kategori Perangkat (Opsional)</Label>
+                <Label htmlFor="approval-item-category">{t("categoryLabel")}</Label>
                 <Input
                   id="approval-item-category"
-                  placeholder="misal: Laptop, Monitor, Peripheral"
+                  placeholder={t("categoryPlaceholder")}
                   value={itemCategory}
                   onChange={(e) => setItemCategory(e.target.value)}
                   disabled={isPending}
@@ -894,15 +885,14 @@ export function ApprovalRequestDialog({
             </div>
           )}
 
-          {/* Reason */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="approval-reason">Alasan Pengajuan</Label>
+              <Label htmlFor="approval-reason">{t("reasonLabel")}</Label>
               <span className="text-[11px] text-muted-foreground">{reason.length}/1000</span>
             </div>
             <Textarea
               id="approval-reason"
-              placeholder="Jelaskan kebutuhan atau latar belakang pengajuan ini..."
+              placeholder={t("reasonPlaceholder")}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               maxLength={1000}
@@ -913,15 +903,14 @@ export function ApprovalRequestDialog({
             {fieldErrors.reason && <p className="text-xs text-destructive">{fieldErrors.reason}</p>}
           </div>
 
-          {/* Notes */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="approval-notes">Catatan Tambahan (Opsional)</Label>
+              <Label htmlFor="approval-notes">{t("notesLabel")}</Label>
               <span className="text-[11px] text-muted-foreground">{notes.length}/1000</span>
             </div>
             <Textarea
               id="approval-notes"
-              placeholder="Informasi pendukung lain untuk approver..."
+              placeholder={t("notesPlaceholder")}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               maxLength={1000}
@@ -938,7 +927,7 @@ export function ApprovalRequestDialog({
               className="text-xs text-muted-foreground hover:text-foreground hover:underline"
               onClick={() => setIsOpen(false)}
             >
-              Buka Inbox Approvals
+              {t("openInbox")}
             </Link>
             <div className="flex items-center gap-2">
               <Button
@@ -947,7 +936,7 @@ export function ApprovalRequestDialog({
                 onClick={() => setIsOpen(false)}
                 disabled={isPending}
               >
-                Batal
+                {tCommon("cancel")}
               </Button>
               <Button
                 type="submit"
@@ -961,7 +950,7 @@ export function ApprovalRequestDialog({
                 ) : (
                   <Send className="size-4" aria-hidden="true" />
                 )}
-                <span>{isPending ? "Mengirim..." : "Kirim Pengajuan"}</span>
+                <span>{isPending ? t("submitting") : t("submit")}</span>
               </Button>
             </div>
           </div>

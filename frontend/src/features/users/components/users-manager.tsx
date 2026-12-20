@@ -16,6 +16,7 @@ import {
   UserCog,
   UserX,
 } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import {
@@ -72,9 +73,9 @@ import { applyServerValidationErrors } from "@/lib/form"
 import { useCreateUser, useUpdateUser, useUpdateUserRole, useUsers } from "../hooks/use-users"
 import {
   MANAGED_USER_ROLES,
-  userCreateSchema,
-  userEditFormSchema,
-  userRoleUpdateSchema,
+  createUserCreateSchema,
+  createUserEditFormSchema,
+  createUserRoleUpdateSchema,
   type ManagedUser,
   type ManagedUserRole,
   type UserCreateInput,
@@ -88,11 +89,6 @@ const CREATE_USER_FIELDS = ["name", "email", "password", "role", "isActive", "em
 const EDIT_USER_FIELDS = ["name", "email", "isActive", "employeeId"] as const
 const ROLE_FIELDS = ["role"] as const
 
-const USER_STATUS_FILTER_OPTIONS = [
-  { value: "true", label: "Aktif" },
-  { value: "false", label: "Nonaktif" },
-] as const
-
 function UserCreateDialog({
   open,
   onOpenChange,
@@ -100,8 +96,30 @@ function UserCreateDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const t = useTranslations("users")
+  const tCommon = useTranslations("common")
+  const tValidation = useTranslations("validation")
   const createMutation = useCreateUser({ suppressErrorToast: true })
   const isSubmitting = createMutation.isPending
+
+  const userCreateSchema = React.useMemo(
+    () =>
+      createUserCreateSchema({
+        nameRequired: tValidation("nameRequired"),
+        nameMax: tValidation("nameMax"),
+        emailRequired: tValidation("emailRequired"),
+        emailInvalid: tValidation("emailInvalid"),
+        emailMax: tValidation("emailMax"),
+        passwordMin: tValidation("passwordMin"),
+        passwordMax: tValidation("passwordMax"),
+        passwordLower: tValidation("passwordLower"),
+        passwordUpper: tValidation("passwordUpper"),
+        passwordDigit: tValidation("passwordDigit"),
+        passwordSymbol: tValidation("passwordSymbol"),
+        roleRequired: tValidation("roleRequired"),
+      }),
+    [tValidation],
+  )
 
   const form = useForm<UserCreateInput, unknown, UserCreateValues>({
     resolver: zodResolver(userCreateSchema),
@@ -138,10 +156,10 @@ function UserCreateDialog({
         allowedFields: CREATE_USER_FIELDS,
       })
       if (mapping.mappedCount === 0 || mapping.unmappedMessages.length > 0) {
-        toast.error("Gagal Membuat Pengguna", {
+        toast.error(t("toastCreateError"), {
           description:
             mapping.unmappedMessages.join(" ") ||
-            (err instanceof Error ? err.message : "Terjadi kesalahan pada server."),
+            (err instanceof Error ? err.message : tCommon("serverError")),
         })
       }
     }
@@ -159,11 +177,8 @@ function UserCreateDialog({
         className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
       >
         <DialogHeader>
-          <DialogTitle>Tambah Pengguna Baru</DialogTitle>
-          <DialogDescription>
-            Buat akun login baru, tetapkan role RBAC, dan tautkan ke profil karyawan bila
-            diperlukan.
-          </DialogDescription>
+          <DialogTitle>{t("createTitle")}</DialogTitle>
+          <DialogDescription>{t("createDesc")}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4" noValidate>
@@ -172,9 +187,9 @@ function UserCreateDialog({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nama Lengkap</FormLabel>
+                  <FormLabel>{t("nameLabel")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="misal: Siti Rahma" disabled={isSubmitting} {...field} />
+                    <Input placeholder={t("namePlaceholder")} disabled={isSubmitting} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -185,11 +200,11 @@ function UserCreateDialog({
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>{t("emailLabel")}</FormLabel>
                   <FormControl>
                     <Input
                       type="email"
-                      placeholder="siti@emptrack.test"
+                      placeholder={t("emailPlaceholder")}
                       disabled={isSubmitting}
                       {...field}
                     />
@@ -203,20 +218,17 @@ function UserCreateDialog({
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password</FormLabel>
+                  <FormLabel>{t("passwordLabel")}</FormLabel>
                   <FormControl>
                     <Input
                       type="password"
-                      placeholder="Minimal 8 karakter"
+                      placeholder={t("passwordPlaceholder")}
                       disabled={isSubmitting}
                       autoComplete="new-password"
                       {...field}
                     />
                   </FormControl>
-                  <FormDescription>
-                    Wajib mengandung huruf besar, huruf kecil, angka, dan simbol (maks. 128
-                    karakter).
-                  </FormDescription>
+                  <FormDescription>{t("passwordHint")}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -227,7 +239,7 @@ function UserCreateDialog({
                 name="role"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Role</FormLabel>
+                    <FormLabel>{t("roleLabel")}</FormLabel>
                     <Select
                       value={field.value}
                       onValueChange={(val) => field.onChange(val ?? ROLE_NAMES.Employee)}
@@ -235,8 +247,8 @@ function UserCreateDialog({
                     >
                       <FormControl>
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Pilih Role">
-                            {(val) => val || "Pilih Role"}
+                          <SelectValue placeholder={t("selectRole")}>
+                            {(val) => val || t("selectRole")}
                           </SelectValue>
                         </SelectTrigger>
                       </FormControl>
@@ -267,7 +279,7 @@ function UserCreateDialog({
                       />
                     </FormControl>
                     <FormLabel className="!mt-0 cursor-pointer text-sm font-normal">
-                      Akun Aktif
+                      {t("activeLabel")}
                     </FormLabel>
                   </FormItem>
                 )}
@@ -278,22 +290,20 @@ function UserCreateDialog({
               name="employeeId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Tautkan Karyawan (Opsional)</FormLabel>
+                  <FormLabel>{t("linkEmployeeOptional")}</FormLabel>
                   <FormControl>
                     <EmployeePickerCombobox
                       value={field.value != null && field.value !== "" ? String(field.value) : null}
                       onValueChange={(nextId) => field.onChange(nextId)}
-                      placeholder="Cari karyawan aktif untuk ditautkan..."
-                      ariaLabel="Tautkan karyawan ke pengguna baru"
-                      clearAriaLabel="Lepas tautan karyawan"
+                      placeholder={t("linkEmployeePlaceholder")}
+                      ariaLabel={t("linkEmployeeAria")}
+                      clearAriaLabel={t("unlinkEmployeeAria")}
                       disabled={isSubmitting}
                       enabled={open}
                       data-testid="create-user-employee-picker"
                     />
                   </FormControl>
-                  <FormDescription>
-                    Satu karyawan hanya dapat ditautkan ke satu akun pengguna.
-                  </FormDescription>
+                  <FormDescription>{t("linkEmployeeHint")}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -305,13 +315,13 @@ function UserCreateDialog({
                 disabled={isSubmitting}
                 onClick={() => onOpenChange(false)}
               >
-                Batal
+                {tCommon("cancel")}
               </Button>
               <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
                 {isSubmitting && (
                   <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
                 )}
-                {isSubmitting ? "Membuat..." : "Buat Pengguna"}
+                {isSubmitting ? tCommon("creating") : t("submitCreate")}
               </Button>
             </div>
           </form>
@@ -330,8 +340,23 @@ function UserEditDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const t = useTranslations("users")
+  const tCommon = useTranslations("common")
+  const tValidation = useTranslations("validation")
   const updateMutation = useUpdateUser({ suppressErrorToast: true })
   const isSubmitting = updateMutation.isPending
+
+  const userEditFormSchema = React.useMemo(
+    () =>
+      createUserEditFormSchema({
+        nameRequired: tValidation("nameRequired"),
+        nameMax: tValidation("nameMax"),
+        emailRequired: tValidation("emailRequired"),
+        emailInvalid: tValidation("emailInvalid"),
+        emailMax: tValidation("emailMax"),
+      }),
+    [tValidation],
+  )
 
   const form = useForm<UserEditFormInput, unknown, UserEditFormValues>({
     resolver: zodResolver(userEditFormSchema),
@@ -373,10 +398,10 @@ function UserEditDialog({
         allowedFields: EDIT_USER_FIELDS,
       })
       if (mapping.mappedCount === 0 || mapping.unmappedMessages.length > 0) {
-        toast.error("Gagal Memperbarui Pengguna", {
+        toast.error(t("toastUpdateError"), {
           description:
             mapping.unmappedMessages.join(" ") ||
-            (err instanceof Error ? err.message : "Terjadi kesalahan pada server."),
+            (err instanceof Error ? err.message : tCommon("serverError")),
         })
       }
     }
@@ -394,11 +419,8 @@ function UserEditDialog({
         className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
       >
         <DialogHeader>
-          <DialogTitle>Edit Pengguna</DialogTitle>
-          <DialogDescription>
-            Perbarui nama, email, status aktif, atau tautan karyawan untuk{" "}
-            <strong className="text-foreground">{user?.name}</strong>.
-          </DialogDescription>
+          <DialogTitle>{t("editTitle")}</DialogTitle>
+          <DialogDescription>{t("editDesc", { name: user?.name ?? "" })}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4" noValidate>
@@ -407,7 +429,7 @@ function UserEditDialog({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nama Lengkap</FormLabel>
+                  <FormLabel>{t("nameLabel")}</FormLabel>
                   <FormControl>
                     <Input disabled={isSubmitting} {...field} />
                   </FormControl>
@@ -420,7 +442,7 @@ function UserEditDialog({
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>{t("emailLabel")}</FormLabel>
                   <FormControl>
                     <Input type="email" disabled={isSubmitting} {...field} />
                   </FormControl>
@@ -443,10 +465,8 @@ function UserEditDialog({
                     />
                   </FormControl>
                   <div className="space-y-1 leading-none">
-                    <FormLabel className="cursor-pointer">Akun Aktif</FormLabel>
-                    <FormDescription>
-                      Menonaktifkan akun akan langsung mencabut seluruh token sesi aktif pengguna.
-                    </FormDescription>
+                    <FormLabel className="cursor-pointer">{t("activeLabel")}</FormLabel>
+                    <FormDescription>{t("activeDesc")}</FormDescription>
                   </div>
                 </FormItem>
               )}
@@ -456,23 +476,21 @@ function UserEditDialog({
               name="employeeId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Karyawan Tertaut</FormLabel>
+                  <FormLabel>{t("colLinkedEmployee")}</FormLabel>
                   <FormControl>
                     <EmployeePickerCombobox
                       value={field.value != null && field.value !== "" ? String(field.value) : null}
                       initialEmployee={user?.employee ?? null}
                       onValueChange={(nextId) => field.onChange(nextId)}
-                      placeholder="Cari karyawan untuk ditautkan..."
-                      ariaLabel="Tautkan atau lepas tautan karyawan"
-                      clearAriaLabel="Lepas tautan karyawan"
+                      placeholder={t("editEmployeePlaceholder")}
+                      ariaLabel={t("editEmployeeAria")}
+                      clearAriaLabel={t("unlinkEmployeeAria")}
                       disabled={isSubmitting}
                       enabled={open}
                       data-testid="edit-user-employee-picker"
                     />
                   </FormControl>
-                  <FormDescription>
-                    Klik tombol hapus pada kartu pilihan untuk melepas tautan karyawan.
-                  </FormDescription>
+                  <FormDescription>{t("editEmployeeHint")}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -484,13 +502,13 @@ function UserEditDialog({
                 disabled={isSubmitting}
                 onClick={() => onOpenChange(false)}
               >
-                Batal
+                {tCommon("cancel")}
               </Button>
               <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
                 {isSubmitting && (
                   <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
                 )}
-                {isSubmitting ? "Menyimpan..." : "Simpan Perubahan"}
+                {isSubmitting ? tCommon("saving") : tCommon("saveChanges")}
               </Button>
             </div>
           </form>
@@ -509,9 +527,20 @@ function UserRoleDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const t = useTranslations("users")
+  const tCommon = useTranslations("common")
+  const tValidation = useTranslations("validation")
   const roleMutation = useUpdateUserRole({ suppressErrorToast: true })
   const isSubmitting = roleMutation.isPending
   const initialRole = (getPrimaryRoleLabel(user?.roles) as ManagedUserRole) || ROLE_NAMES.Employee
+
+  const userRoleUpdateSchema = React.useMemo(
+    () =>
+      createUserRoleUpdateSchema({
+        roleRequired: tValidation("roleRequired"),
+      }),
+    [tValidation],
+  )
 
   const form = useForm<UserRoleUpdateValues>({
     resolver: zodResolver(userRoleUpdateSchema),
@@ -537,10 +566,10 @@ function UserRoleDialog({
         allowedFields: ROLE_FIELDS,
       })
       if (mapping.mappedCount === 0 || mapping.unmappedMessages.length > 0) {
-        toast.error("Gagal Mengubah Role", {
+        toast.error(t("toastRoleError"), {
           description:
             mapping.unmappedMessages.join(" ") ||
-            (err instanceof Error ? err.message : "Terjadi kesalahan pada server."),
+            (err instanceof Error ? err.message : tCommon("serverError")),
         })
       }
     }
@@ -555,11 +584,8 @@ function UserRoleDialog({
     >
       <DialogContent showCloseButton={!isSubmitting} className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Ubah Role Pengguna</DialogTitle>
-          <DialogDescription>
-            Perubahan role untuk <strong className="text-foreground">{user?.name}</strong> akan
-            mencabut seluruh token sesi aktif pengguna tersebut.
-          </DialogDescription>
+          <DialogTitle>{t("roleDialogTitle")}</DialogTitle>
+          <DialogDescription>{t("roleDialogDesc", { name: user?.name ?? "" })}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4" noValidate>
@@ -568,7 +594,7 @@ function UserRoleDialog({
               name="role"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Role Baru</FormLabel>
+                  <FormLabel>{t("newRoleLabel")}</FormLabel>
                   <Select
                     value={field.value}
                     onValueChange={(val) => field.onChange(val ?? ROLE_NAMES.Employee)}
@@ -576,8 +602,8 @@ function UserRoleDialog({
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih Role">
-                          {(val) => val || "Pilih Role"}
+                        <SelectValue placeholder={t("selectRole")}>
+                          {(val) => val || t("selectRole")}
                         </SelectValue>
                       </SelectTrigger>
                     </FormControl>
@@ -600,13 +626,13 @@ function UserRoleDialog({
                 disabled={isSubmitting}
                 onClick={() => onOpenChange(false)}
               >
-                Batal
+                {tCommon("cancel")}
               </Button>
               <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
                 {isSubmitting && (
                   <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
                 )}
-                {isSubmitting ? "Menyimpan..." : "Simpan Role"}
+                {isSubmitting ? tCommon("saving") : t("submitRole")}
               </Button>
             </div>
           </form>
@@ -617,8 +643,18 @@ function UserRoleDialog({
 }
 
 export function UsersManager() {
+  const t = useTranslations("users")
+  const tCommon = useTranslations("common")
   const canCreate = usePermission(PERMISSIONS.usersCreate)
   const canUpdate = usePermission(PERMISSIONS.usersUpdate)
+
+  const statusFilterOptions = React.useMemo(
+    () => [
+      { value: "true", label: tCommon("active") },
+      { value: "false", label: tCommon("inactive") },
+    ],
+    [tCommon],
+  )
 
   const [page, setPage] = React.useState(1)
   const [searchInput, setSearchInput] = React.useState("")
@@ -655,16 +691,16 @@ export function UsersManager() {
         id: toggleTargetUser.id,
         data: { isActive: nextActive },
       })
-      toast.success(nextActive ? "Akun Diaktifkan" : "Akun Dinonaktifkan", {
+      toast.success(nextActive ? t("activatedToast") : t("deactivatedToast"), {
         description: nextActive
-          ? `${toggleTargetUser.name} kini dapat kembali masuk.`
-          : `${toggleTargetUser.name} dinonaktifkan dan seluruh token aktifnya telah dicabut.`,
+          ? t("activatedDesc", { name: toggleTargetUser.name })
+          : t("deactivatedDesc", { name: toggleTargetUser.name }),
       })
       setToggleTargetUser(null)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal memperbarui status pengguna."
+      const msg = err instanceof Error ? err.message : t("toggleErrorFallback")
       setToggleError(msg)
-      toast.error("Gagal Memperbarui Status", { description: msg })
+      toast.error(t("toggleErrorTitle"), { description: msg })
     }
   }
 
@@ -673,11 +709,9 @@ export function UsersManager() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Manajemen Pengguna
+            {t("title")}
           </h1>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            Kelola akun akses, role RBAC, status aktif, dan tautan profil karyawan.
-          </p>
+          <p className="text-xs text-muted-foreground sm:text-sm">{t("subtitle")}</p>
         </div>
         {canCreate && (
           <Button
@@ -687,7 +721,7 @@ export function UsersManager() {
             onClick={() => setCreateOpen(true)}
           >
             <Plus className="size-4" aria-hidden="true" />
-            <span>Tambah Pengguna</span>
+            <span>{t("add")}</span>
           </Button>
         )}
       </div>
@@ -705,32 +739,32 @@ export function UsersManager() {
               setSearchInput(e.target.value)
               setPage(1)
             }}
-            placeholder="Cari nama atau email..."
-            aria-label="Cari pengguna"
+            placeholder={t("searchPlaceholder")}
+            aria-label={t("searchAria")}
             className="h-8 pl-8 text-xs"
           />
         </div>
 
         <DataTableSelectFilter
-          title="Role"
+          title={t("roleFilter")}
           options={MANAGED_USER_ROLES}
           value={roleFilter}
           onValueChange={(val) => {
             setRoleFilter(val)
             setPage(1)
           }}
-          ariaLabel="Filter role pengguna"
+          ariaLabel={t("roleFilterAria")}
         />
 
         <DataTableSelectFilter
-          title="Status"
-          options={USER_STATUS_FILTER_OPTIONS}
+          title={t("statusFilter")}
+          options={statusFilterOptions}
           value={statusFilter}
           onValueChange={(val) => {
             setStatusFilter(val)
             setPage(1)
           }}
-          ariaLabel="Filter status pengguna"
+          ariaLabel={t("statusFilterAria")}
         />
 
         {hasActiveFilters && (
@@ -747,7 +781,7 @@ export function UsersManager() {
             className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
-            <span>Reset Filter</span>
+            <span>{tCommon("resetFilter")}</span>
           </Button>
         )}
       </div>
@@ -756,24 +790,26 @@ export function UsersManager() {
         {isError ? (
           <div role="alert" className="flex flex-col items-center gap-3 p-10 text-center">
             <p className="text-sm font-medium text-destructive">
-              {error?.message || "Gagal memuat data pengguna."}
+              {error?.message || t("loadError")}
             </p>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void refetch()}>
               <RefreshCw className="size-3.5" aria-hidden="true" />
-              <span>Coba Lagi</span>
+              <span>{tCommon("retry")}</span>
             </Button>
           </div>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <Table aria-label="Tabel Pengguna">
+              <Table aria-label={t("tableAria")}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Pengguna</TableHead>
-                    <TableHead className="w-40">Role</TableHead>
-                    <TableHead className="w-28">Status</TableHead>
-                    <TableHead>Karyawan Tertaut</TableHead>
-                    {canUpdate && <TableHead className="w-36 text-right">Aksi</TableHead>}
+                    <TableHead>{t("colUser")}</TableHead>
+                    <TableHead className="w-40">{t("colRole")}</TableHead>
+                    <TableHead className="w-28">{t("colStatus")}</TableHead>
+                    <TableHead>{t("colLinkedEmployee")}</TableHead>
+                    {canUpdate && (
+                      <TableHead className="w-36 text-right">{tCommon("actions")}</TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -810,11 +846,7 @@ export function UsersManager() {
                       >
                         <div className="flex flex-col items-center justify-center gap-2">
                           <UserCog className="size-8 text-muted-foreground/50" aria-hidden="true" />
-                          <span>
-                            {hasActiveFilters
-                              ? "Tidak ada pengguna yang cocok dengan filter."
-                              : "Belum ada data pengguna."}
-                          </span>
+                          <span>{hasActiveFilters ? t("emptyFilter") : t("emptyDefault")}</span>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -841,7 +873,7 @@ export function UsersManager() {
                                 : "border-destructive/30 bg-destructive/10 text-destructive"
                             }
                           >
-                            {user.isActive ? "Aktif" : "Nonaktif"}
+                            {user.isActive ? tCommon("active") : tCommon("inactive")}
                           </Badge>
                         </TableCell>
                         <TableCell>
@@ -852,10 +884,10 @@ export function UsersManager() {
                             >
                               {user.employee
                                 ? `${user.employee.employeeNumber} — ${user.employee.fullName}`
-                                : `Karyawan #${user.employeeId}`}
+                                : t("employeeFallback", { id: user.employeeId })}
                             </Link>
                           ) : (
-                            <span className="text-xs text-muted-foreground">Belum ditautkan</span>
+                            <span className="text-xs text-muted-foreground">{t("unlinked")}</span>
                           )}
                         </TableCell>
                         {canUpdate && (
@@ -865,8 +897,8 @@ export function UsersManager() {
                                 type="button"
                                 variant="ghost"
                                 size="icon-sm"
-                                title="Edit pengguna & tautan karyawan"
-                                aria-label={`Edit pengguna ${user.name}`}
+                                title={t("editTooltip")}
+                                aria-label={t("editAria", { name: user.name })}
                                 onClick={() => setEditingUser(user)}
                               >
                                 <Pencil className="size-3.5" aria-hidden="true" />
@@ -875,8 +907,8 @@ export function UsersManager() {
                                 type="button"
                                 variant="ghost"
                                 size="icon-sm"
-                                title="Ubah role"
-                                aria-label={`Ubah role ${user.name}`}
+                                title={t("roleTooltip")}
+                                aria-label={t("roleAria", { name: user.name })}
                                 onClick={() => setRoleTargetUser(user)}
                               >
                                 <Shield className="size-3.5" aria-hidden="true" />
@@ -885,11 +917,13 @@ export function UsersManager() {
                                 type="button"
                                 variant="ghost"
                                 size="icon-sm"
-                                title={user.isActive ? "Nonaktifkan akun" : "Aktifkan akun"}
+                                title={
+                                  user.isActive ? t("deactivateTooltip") : t("activateTooltip")
+                                }
                                 aria-label={
                                   user.isActive
-                                    ? `Nonaktifkan ${user.name}`
-                                    : `Aktifkan ${user.name}`
+                                    ? t("deactivateAria", { name: user.name })
+                                    : t("activateAria", { name: user.name })
                                 }
                                 className={
                                   user.isActive
@@ -923,7 +957,7 @@ export function UsersManager() {
                 total={meta.total}
                 isFetching={isFetching}
                 onPageChange={setPage}
-                itemLabel="pengguna"
+                itemLabel={tCommon("items.users")}
               />
             )}
           </>
@@ -960,20 +994,12 @@ export function UsersManager() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {toggleTargetUser?.isActive ? "Nonaktifkan Akun?" : "Aktifkan Akun?"}
+              {toggleTargetUser?.isActive ? t("deactivateTitle") : t("activateTitle")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {toggleTargetUser?.isActive ? (
-                <>
-                  Akun <strong className="text-foreground">{toggleTargetUser?.name}</strong> akan
-                  dinonaktifkan dan seluruh token sesi aktifnya akan segera dicabut.
-                </>
-              ) : (
-                <>
-                  Akun <strong className="text-foreground">{toggleTargetUser?.name}</strong> akan
-                  diaktifkan kembali agar dapat masuk ke sistem.
-                </>
-              )}
+              {toggleTargetUser?.isActive
+                ? t("deactivateDesc", { name: toggleTargetUser?.name ?? "" })
+                : t("activateDesc", { name: toggleTargetUser?.name ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {toggleError && (
@@ -982,7 +1008,9 @@ export function UsersManager() {
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={updateMutation.isPending}>Batal</AlertDialogCancel>
+            <AlertDialogCancel disabled={updateMutation.isPending}>
+              {tCommon("cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={updateMutation.isPending}
               onClick={(event) => {
@@ -996,10 +1024,10 @@ export function UsersManager() {
               }
             >
               {updateMutation.isPending
-                ? "Memproses..."
+                ? tCommon("processing")
                 : toggleTargetUser?.isActive
-                  ? "Nonaktifkan"
-                  : "Aktifkan"}
+                  ? t("deactivateButton")
+                  : t("activateButton")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,12 +1,19 @@
 import type { Metadata } from "next"
+import { getLocale, getTranslations } from "next-intl/server"
 import { NotificationsPanel } from "@/features/notifications"
+import { resolveLocale } from "@/i18n/config"
 
-export const metadata: Metadata = {
-  title: "Notifikasi",
-  description: "Riwayat notifikasi approval dan pembaruan penting akun EmpTrack Anda.",
-  alternates: {
-    canonical: "/notifications",
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "notifications.meta" })
+
+  return {
+    title: t("title"),
+    description: t("description"),
+    alternates: {
+      canonical: "/notifications",
+    },
+  }
 }
 
 export default function NotificationsPage() {

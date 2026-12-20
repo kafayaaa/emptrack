@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type UseQueryOptions,
 } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import {
@@ -83,6 +84,7 @@ export function useDepartment(id: string | null | undefined, enabled = true) {
 
 export function useCreateDepartment(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("masterData.departments")
   return useMutation({
     mutationFn: (data: DepartmentFormValues) => createDepartment(data),
     onSuccess: async (dept) => {
@@ -90,13 +92,13 @@ export function useCreateDepartment(options?: MutationOptions) {
         queryClient.invalidateQueries({ queryKey: masterDataKeys.departments.all }),
         queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       ])
-      toast.success("Departemen Ditambahkan", {
-        description: `${dept.name} (${dept.code}) berhasil ditambahkan.`,
+      toast.success(t("toastCreateSuccess"), {
+        description: t("toastCreateDesc", { name: dept.name, code: dept.code }),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Menambahkan Departemen", { description: err.message })
+        toast.error(t("toastCreateError"), { description: err.message })
       }
     },
   })
@@ -104,6 +106,7 @@ export function useCreateDepartment(options?: MutationOptions) {
 
 export function useUpdateDepartment(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("masterData.departments")
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<DepartmentFormValues> }) =>
       updateDepartment(id, data),
@@ -112,13 +115,13 @@ export function useUpdateDepartment(options?: MutationOptions) {
         queryClient.invalidateQueries({ queryKey: masterDataKeys.all }),
         queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       ])
-      toast.success("Departemen Diperbarui", {
-        description: `${dept.name} (${dept.code}) berhasil diperbarui.`,
+      toast.success(t("toastUpdateSuccess"), {
+        description: t("toastUpdateDesc", { name: dept.name, code: dept.code }),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Memperbarui Departemen", { description: err.message })
+        toast.error(t("toastUpdateError"), { description: err.message })
       }
     },
   })
@@ -126,6 +129,7 @@ export function useUpdateDepartment(options?: MutationOptions) {
 
 export function useDeleteDepartment(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("masterData.departments")
   return useMutation({
     mutationFn: (id: string) => deleteDepartment(id),
     onSuccess: async () => {
@@ -133,13 +137,13 @@ export function useDeleteDepartment(options?: MutationOptions) {
         queryClient.invalidateQueries({ queryKey: masterDataKeys.departments.all }),
         queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
       ])
-      toast.success("Departemen Dihapus", {
-        description: "Data departemen berhasil dihapus.",
+      toast.success(t("toastDeleteSuccess"), {
+        description: t("toastDeleteDesc"),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Menghapus Departemen", { description: err.message })
+        toast.error(t("toastDeleteError"), { description: err.message })
       }
     },
   })
@@ -181,6 +185,7 @@ export function usePosition(id: string | null | undefined, enabled = true) {
 
 export function useCreatePosition(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("masterData.positions")
   return useMutation({
     mutationFn: (data: PositionFormValues) => createPosition(data),
     onSuccess: async (pos) => {
@@ -188,13 +193,13 @@ export function useCreatePosition(options?: MutationOptions) {
         queryClient.invalidateQueries({ queryKey: masterDataKeys.positions.all }),
         queryClient.invalidateQueries({ queryKey: masterDataKeys.departments.all }),
       ])
-      toast.success("Posisi Ditambahkan", {
-        description: `${pos.title} berhasil ditambahkan.`,
+      toast.success(t("toastCreateSuccess"), {
+        description: t("toastCreateDesc", { title: pos.title }),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Menambahkan Posisi", { description: err.message })
+        toast.error(t("toastCreateError"), { description: err.message })
       }
     },
   })
@@ -202,6 +207,7 @@ export function useCreatePosition(options?: MutationOptions) {
 
 export function useUpdatePosition(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("masterData.positions")
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<PositionFormValues> }) =>
       updatePosition(id, data),
@@ -210,13 +216,13 @@ export function useUpdatePosition(options?: MutationOptions) {
         queryClient.invalidateQueries({ queryKey: masterDataKeys.positions.all }),
         queryClient.invalidateQueries({ queryKey: masterDataKeys.departments.all }),
       ])
-      toast.success("Posisi Diperbarui", {
-        description: `${pos.title} berhasil diperbarui.`,
+      toast.success(t("toastUpdateSuccess"), {
+        description: t("toastUpdateDesc", { title: pos.title }),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Memperbarui Posisi", { description: err.message })
+        toast.error(t("toastUpdateError"), { description: err.message })
       }
     },
   })
@@ -224,6 +230,7 @@ export function useUpdatePosition(options?: MutationOptions) {
 
 export function useDeletePosition(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("masterData.positions")
   return useMutation({
     mutationFn: (id: string) => deletePosition(id),
     onSuccess: async () => {
@@ -231,13 +238,13 @@ export function useDeletePosition(options?: MutationOptions) {
         queryClient.invalidateQueries({ queryKey: masterDataKeys.positions.all }),
         queryClient.invalidateQueries({ queryKey: masterDataKeys.departments.all }),
       ])
-      toast.success("Posisi Dihapus", {
-        description: "Data posisi berhasil dihapus.",
+      toast.success(t("toastDeleteSuccess"), {
+        description: t("toastDeleteDesc"),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Menghapus Posisi", { description: err.message })
+        toast.error(t("toastDeleteError"), { description: err.message })
       }
     },
   })
@@ -279,6 +286,7 @@ export function useProject(id: string | null | undefined, enabled = true) {
 
 export function useCreateProject(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("masterData.projects")
   return useMutation({
     mutationFn: (data: ProjectFormValues) => createProject(data),
     onSuccess: async (project) => {
@@ -286,13 +294,13 @@ export function useCreateProject(options?: MutationOptions) {
         queryClient.invalidateQueries({ queryKey: masterDataKeys.projects.all }),
         queryClient.invalidateQueries({ queryKey: masterDataKeys.departments.all }),
       ])
-      toast.success("Proyek Ditambahkan", {
-        description: `${project.projectCode} — ${project.name} berhasil ditambahkan.`,
+      toast.success(t("toastCreateSuccess"), {
+        description: t("toastCreateDesc", { code: project.projectCode, name: project.name }),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Menambahkan Proyek", { description: err.message })
+        toast.error(t("toastCreateError"), { description: err.message })
       }
     },
   })
@@ -300,6 +308,7 @@ export function useCreateProject(options?: MutationOptions) {
 
 export function useUpdateProject(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("masterData.projects")
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<ProjectFormValues> }) =>
       updateProject(id, data),
@@ -308,13 +317,13 @@ export function useUpdateProject(options?: MutationOptions) {
         queryClient.invalidateQueries({ queryKey: masterDataKeys.projects.all }),
         queryClient.invalidateQueries({ queryKey: masterDataKeys.departments.all }),
       ])
-      toast.success("Proyek Diperbarui", {
-        description: `${project.projectCode} — ${project.name} berhasil diperbarui.`,
+      toast.success(t("toastUpdateSuccess"), {
+        description: t("toastUpdateDesc", { code: project.projectCode, name: project.name }),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Memperbarui Proyek", { description: err.message })
+        toast.error(t("toastUpdateError"), { description: err.message })
       }
     },
   })
@@ -322,6 +331,7 @@ export function useUpdateProject(options?: MutationOptions) {
 
 export function useDeleteProject(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("masterData.projects")
   return useMutation({
     mutationFn: (id: string) => deleteProject(id),
     onSuccess: async () => {
@@ -329,13 +339,13 @@ export function useDeleteProject(options?: MutationOptions) {
         queryClient.invalidateQueries({ queryKey: masterDataKeys.projects.all }),
         queryClient.invalidateQueries({ queryKey: masterDataKeys.departments.all }),
       ])
-      toast.success("Proyek Dihapus", {
-        description: "Data proyek berhasil dihapus.",
+      toast.success(t("toastDeleteSuccess"), {
+        description: t("toastDeleteDesc"),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Menghapus Proyek", { description: err.message })
+        toast.error(t("toastDeleteError"), { description: err.message })
       }
     },
   })

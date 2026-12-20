@@ -1,23 +1,33 @@
 import * as React from "react"
 import type { Metadata } from "next"
+import { getLocale, getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 import { AccessDeniedCard } from "@/components/shared/access-denied-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ApprovalsInbox } from "@/features/approvals"
 import { PERMISSIONS, hasPermission } from "@/features/auth"
 import { getCurrentUserServer } from "@/features/auth/api/auth.server"
+import { resolveLocale } from "@/i18n/config"
 import { buildLoginUrl } from "@/lib/auth-cookie"
 import { ServerAuthError } from "@/lib/auth-server"
 
-export const metadata: Metadata = {
-  title: "Approvals",
-  description: "Inbox persetujuan berjenjang, daftar pengajuan, dan riwayat keputusan EmpTrack.",
-  alternates: {
-    canonical: "/approvals",
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "approvals.meta" })
+
+  return {
+    title: t("title"),
+    description: t("description"),
+    alternates: {
+      canonical: "/approvals",
+    },
+  }
 }
 
 export default async function ApprovalsPage() {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "approvals" })
+
   let user
   try {
     user = await getCurrentUserServer()
@@ -29,12 +39,7 @@ export default async function ApprovalsPage() {
   }
 
   if (!hasPermission(user, PERMISSIONS.approvalsView)) {
-    return (
-      <AccessDeniedCard
-        title="Akses Approvals Ditolak"
-        description="Peran akun Anda tidak memiliki izin untuk membuka modul approvals."
-      />
-    )
+    return <AccessDeniedCard title={t("accessDeniedTitle")} description={t("accessDeniedDesc")} />
   }
 
   return (

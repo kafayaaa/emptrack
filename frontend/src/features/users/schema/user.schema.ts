@@ -55,27 +55,62 @@ export const userListQuerySchema = z.object({
 export type UserListQuery = z.infer<typeof userListQuerySchema>
 export type UserListInputQuery = z.input<typeof userListQuerySchema>
 
-export const userCreateSchema = z.object({
-  name: z.string().trim().min(1, "Nama wajib diisi").max(255, "Nama maksimal 255 karakter"),
-  email: z
-    .string()
-    .trim()
-    .min(1, "Email wajib diisi")
-    .email("Format email tidak valid")
-    .max(255, "Email maksimal 255 karakter")
-    .transform((val) => val.toLowerCase()),
-  password: z
-    .string()
-    .min(8, "Password minimal 8 karakter")
-    .max(128, "Password maksimal 128 karakter")
-    .regex(/[a-z]/, "Password wajib mengandung huruf kecil")
-    .regex(/[A-Z]/, "Password wajib mengandung huruf besar")
-    .regex(/\d/, "Password wajib mengandung angka")
-    .regex(/[^A-Za-z0-9]/, "Password wajib mengandung simbol"),
-  role: z.enum(MANAGED_USER_ROLES, { error: "Role wajib dipilih" }),
-  isActive: z.boolean().default(true),
-  employeeId: nullableNumericIdStringSchema,
-})
+export interface UserFormValidationMessages {
+  nameRequired: string
+  nameMax: string
+  emailRequired: string
+  emailInvalid: string
+  emailMax: string
+  passwordMin: string
+  passwordMax: string
+  passwordLower: string
+  passwordUpper: string
+  passwordDigit: string
+  passwordSymbol: string
+  roleRequired: string
+}
+
+const DEFAULT_USER_FORM_MESSAGES: UserFormValidationMessages = {
+  nameRequired: "Nama wajib diisi",
+  nameMax: "Nama maksimal 255 karakter",
+  emailRequired: "Email wajib diisi",
+  emailInvalid: "Format email tidak valid",
+  emailMax: "Email maksimal 255 karakter",
+  passwordMin: "Password minimal 8 karakter",
+  passwordMax: "Password maksimal 128 karakter",
+  passwordLower: "Password wajib mengandung huruf kecil",
+  passwordUpper: "Password wajib mengandung huruf besar",
+  passwordDigit: "Password wajib mengandung angka",
+  passwordSymbol: "Password wajib mengandung simbol",
+  roleRequired: "Role wajib dipilih",
+}
+
+export function createUserCreateSchema(messages?: Partial<UserFormValidationMessages>) {
+  const m = { ...DEFAULT_USER_FORM_MESSAGES, ...messages }
+  return z.object({
+    name: z.string().trim().min(1, m.nameRequired).max(255, m.nameMax),
+    email: z
+      .string()
+      .trim()
+      .min(1, m.emailRequired)
+      .email(m.emailInvalid)
+      .max(255, m.emailMax)
+      .transform((val) => val.toLowerCase()),
+    password: z
+      .string()
+      .min(8, m.passwordMin)
+      .max(128, m.passwordMax)
+      .regex(/[a-z]/, m.passwordLower)
+      .regex(/[A-Z]/, m.passwordUpper)
+      .regex(/\d/, m.passwordDigit)
+      .regex(/[^A-Za-z0-9]/, m.passwordSymbol),
+    role: z.enum(MANAGED_USER_ROLES, { error: m.roleRequired }),
+    isActive: z.boolean().default(true),
+    employeeId: nullableNumericIdStringSchema,
+  })
+}
+
+export const userCreateSchema = createUserCreateSchema()
 
 export type UserCreateValues = z.infer<typeof userCreateSchema>
 export type UserCreateInput = z.input<typeof userCreateSchema>
@@ -101,25 +136,35 @@ export const userUpdateSchema = z.object({
 export type UserUpdateValues = z.infer<typeof userUpdateSchema>
 export type UserUpdateInput = z.input<typeof userUpdateSchema>
 
-export const userEditFormSchema = z.object({
-  name: z.string().trim().min(1, "Nama wajib diisi").max(255, "Nama maksimal 255 karakter"),
-  email: z
-    .string()
-    .trim()
-    .min(1, "Email wajib diisi")
-    .email("Format email tidak valid")
-    .max(255, "Email maksimal 255 karakter")
-    .transform((val) => val.toLowerCase()),
-  isActive: z.boolean(),
-  employeeId: nullableNumericIdStringSchema,
-})
+export function createUserEditFormSchema(messages?: Partial<UserFormValidationMessages>) {
+  const m = { ...DEFAULT_USER_FORM_MESSAGES, ...messages }
+  return z.object({
+    name: z.string().trim().min(1, m.nameRequired).max(255, m.nameMax),
+    email: z
+      .string()
+      .trim()
+      .min(1, m.emailRequired)
+      .email(m.emailInvalid)
+      .max(255, m.emailMax)
+      .transform((val) => val.toLowerCase()),
+    isActive: z.boolean(),
+    employeeId: nullableNumericIdStringSchema,
+  })
+}
+
+export const userEditFormSchema = createUserEditFormSchema()
 
 export type UserEditFormValues = z.infer<typeof userEditFormSchema>
 export type UserEditFormInput = z.input<typeof userEditFormSchema>
 
-export const userRoleUpdateSchema = z.object({
-  role: z.enum(MANAGED_USER_ROLES, { error: "Role wajib dipilih" }),
-})
+export function createUserRoleUpdateSchema(messages?: Partial<UserFormValidationMessages>) {
+  const m = { ...DEFAULT_USER_FORM_MESSAGES, ...messages }
+  return z.object({
+    role: z.enum(MANAGED_USER_ROLES, { error: m.roleRequired }),
+  })
+}
+
+export const userRoleUpdateSchema = createUserRoleUpdateSchema()
 
 export type UserRoleUpdateValues = z.infer<typeof userRoleUpdateSchema>
 

@@ -3,6 +3,7 @@
 import * as React from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslations } from "next-intl"
 import {
   Briefcase,
   Loader2,
@@ -71,9 +72,8 @@ import {
   useUpdatePosition,
 } from "../hooks/use-master-data"
 import {
-  POSITION_LEVEL_LABELS,
   POSITION_LEVEL_OPTIONS,
-  positionFormSchema,
+  createPositionFormSchema,
   type Department,
   type Position,
   type PositionFormInput,
@@ -91,10 +91,35 @@ interface PositionDialogProps {
 }
 
 function PositionFormDialog({ open, onOpenChange, position, departments }: PositionDialogProps) {
+  const t = useTranslations("masterData.positions")
+  const tLevels = useTranslations("common.levels")
+  const tCommon = useTranslations("common")
+  const tValidation = useTranslations("validation")
   const isEdit = Boolean(position)
   const createMutation = useCreatePosition({ suppressErrorToast: true })
   const updateMutation = useUpdatePosition({ suppressErrorToast: true })
   const isSubmitting = createMutation.isPending || updateMutation.isPending
+
+  const positionFormSchema = React.useMemo(
+    () =>
+      createPositionFormSchema({
+        positiveId: tValidation("positiveId"),
+        positionTitleRequired: tValidation("positionTitleRequired"),
+        positionTitleMax: tValidation("positionTitleMax"),
+        positionLevelRequired: tValidation("positionLevelRequired"),
+        positionLevelInt: tValidation("positionLevelInt"),
+        positionLevelMin: tValidation("positionLevelMin"),
+        positionLevelMax: tValidation("positionLevelMax"),
+      }),
+    [tValidation],
+  )
+
+  const getLevelLabel = (level: number) => {
+    if (level === 1 || level === 2 || level === 3 || level === 4) {
+      return tLevels(String(level) as "1" | "2" | "3" | "4")
+    }
+    return tLevels("fallback", { level })
+  }
 
   const form = useForm<PositionFormInput, unknown, PositionFormValues>({
     resolver: zodResolver(positionFormSchema),
@@ -129,10 +154,10 @@ function PositionFormDialog({ open, onOpenChange, position, departments }: Posit
         allowedFields: POSITION_FIELDS,
       })
       if (mapping.mappedCount === 0 || mapping.unmappedMessages.length > 0) {
-        toast.error(isEdit ? "Gagal Memperbarui Posisi" : "Gagal Menambahkan Posisi", {
+        toast.error(isEdit ? t("toastUpdateError") : t("toastCreateError"), {
           description:
             mapping.unmappedMessages.join(" ") ||
-            (err instanceof Error ? err.message : "Terjadi kesalahan pada server."),
+            (err instanceof Error ? err.message : tCommon("serverError")),
         })
       }
     }
@@ -147,11 +172,9 @@ function PositionFormDialog({ open, onOpenChange, position, departments }: Posit
     >
       <DialogContent showCloseButton={!isSubmitting} className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit Posisi" : "Tambah Posisi"}</DialogTitle>
+          <DialogTitle>{isEdit ? t("editTitle") : t("createTitle")}</DialogTitle>
           <DialogDescription>
-            {isEdit
-              ? `Perbarui rincian posisi ${position?.title}.`
-              : "Posisi baru akan langsung tersedia untuk departemen yang dipilih."}
+            {isEdit ? t("editDesc", { title: position?.title ?? "" }) : t("createDesc")}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -161,7 +184,7 @@ function PositionFormDialog({ open, onOpenChange, position, departments }: Posit
               name="departmentId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Departemen</FormLabel>
+                  <FormLabel>{t("colDepartment")}</FormLabel>
                   <Select
                     value={field.value != null ? String(field.value) : ""}
                     onValueChange={(val) => field.onChange(val ?? "")}
@@ -169,10 +192,10 @@ function PositionFormDialog({ open, onOpenChange, position, departments }: Posit
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih Departemen">
+                        <SelectValue placeholder={t("selectDepartment")}>
                           {(val) => {
                             const matched = departments.find((d) => d.id === val)
-                            return matched ? matched.name : "Pilih Departemen"
+                            return matched ? matched.name : t("selectDepartment")
                           }}
                         </SelectValue>
                       </SelectTrigger>
@@ -194,9 +217,9 @@ function PositionFormDialog({ open, onOpenChange, position, departments }: Posit
               name="title"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Judul Posisi</FormLabel>
+                  <FormLabel>{t("colTitle")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="misal: Data Engineer" disabled={isSubmitting} {...field} />
+                    <Input placeholder={t("titlePlaceholder")} disabled={isSubmitting} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -207,7 +230,7 @@ function PositionFormDialog({ open, onOpenChange, position, departments }: Posit
               name="level"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Level Hierarki</FormLabel>
+                  <FormLabel>{t("levelLabel")}</FormLabel>
                   <Select
                     value={String(field.value ?? 1)}
                     onValueChange={(val) => field.onChange(Number(val ?? 1))}
@@ -215,15 +238,15 @@ function PositionFormDialog({ open, onOpenChange, position, departments }: Posit
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih Level">
-                          {(val) => POSITION_LEVEL_LABELS[Number(val)] ?? "Pilih Level"}
+                        <SelectValue placeholder={t("selectLevel")}>
+                          {(val) => (val ? getLevelLabel(Number(val)) : t("selectLevel"))}
                         </SelectValue>
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {POSITION_LEVEL_OPTIONS.map((opt) => (
                         <SelectItem key={opt.value} value={String(opt.value)}>
-                          {opt.label}
+                          {getLevelLabel(opt.value)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -239,13 +262,17 @@ function PositionFormDialog({ open, onOpenChange, position, departments }: Posit
                 disabled={isSubmitting}
                 onClick={() => onOpenChange(false)}
               >
-                Batal
+                {tCommon("cancel")}
               </Button>
               <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
                 {isSubmitting && (
                   <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
                 )}
-                {isSubmitting ? "Menyimpan..." : isEdit ? "Simpan Perubahan" : "Tambah"}
+                {isSubmitting
+                  ? tCommon("saving")
+                  : isEdit
+                    ? tCommon("saveChanges")
+                    : tCommon("create")}
               </Button>
             </div>
           </form>
@@ -256,11 +283,24 @@ function PositionFormDialog({ open, onOpenChange, position, departments }: Posit
 }
 
 export function PositionsManager() {
+  const t = useTranslations("masterData.positions")
+  const tLevels = useTranslations("common.levels")
+  const tCommon = useTranslations("common")
   const canCreate = usePermission(PERMISSIONS.positionsCreate)
   const canUpdate = usePermission(PERMISSIONS.positionsUpdate)
   const canDelete = usePermission(PERMISSIONS.positionsDelete)
   const canViewDepartments = usePermission(PERMISSIONS.departmentsView)
   const hasActions = canUpdate || canDelete
+
+  const getLevelLabel = React.useCallback(
+    (level: number) => {
+      if (level === 1 || level === 2 || level === 3 || level === 4) {
+        return tLevels(String(level) as "1" | "2" | "3" | "4")
+      }
+      return tLevels("fallback", { level })
+    },
+    [tLevels],
+  )
 
   const [page, setPage] = React.useState(1)
   const [searchInput, setSearchInput] = React.useState("")
@@ -297,8 +337,12 @@ export function PositionsManager() {
     [departments],
   )
   const levelFilterOptions = React.useMemo(
-    () => POSITION_LEVEL_OPTIONS.map((l) => ({ value: String(l.value), label: l.label })),
-    [],
+    () =>
+      POSITION_LEVEL_OPTIONS.map((l) => ({
+        value: String(l.value),
+        label: getLevelLabel(l.value),
+      })),
+    [getLevelLabel],
   )
 
   const hasActiveFilters = Boolean(searchInput.trim() || departmentFilter || levelFilter)
@@ -310,9 +354,9 @@ export function PositionsManager() {
       await deleteMutation.mutateAsync(deletingPosition.id)
       setDeletingPosition(null)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal menghapus posisi."
+      const msg = err instanceof Error ? err.message : t("deleteError")
       setDeleteError(msg)
-      toast.error("Gagal Menghapus Posisi", { description: msg })
+      toast.error(t("toastDeleteError"), { description: msg })
     }
   }
 
@@ -321,11 +365,9 @@ export function PositionsManager() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Manajemen Posisi
+            {t("title")}
           </h1>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            Kelola jabatan per departemen beserta level hierarki persetujuan.
-          </p>
+          <p className="text-xs text-muted-foreground sm:text-sm">{t("subtitle")}</p>
         </div>
         {canCreate && (
           <Button
@@ -338,7 +380,7 @@ export function PositionsManager() {
             }}
           >
             <Plus className="size-4" aria-hidden="true" />
-            <span>Tambah Posisi</span>
+            <span>{t("add")}</span>
           </Button>
         )}
       </div>
@@ -356,34 +398,34 @@ export function PositionsManager() {
               setSearchInput(e.target.value)
               setPage(1)
             }}
-            placeholder="Cari judul posisi..."
-            aria-label="Cari posisi"
+            placeholder={t("searchPlaceholder")}
+            aria-label={t("searchAria")}
             className="h-8 pl-8 text-xs"
           />
         </div>
 
         {canViewDepartments && (
           <DataTableSelectFilter
-            title="Departemen"
+            title={t("departmentFilter")}
             options={departmentFilterOptions}
             value={departmentFilter}
             onValueChange={(val) => {
               setDepartmentFilter(val)
               setPage(1)
             }}
-            ariaLabel="Filter departemen posisi"
+            ariaLabel={t("departmentFilterAria")}
           />
         )}
 
         <DataTableSelectFilter
-          title="Level"
+          title={t("levelFilter")}
           options={levelFilterOptions}
           value={levelFilter}
           onValueChange={(val) => {
             setLevelFilter(val)
             setPage(1)
           }}
-          ariaLabel="Filter level posisi"
+          ariaLabel={t("levelFilterAria")}
         />
 
         {hasActiveFilters && (
@@ -400,7 +442,7 @@ export function PositionsManager() {
             className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
-            <span>Reset Filter</span>
+            <span>{tCommon("resetFilter")}</span>
           </Button>
         )}
       </div>
@@ -409,23 +451,25 @@ export function PositionsManager() {
         {isError ? (
           <div role="alert" className="flex flex-col items-center gap-3 p-10 text-center">
             <p className="text-sm font-medium text-destructive">
-              {error?.message || "Gagal memuat data posisi."}
+              {error?.message || t("loadError")}
             </p>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void refetch()}>
               <RefreshCw className="size-3.5" aria-hidden="true" />
-              <span>Coba Lagi</span>
+              <span>{tCommon("retry")}</span>
             </Button>
           </div>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <Table aria-label="Tabel Posisi">
+              <Table aria-label={t("tableAria")}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Judul Posisi</TableHead>
-                    <TableHead>Departemen</TableHead>
-                    <TableHead className="w-56">Level</TableHead>
-                    {hasActions && <TableHead className="w-28 text-right">Aksi</TableHead>}
+                    <TableHead>{t("colTitle")}</TableHead>
+                    <TableHead>{t("colDepartment")}</TableHead>
+                    <TableHead className="w-56">{t("colLevel")}</TableHead>
+                    {hasActions && (
+                      <TableHead className="w-28 text-right">{tCommon("actions")}</TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -459,11 +503,7 @@ export function PositionsManager() {
                             className="size-8 text-muted-foreground/50"
                             aria-hidden="true"
                           />
-                          <span>
-                            {hasActiveFilters
-                              ? "Tidak ada posisi yang cocok dengan filter."
-                              : "Belum ada data posisi."}
-                          </span>
+                          <span>{hasActiveFilters ? t("emptyFilter") : t("emptyDefault")}</span>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -473,7 +513,9 @@ export function PositionsManager() {
                         <TableCell className="font-medium text-foreground">{pos.title}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
-                            <span>{pos.department?.name ?? `Dept #${pos.departmentId}`}</span>
+                            <span>
+                              {pos.department?.name ?? t("deptFallback", { id: pos.departmentId })}
+                            </span>
                             {pos.department?.code && (
                               <Badge variant="outline" className="font-mono text-[10px]">
                                 {pos.department.code}
@@ -483,7 +525,7 @@ export function PositionsManager() {
                         </TableCell>
                         <TableCell>
                           <Badge variant="secondary" className="text-xs font-normal">
-                            {POSITION_LEVEL_LABELS[pos.level] ?? `Level ${pos.level}`}
+                            {getLevelLabel(pos.level)}
                           </Badge>
                         </TableCell>
                         {hasActions && (
@@ -494,7 +536,7 @@ export function PositionsManager() {
                                   type="button"
                                   variant="ghost"
                                   size="icon-sm"
-                                  aria-label={`Edit posisi ${pos.title}`}
+                                  aria-label={t("editAria", { title: pos.title })}
                                   onClick={() => {
                                     setEditingPosition(pos)
                                     setDialogOpen(true)
@@ -509,7 +551,7 @@ export function PositionsManager() {
                                   variant="ghost"
                                   size="icon-sm"
                                   className="text-destructive hover:text-destructive"
-                                  aria-label={`Hapus posisi ${pos.title}`}
+                                  aria-label={t("deleteAria", { title: pos.title })}
                                   onClick={() => {
                                     setDeleteError(null)
                                     setDeletingPosition(pos)
@@ -534,7 +576,7 @@ export function PositionsManager() {
                 total={meta.total}
                 isFetching={isFetching}
                 onPageChange={setPage}
-                itemLabel="posisi"
+                itemLabel={tCommon("items.positions")}
               />
             )}
           </>
@@ -559,11 +601,9 @@ export function PositionsManager() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus Posisi?</AlertDialogTitle>
+            <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Anda akan menghapus posisi{" "}
-              <strong className="text-foreground">{deletingPosition?.title}</strong>. Posisi yang
-              masih digunakan oleh karyawan tidak dapat dihapus.
+              {t("deleteDesc", { title: deletingPosition?.title ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteError && (
@@ -572,7 +612,9 @@ export function PositionsManager() {
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>Batal</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>
+              {tCommon("cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteMutation.isPending}
               onClick={(event) => {
@@ -581,7 +623,7 @@ export function PositionsManager() {
               }}
               className="text-destructive-foreground bg-destructive hover:bg-destructive/90"
             >
-              {deleteMutation.isPending ? "Menghapus..." : "Hapus"}
+              {deleteMutation.isPending ? tCommon("deleting") : tCommon("delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

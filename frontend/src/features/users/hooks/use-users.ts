@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type UseQueryOptions,
 } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import {
   createUser,
@@ -56,17 +57,18 @@ export function useUser(id: string | null | undefined, enabled = true) {
 
 export function useCreateUser(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("users")
   return useMutation({
     mutationFn: (data: UserCreateValues) => createUser(data),
     onSuccess: async (user) => {
       await queryClient.invalidateQueries({ queryKey: userKeys.all })
-      toast.success("Pengguna Dibuat", {
-        description: `Akun ${user.name} (${user.email}) berhasil dibuat.`,
+      toast.success(t("toastCreateSuccess"), {
+        description: t("toastCreateDesc", { name: user.name, email: user.email }),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Membuat Pengguna", { description: err.message })
+        toast.error(t("toastCreateError"), { description: err.message })
       }
     },
   })
@@ -74,17 +76,18 @@ export function useCreateUser(options?: MutationOptions) {
 
 export function useUpdateUser(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("users")
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UserUpdateValues }) => updateUser(id, data),
     onSuccess: async (user) => {
       await queryClient.invalidateQueries({ queryKey: userKeys.all })
-      toast.success("Pengguna Diperbarui", {
-        description: `Data akun ${user.name} berhasil diperbarui.`,
+      toast.success(t("toastUpdateSuccess"), {
+        description: t("toastUpdateDesc", { name: user.name }),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Memperbarui Pengguna", { description: err.message })
+        toast.error(t("toastUpdateError"), { description: err.message })
       }
     },
   })
@@ -92,18 +95,19 @@ export function useUpdateUser(options?: MutationOptions) {
 
 export function useUpdateUserRole(options?: MutationOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("users")
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UserRoleUpdateValues }) =>
       updateUserRole(id, data),
     onSuccess: async (user) => {
       await queryClient.invalidateQueries({ queryKey: userKeys.all })
-      toast.success("Role Diperbarui", {
-        description: `Role ${user.name} berhasil diubah menjadi ${user.roles[0] ?? "-"}. Token aktif lama telah dicabut.`,
+      toast.success(t("toastRoleSuccess"), {
+        description: t("toastRoleDesc", { name: user.name, role: user.roles[0] ?? "-" }),
       })
     },
     onError: (err: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Mengubah Role", { description: err.message })
+        toast.error(t("toastRoleError"), { description: err.message })
       }
     },
   })
