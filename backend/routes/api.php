@@ -29,6 +29,12 @@ Route::prefix('auth')->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::post('/logout-all', [AuthController::class, 'logoutAll']);
         Route::get('/me', [AuthController::class, 'me']);
+        Route::patch('/me', [AuthController::class, 'updateMe']);
+        Route::post('/change-password', [AuthController::class, 'changePassword'])
+            ->middleware('throttle:change-password');
+        Route::get('/tokens', [AuthController::class, 'tokens']);
+        Route::delete('/tokens/{tokenId}', [AuthController::class, 'revokeToken'])
+            ->whereNumber('tokenId');
     });
 });
 

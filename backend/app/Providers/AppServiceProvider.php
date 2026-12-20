@@ -103,5 +103,9 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(30)->by("login-ip:{$ip}"),
             ];
         });
+
+        RateLimiter::for('change-password', function (Request $request): Limit {
+            return Limit::perMinute(10)->by("change-password:".($request->user()?->id ?: $request->ip()));
+        });
     }
 }
