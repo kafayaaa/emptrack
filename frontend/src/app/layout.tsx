@@ -16,14 +16,17 @@ export const metadata: Metadata = {
     // template
     template: "%s | EmpTrack",
   },
-  description: "Dashboard manajemen karyawan dan aset dengan dukungan data skala besar.",
+  description:
+    "Platform operasional enterprise untuk manajemen karyawan skala besar, inventaris aset dengan audit trail JSONB, dan approval multi-level.",
   applicationName: "EmpTrack",
   openGraph: {
     type: "website",
     locale: "id_ID",
+    alternateLocale: ["en_US"],
     siteName: "EmpTrack",
-    title: "EmpTrack — Employee & Asset Management",
-    description: "Dashboard manajemen karyawan dan aset dengan dukungan data skala besar.",
+    title: "EmpTrack — Employee, Asset & Approval Management",
+    description:
+      "Platform operasional enterprise untuk manajemen karyawan skala besar, inventaris aset dengan audit trail JSONB, dan approval multi-level.",
   },
   twitter: { card: "summary_large_image" },
 }
