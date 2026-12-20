@@ -118,6 +118,39 @@ describe("AppSidebar & NavUser real user + RBAC menu (EMPTRACK-191)", () => {
     expect(employeeHtml).not.toContain("Approval Chains")
   })
 
+  it("menampilkan grup navigasi Master Data & Admin sesuai permission tiap role (EMPTRACK-197)", () => {
+    const superAdminHtml = renderSidebar(createTestUser(ROLE_NAMES.SuperAdmin))
+    expect(superAdminHtml).toContain("Master Data")
+    expect(superAdminHtml).toContain('href="/departments"')
+    expect(superAdminHtml).toContain('href="/positions"')
+    expect(superAdminHtml).toContain('href="/projects"')
+    expect(superAdminHtml).toContain("Admin")
+    expect(superAdminHtml).toContain('href="/users"')
+
+    const hrHtml = renderSidebar(createTestUser(ROLE_NAMES.HrStaff))
+    expect(hrHtml).toContain("Master Data")
+    expect(hrHtml).toContain('href="/departments"')
+    expect(hrHtml).toContain('href="/positions"')
+    expect(hrHtml).toContain('href="/projects"')
+    expect(hrHtml).not.toContain('href="/users"')
+    expect(hrHtml).not.toContain(">Admin<")
+
+    const inventoryHtml = renderSidebar(createTestUser(ROLE_NAMES.InventoryStaff))
+    expect(inventoryHtml).toContain("Master Data")
+    expect(inventoryHtml).toContain('href="/departments"')
+    expect(inventoryHtml).toContain('href="/projects"')
+    expect(inventoryHtml).not.toContain('href="/positions"')
+    expect(inventoryHtml).not.toContain('href="/users"')
+
+    const employeeHtml = renderSidebar(createTestUser(ROLE_NAMES.Employee))
+    expect(employeeHtml).not.toContain("Master Data")
+    expect(employeeHtml).not.toContain('href="/departments"')
+    expect(employeeHtml).not.toContain('href="/positions"')
+    expect(employeeHtml).not.toContain('href="/projects"')
+    expect(employeeHtml).not.toContain('href="/users"')
+    expect(employeeHtml).not.toContain(">Admin<")
+  })
+
   it("NavUser menampilkan role badge dan inisial dari props user", () => {
     const queryClient = new QueryClient()
     const html = renderToStaticMarkup(

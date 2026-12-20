@@ -2,7 +2,17 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { BookUser, Box, ClipboardCheck, Home, TerminalIcon } from "lucide-react"
+import {
+  BookUser,
+  Box,
+  Briefcase,
+  Building2,
+  ClipboardCheck,
+  FolderKanban,
+  Home,
+  TerminalIcon,
+  UserCog,
+} from "lucide-react"
 
 import { NavMain } from "@/components/shared/sidebar/nav-main"
 import { NavUser } from "@/components/shared/sidebar/nav-user"
@@ -23,6 +33,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const canViewApprovals = hasPermission(PERMISSIONS.approvalsView)
   const canApproveApprovals = hasPermission(PERMISSIONS.approvalsApprove)
   const canManageApprovals = hasPermission(PERMISSIONS.approvalsManage)
+  const canViewDepartments = hasPermission(PERMISSIONS.departmentsView)
+  const canViewPositions = hasPermission(PERMISSIONS.positionsView)
+  const canViewProjects = hasPermission(PERMISSIONS.projectsView)
+  const canViewUsers = hasPermission(PERMISSIONS.usersView)
 
   const { data: approvalCounts } = useApprovalCounts({
     enabled: canViewApprovals,
@@ -90,6 +104,49 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     user.employeeId,
   ])
 
+  const navMasterData = React.useMemo(() => {
+    const items: { title: string; url: string; icon: React.ReactNode }[] = []
+
+    if (canViewDepartments) {
+      items.push({
+        title: "Departments",
+        url: "/departments",
+        icon: <Building2 />,
+      })
+    }
+
+    if (canViewPositions) {
+      items.push({
+        title: "Positions",
+        url: "/positions",
+        icon: <Briefcase />,
+      })
+    }
+
+    if (canViewProjects) {
+      items.push({
+        title: "Projects",
+        url: "/projects",
+        icon: <FolderKanban />,
+      })
+    }
+
+    return items
+  }, [canViewDepartments, canViewPositions, canViewProjects])
+
+  const navAdmin = React.useMemo(() => {
+    if (!canViewUsers) {
+      return []
+    }
+    return [
+      {
+        title: "Users",
+        url: "/users",
+        icon: <UserCog />,
+      },
+    ]
+  }, [canViewUsers])
+
   return (
     <Sidebar variant="inset" collapsible="icon" {...props}>
       <SidebarHeader>
@@ -110,7 +167,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navMain} />
+        <NavMain label="Platform" items={navMain} />
+        <NavMain label="Master Data" items={navMasterData} />
+        <NavMain label="Admin" items={navAdmin} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

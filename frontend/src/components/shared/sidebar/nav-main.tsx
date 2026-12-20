@@ -18,8 +18,10 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 
 export function NavMain({
+  label = "Platform",
   items,
 }: {
+  label?: string
   items: {
     title: string
     url: string
@@ -33,9 +35,12 @@ export function NavMain({
   }[]
 }) {
   const pathname = usePathname()
+  if (items.length === 0) {
+    return null
+  }
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Platform</SidebarGroupLabel>
+      <SidebarGroupLabel>{label}</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
           const isCurrentActive =
