@@ -1,17 +1,24 @@
 import * as React from "react"
 import type { Metadata } from "next"
+import { getLocale, getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 import { ProfileSkeleton, ProfileView, type ProfileTabKey } from "@/features/profile"
 import { getProfileServer } from "@/features/profile/api/profile.server"
+import { resolveLocale } from "@/i18n/config"
 import { buildLoginUrl } from "@/lib/auth-cookie"
 import { ServerAuthError } from "@/lib/auth-server"
 
-export const metadata: Metadata = {
-  title: "Profil",
-  description: "Kelola informasi akun, password, sesi aktif, dan preferensi EmpTrack Anda.",
-  alternates: {
-    canonical: "/profile",
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "profile.meta" })
+
+  return {
+    title: t("title"),
+    description: t("description"),
+    alternates: {
+      canonical: "/profile",
+    },
+  }
 }
 
 function resolveInitialTab(raw?: string): ProfileTabKey {

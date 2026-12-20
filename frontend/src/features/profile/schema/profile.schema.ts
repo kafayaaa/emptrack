@@ -77,55 +77,109 @@ export const profileResponseSchema = z.object({
 
 export type ProfileResponse = z.infer<typeof profileResponseSchema>
 
-export const updateProfileSchema = z.object({
-  name: z
-    .string({ error: "Nama wajib diisi." })
-    .trim()
-    .min(2, "Nama minimal 2 karakter.")
-    .max(255, "Nama maksimal 255 karakter.")
-    .refine(
-      (val) => !val.includes("<") && !val.includes(">") && !hasControlChars(val),
-      "Nama tidak boleh mengandung tag HTML atau karakter kontrol.",
-    ),
-})
+export interface UpdateProfileMessages {
+  nameRequired: string
+  nameMin: string
+  nameMax: string
+  nameNoHtml: string
+}
+
+const DEFAULT_UPDATE_PROFILE_MESSAGES: UpdateProfileMessages = {
+  nameRequired: "Nama wajib diisi.",
+  nameMin: "Nama minimal 2 karakter.",
+  nameMax: "Nama maksimal 255 karakter.",
+  nameNoHtml: "Nama tidak boleh mengandung tag HTML atau karakter kontrol.",
+}
+
+export function createUpdateProfileSchema(
+  messages: UpdateProfileMessages = DEFAULT_UPDATE_PROFILE_MESSAGES,
+) {
+  return z.object({
+    name: z
+      .string({ error: messages.nameRequired })
+      .trim()
+      .min(2, messages.nameMin)
+      .max(255, messages.nameMax)
+      .refine(
+        (val) => !val.includes("<") && !val.includes(">") && !hasControlChars(val),
+        messages.nameNoHtml,
+      ),
+  })
+}
+
+export const updateProfileSchema = createUpdateProfileSchema()
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 
-export const changePasswordSchema = z
-  .object({
-    currentPassword: z
-      .string({ error: "Password saat ini wajib diisi." })
-      .min(1, "Password saat ini wajib diisi.")
-      .max(128, "Password maksimal 128 karakter."),
-    newPassword: z
-      .string({ error: "Password baru wajib diisi." })
-      .min(8, "Password baru minimal 8 karakter.")
-      .max(128, "Password baru maksimal 128 karakter.")
-      .regex(/[a-z]/, "Password baru harus mengandung huruf kecil.")
-      .regex(/[A-Z]/, "Password baru harus mengandung huruf besar.")
-      .regex(/[0-9]/, "Password baru harus mengandung angka.")
-      .regex(/[^A-Za-z0-9]/, "Password baru harus mengandung simbol."),
-    newPasswordConfirmation: z
-      .string({ error: "Konfirmasi password baru wajib diisi." })
-      .min(1, "Konfirmasi password baru wajib diisi.")
-      .max(128, "Password maksimal 128 karakter."),
-  })
-  .superRefine((data, ctx) => {
-    if (data.currentPassword && data.newPassword && data.currentPassword === data.newPassword) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["newPassword"],
-        message: "Password baru harus berbeda dari password saat ini.",
-      })
-    }
-    if (data.newPassword && data.newPasswordConfirmation !== data.newPassword) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["newPasswordConfirmation"],
-        message: "Konfirmasi password baru tidak cocok.",
-      })
-    }
-  })
+export interface ChangePasswordMessages {
+  currentPasswordRequired: string
+  newPasswordRequired: string
+  newPasswordMin: string
+  newPasswordMax: string
+  newPasswordLower: string
+  newPasswordUpper: string
+  newPasswordDigit: string
+  newPasswordSymbol: string
+  newPasswordDiff: string
+  confirmPasswordRequired: string
+  confirmPasswordMismatch: string
+}
+
+const DEFAULT_CHANGE_PASSWORD_MESSAGES: ChangePasswordMessages = {
+  currentPasswordRequired: "Password saat ini wajib diisi.",
+  newPasswordRequired: "Password baru wajib diisi.",
+  newPasswordMin: "Password baru minimal 8 karakter.",
+  newPasswordMax: "Password maksimal 128 karakter.",
+  newPasswordLower: "Password baru harus mengandung huruf kecil.",
+  newPasswordUpper: "Password baru harus mengandung huruf besar.",
+  newPasswordDigit: "Password baru harus mengandung angka.",
+  newPasswordSymbol: "Password baru harus mengandung simbol.",
+  newPasswordDiff: "Password baru harus berbeda dari password saat ini.",
+  confirmPasswordRequired: "Konfirmasi password baru wajib diisi.",
+  confirmPasswordMismatch: "Konfirmasi password baru tidak cocok.",
+}
+
+export function createChangePasswordSchema(
+  messages: ChangePasswordMessages = DEFAULT_CHANGE_PASSWORD_MESSAGES,
+) {
+  return z
+    .object({
+      currentPassword: z
+        .string({ error: messages.currentPasswordRequired })
+        .min(1, messages.currentPasswordRequired)
+        .max(128, messages.newPasswordMax),
+      newPassword: z
+        .string({ error: messages.newPasswordRequired })
+        .min(8, messages.newPasswordMin)
+        .max(128, messages.newPasswordMax)
+        .regex(/[a-z]/, messages.newPasswordLower)
+        .regex(/[A-Z]/, messages.newPasswordUpper)
+        .regex(/[0-9]/, messages.newPasswordDigit)
+        .regex(/[^A-Za-z0-9]/, messages.newPasswordSymbol),
+      newPasswordConfirmation: z
+        .string({ error: messages.confirmPasswordRequired })
+        .min(1, messages.confirmPasswordRequired)
+        .max(128, messages.newPasswordMax),
+    })
+    .superRefine((data, ctx) => {
+      if (data.currentPassword && data.newPassword && data.currentPassword === data.newPassword) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["newPassword"],
+          message: messages.newPasswordDiff,
+        })
+      }
+      if (data.newPassword && data.newPasswordConfirmation !== data.newPassword) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["newPasswordConfirmation"],
+          message: messages.confirmPasswordMismatch,
+        })
+      }
+    })
+}
+
+export const changePasswordSchema = createChangePasswordSchema()
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
 

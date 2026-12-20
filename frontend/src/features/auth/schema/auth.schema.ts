@@ -1,9 +1,27 @@
 import { z } from "zod"
 
-export const loginCredentialsSchema = z.object({
-  email: z.string().trim().min(1, "Email wajib diisi").email("Format email tidak valid"),
-  password: z.string().min(1, "Password wajib diisi").max(255),
-})
+export interface LoginSchemaMessages {
+  emailRequired: string
+  emailInvalid: string
+  passwordRequired: string
+}
+
+const DEFAULT_LOGIN_MESSAGES: LoginSchemaMessages = {
+  emailRequired: "Email wajib diisi",
+  emailInvalid: "Format email tidak valid",
+  passwordRequired: "Password wajib diisi",
+}
+
+export function createLoginCredentialsSchema(
+  messages: LoginSchemaMessages = DEFAULT_LOGIN_MESSAGES,
+) {
+  return z.object({
+    email: z.string().trim().min(1, messages.emailRequired).email(messages.emailInvalid),
+    password: z.string().min(1, messages.passwordRequired).max(255),
+  })
+}
+
+export const loginCredentialsSchema = createLoginCredentialsSchema()
 
 export type LoginCredentials = z.infer<typeof loginCredentialsSchema>
 

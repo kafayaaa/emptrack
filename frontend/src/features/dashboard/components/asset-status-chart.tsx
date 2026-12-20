@@ -1,5 +1,9 @@
+"use client"
+
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
+import { useFormatters } from "@/i18n"
 import type { AssetDashboardMetrics } from "../types"
 
 export interface AssetStatusChartProps {
@@ -17,7 +21,8 @@ interface StatusSegment {
 }
 
 export function AssetStatusChart({ metrics }: AssetStatusChartProps) {
-  const numberFormatter = React.useMemo(() => new Intl.NumberFormat("id-ID"), [])
+  const t = useTranslations("dashboard.assetStatusChart")
+  const { formatNumber } = useFormatters()
 
   const total = metrics.total || 1 // Mencegah division by zero
 
@@ -25,7 +30,7 @@ export function AssetStatusChart({ metrics }: AssetStatusChartProps) {
     () => [
       {
         key: "assigned",
-        label: "Ditugaskan",
+        label: t("assigned"),
         count: metrics.assigned,
         percentage: Math.round((metrics.assigned / total) * 100),
         colorClass: "bg-blue-500",
@@ -34,7 +39,7 @@ export function AssetStatusChart({ metrics }: AssetStatusChartProps) {
       },
       {
         key: "available",
-        label: "Tersedia",
+        label: t("available"),
         count: metrics.available,
         percentage: Math.round((metrics.available / total) * 100),
         colorClass: "bg-emerald-500",
@@ -43,7 +48,7 @@ export function AssetStatusChart({ metrics }: AssetStatusChartProps) {
       },
       {
         key: "maintenance",
-        label: "Perawatan / Servis",
+        label: t("maintenance"),
         count: metrics.maintenance,
         percentage: Math.round((metrics.maintenance / total) * 100),
         colorClass: "bg-amber-500",
@@ -52,7 +57,7 @@ export function AssetStatusChart({ metrics }: AssetStatusChartProps) {
       },
       {
         key: "retired",
-        label: "Afkir / Pensiun",
+        label: t("retired"),
         count: metrics.retired,
         percentage: Math.round((metrics.retired / total) * 100),
         colorClass: "bg-slate-400 dark:bg-slate-500",
@@ -60,30 +65,26 @@ export function AssetStatusChart({ metrics }: AssetStatusChartProps) {
         dotClass: "bg-slate-400",
       },
     ],
-    [metrics, total],
+    [metrics, t, total],
   )
 
   return (
     <Card data-testid="asset-status-chart" className="flex flex-col justify-between">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base font-semibold text-foreground">
-            Distribusi Status Aset
-          </CardTitle>
+          <CardTitle className="text-base font-semibold text-foreground">{t("title")}</CardTitle>
           <span className="text-xs font-medium text-muted-foreground">
-            Total {numberFormatter.format(metrics.total)} Unit
+            {t("totalUnits", { total: formatNumber(metrics.total) })}
           </span>
         </div>
-        <CardDescription className="text-xs">
-          Proporsi status kesiapan operasional hardware dan perangkat kantor.
-        </CardDescription>
+        <CardDescription className="text-xs">{t("description")}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">
         {/* Multi-segment distribution visual bar */}
         <div
           role="progressbar"
-          aria-label="Distribusi status aset inventaris"
+          aria-label={t("progressAria")}
           aria-valuenow={metrics.allocationRate}
           aria-valuemin={0}
           aria-valuemax={100}
@@ -97,7 +98,7 @@ export function AssetStatusChart({ metrics }: AssetStatusChartProps) {
               <div
                 key={seg.key}
                 style={{ width: `${width}%` }}
-                title={`${seg.label}: ${numberFormatter.format(seg.count)} (${seg.percentage}%)`}
+                title={`${seg.label}: ${formatNumber(seg.count)} (${seg.percentage}%)`}
                 className={`${seg.colorClass} transition-all duration-300 first:rounded-l-full last:rounded-r-full hover:opacity-85`}
               />
             )
@@ -117,9 +118,7 @@ export function AssetStatusChart({ metrics }: AssetStatusChartProps) {
                 <span className="truncate font-medium">{seg.label}</span>
               </div>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-sm font-bold text-foreground">
-                  {numberFormatter.format(seg.count)}
-                </span>
+                <span className="text-sm font-bold text-foreground">{formatNumber(seg.count)}</span>
                 <span className="text-[11px] font-semibold text-muted-foreground">
                   {seg.percentage}%
                 </span>

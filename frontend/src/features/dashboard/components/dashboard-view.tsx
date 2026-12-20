@@ -3,6 +3,7 @@
 import * as React from "react"
 import dynamic from "next/dynamic"
 import { AlertCircle, RefreshCw } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { Can, PERMISSIONS, useAuth } from "@/features/auth"
 import { useDashboardSummary } from "../hooks"
@@ -29,6 +30,8 @@ export interface DashboardViewProps {
 }
 
 export function DashboardView({ initialData }: DashboardViewProps) {
+  const t = useTranslations("dashboard")
+  const tCommon = useTranslations("common")
   const { user, hasPermission, isEmployeeSelfScoped } = useAuth()
   const {
     data: summary,
@@ -48,10 +51,8 @@ export function DashboardView({ initialData }: DashboardViewProps) {
     return (
       <div className="flex flex-col gap-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Dashboard</h1>
-          <p className="text-sm text-muted-foreground">
-            Overview of key organization metrics and operations.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div
           data-testid="dashboard-error-state"
@@ -64,11 +65,9 @@ export function DashboardView({ initialData }: DashboardViewProps) {
           </div>
           <div className="space-y-1">
             <h2 className="text-base font-semibold tracking-tight text-foreground">
-              Gagal Memuat Ringkasan Dashboard
+              {t("error.title")}
             </h2>
-            <p className="max-w-md text-xs text-muted-foreground">
-              Terjadi kesalahan saat memuat data ringkasan dashboard. Silakan muat ulang halaman.
-            </p>
+            <p className="max-w-md text-xs text-muted-foreground">{t("error.description")}</p>
           </div>
           <Button
             type="button"
@@ -78,7 +77,7 @@ export function DashboardView({ initialData }: DashboardViewProps) {
             className="mt-2 gap-2"
           >
             <RefreshCw className="size-3.5" />
-            <span>Coba Lagi</span>
+            <span>{tCommon("retry")}</span>
           </Button>
         </div>
       </div>
@@ -93,11 +92,9 @@ export function DashboardView({ initialData }: DashboardViewProps) {
       {/* Header & Quick Action Buttons */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">
-            {isEmployeeSelfScoped
-              ? "Ringkasan profil kerja dan perangkat inventaris yang ditugaskan kepada Anda."
-              : "Overview of key organization metrics and operations."}
+            {isEmployeeSelfScoped ? t("employeeSubtitle") : t("subtitle")}
           </p>
         </div>
 
@@ -134,20 +131,12 @@ export function DashboardView({ initialData }: DashboardViewProps) {
         {canViewAssets && (
           <RecentAssetsCard
             assets={summary.recentAssets}
-            title={isEmployeeSelfScoped ? "Aset Saya" : undefined}
-            description={
-              isEmployeeSelfScoped
-                ? "Perangkat perusahaan yang saat ini ditugaskan kepada Anda."
-                : undefined
-            }
-            viewAllLabel={isEmployeeSelfScoped ? "Lihat Aset Saya" : undefined}
-            emptyTitle={
-              isEmployeeSelfScoped ? "Belum ada aset yang ditugaskan kepada Anda." : undefined
-            }
+            title={isEmployeeSelfScoped ? t("recentAssets.myTitle") : undefined}
+            description={isEmployeeSelfScoped ? t("recentAssets.myDescription") : undefined}
+            viewAllLabel={isEmployeeSelfScoped ? t("recentAssets.myViewAll") : undefined}
+            emptyTitle={isEmployeeSelfScoped ? t("recentAssets.myEmptyTitle") : undefined}
             emptyDescription={
-              isEmployeeSelfScoped
-                ? "Aset yang ditugaskan oleh tim inventaris akan tampil di sini."
-                : undefined
+              isEmployeeSelfScoped ? t("recentAssets.myEmptyDescription") : undefined
             }
           />
         )}

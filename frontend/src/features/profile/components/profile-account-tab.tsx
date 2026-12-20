@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslations } from "next-intl"
 import {
   ArrowRight,
   Box,
@@ -37,11 +38,11 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { PERMISSIONS, useAuth, type AuthUser } from "@/features/auth"
-import { formatDate } from "@/lib/date"
+import { useFormatters } from "@/i18n"
 import { applyServerValidationErrors } from "@/lib/form"
 import { useUpdateProfile } from "../hooks/use-profile"
 import {
-  updateProfileSchema,
+  createUpdateProfileSchema,
   type AssignedAssetSummary,
   type ProfileEmployee,
   type UpdateProfileInput,
@@ -60,34 +61,6 @@ function getAssetCategoryIcon(category: string) {
   }
 }
 
-function getEmployeeStatusLabel(status: string): string {
-  switch (status) {
-    case "active":
-      return "Aktif"
-    case "on_leave":
-      return "Cuti"
-    case "inactive":
-      return "Nonaktif"
-    default:
-      return status
-  }
-}
-
-function getAssetStatusLabel(status: string): string {
-  switch (status) {
-    case "assigned":
-      return "Dipinjam"
-    case "available":
-      return "Tersedia"
-    case "maintenance":
-      return "Perawatan"
-    case "retired":
-      return "Pensiun"
-    default:
-      return status
-  }
-}
-
 export interface ProfileAccountTabProps {
   user: AuthUser
   employee: ProfileEmployee | null
@@ -95,14 +68,31 @@ export interface ProfileAccountTabProps {
 
 export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
   const router = useRouter()
+  const t = useTranslations("profile.account")
+  const tCommon = useTranslations("common")
+  const tEmpStatus = useTranslations("employees.status")
+  const tAssetStatus = useTranslations("assets.status")
+  const tVal = useTranslations("validation")
+  const { formatDate } = useFormatters()
   const { hasPermission, isEmployeeSelfScoped } = useAuth()
   const updateProfileMutation = useUpdateProfile()
 
   const canViewEmployees = hasPermission(PERMISSIONS.employeesView)
   const canViewAssets = hasPermission(PERMISSIONS.assetsView)
 
+  const schema = React.useMemo(
+    () =>
+      createUpdateProfileSchema({
+        nameRequired: tVal("nameRequired"),
+        nameMin: tVal("nameMin"),
+        nameMax: tVal("nameMax"),
+        nameNoHtml: tVal("nameNoHtml"),
+      }),
+    [tVal],
+  )
+
   const form = useForm<UpdateProfileInput>({
-    resolver: zodResolver(updateProfileSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       name: user.name,
     },
@@ -116,18 +106,37 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
     formState: { errors, isDirty, isSubmitting },
   } = form
 
+  function getEmployeeStatusLabel(status: string): string {
+    if (status === "active" || status === "on_leave" || status === "inactive") {
+      return tEmpStatus(status)
+    }
+    return status
+  }
+
+  function getAssetStatusLabel(status: string): string {
+    if (
+      status === "assigned" ||
+      status === "available" ||
+      status === "maintenance" ||
+      status === "retired"
+    ) {
+      return tAssetStatus(status)
+    }
+    return status
+  }
+
   async function onSubmit(values: UpdateProfileInput) {
     try {
       const updated = await updateProfileMutation.mutateAsync(values)
       reset({ name: updated.user.name })
-      toast.success("Profil berhasil diperbarui.")
+      toast.success(t("saveSuccess"))
       router.refresh()
     } catch (error) {
       const mapped = applyServerValidationErrors(error, setError, {
         allowedFields: ["name"],
       })
       if (mapped.mappedCount === 0) {
-        toast.error(mapped.unmappedMessages[0] ?? "Gagal memperbarui profil. Silakan coba lagi.")
+        toast.error(mapped.unmappedMessages[0] ?? t("saveError"))
       }
     }
   }
@@ -137,22 +146,19 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
       <Card data-testid="profile-account-form-card">
         <CardHeader>
           <CardTitle as="h2" className="text-base">
-            Informasi Akun
+            {t("title")}
           </CardTitle>
-          <CardDescription>
-            Perbarui nama tampilan akun Anda. Perubahan role, status aktif, dan email dikelola oleh
-            administrator.
-          </CardDescription>
+          <CardDescription>{t("description")}</CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="profile-name">Nama Lengkap</Label>
+              <Label htmlFor="profile-name">{t("nameLabel")}</Label>
               <Input
                 id="profile-name"
                 type="text"
                 autoComplete="name"
-                placeholder="Masukkan nama lengkap"
+                placeholder={t("namePlaceholder")}
                 aria-invalid={Boolean(errors.name)}
                 {...register("name")}
               />
@@ -164,7 +170,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="profile-email">Alamat Email</Label>
+              <Label htmlFor="profile-email">{t("emailLabel")}</Label>
               <Input
                 id="profile-email"
                 type="email"
@@ -173,13 +179,11 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                 readOnly
                 className="bg-muted/50"
               />
-              <p className="text-xs text-muted-foreground">
-                Email akun bersifat read-only demi keamanan autentikasi.
-              </p>
+              <p className="text-xs text-muted-foreground">{t("emailHint")}</p>
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Role & Akses</span>
+              <span className="text-xs font-medium text-muted-foreground">{t("roleLabel")}</span>
               <div className="flex flex-wrap gap-1.5">
                 {user.roles.map((role) => (
                   <Badge key={role} variant="secondary">
@@ -190,14 +194,14 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Status & Bergabung</span>
+              <span className="text-xs font-medium text-muted-foreground">{t("statusLabel")}</span>
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Badge variant={user.isActive ? "default" : "destructive"}>
-                  {user.isActive ? "Akun Aktif" : "Nonaktif"}
+                  {user.isActive ? t("accountActive") : t("accountInactive")}
                 </Badge>
                 {user.createdAt && (
                   <span className="text-xs text-muted-foreground">
-                    Terdaftar {formatDate(user.createdAt)}
+                    {t("registeredOn", { date: formatDate(user.createdAt) })}
                   </span>
                 )}
               </div>
@@ -212,8 +216,8 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
             >
               <Save className="size-4" aria-hidden="true" />
               {isSubmitting || updateProfileMutation.isPending
-                ? "Menyimpan..."
-                : "Simpan Perubahan"}
+                ? tCommon("saving")
+                : tCommon("saveChanges")}
             </Button>
           </CardFooter>
         </form>
@@ -229,11 +233,9 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                 </div>
                 <div>
                   <CardTitle as="h2" className="text-base">
-                    Karyawan Terhubung
+                    {t("linkedTitle")}
                   </CardTitle>
-                  <CardDescription>
-                    Informasi kepegawaian yang tertaut ke akun EmpTrack Anda
-                  </CardDescription>
+                  <CardDescription>{t("linkedDesc")}</CardDescription>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -252,7 +254,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">Nama Karyawan</p>
+                  <p className="text-xs text-muted-foreground">{t("employeeName")}</p>
                   <p className="truncate text-sm font-medium">{employee.fullName}</p>
                 </div>
               </div>
@@ -263,7 +265,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">Departemen</p>
+                  <p className="text-xs text-muted-foreground">{t("department")}</p>
                   <p className="truncate text-sm font-medium">{employee.department}</p>
                 </div>
               </div>
@@ -274,7 +276,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">Jabatan</p>
+                  <p className="text-xs text-muted-foreground">{t("position")}</p>
                   <p className="truncate text-sm font-medium">{employee.position}</p>
                 </div>
               </div>
@@ -282,7 +284,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
               <div className="flex items-start gap-2.5">
                 <Mail className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">Email Kerja</p>
+                  <p className="text-xs text-muted-foreground">{t("workEmail")}</p>
                   <p className="truncate text-sm font-medium">{employee.email}</p>
                 </div>
               </div>
@@ -293,7 +295,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">Telepon</p>
+                  <p className="text-xs text-muted-foreground">{t("phone")}</p>
                   <p className="truncate text-sm font-medium">{employee.phone || "-"}</p>
                 </div>
               </div>
@@ -304,7 +306,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">Tanggal Bergabung</p>
+                  <p className="text-xs text-muted-foreground">{t("hireDate")}</p>
                   <p className="truncate text-sm font-medium">{formatDate(employee.hireDate)}</p>
                 </div>
               </div>
@@ -316,7 +318,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="text-xs text-muted-foreground">Proyek</p>
+                    <p className="text-xs text-muted-foreground">{t("project")}</p>
                     <p className="truncate text-sm font-medium">
                       {employee.project.name}{" "}
                       <span className="font-mono text-xs text-muted-foreground">
@@ -334,7 +336,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                     aria-hidden="true"
                   />
                   <div className="min-w-0">
-                    <p className="text-xs text-muted-foreground">Atasan Langsung</p>
+                    <p className="text-xs text-muted-foreground">{t("directManager")}</p>
                     {!isEmployeeSelfScoped && canViewEmployees ? (
                       <Link
                         href={`/employees/${employee.manager.id}`}
@@ -353,7 +355,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
               <CardFooter className="flex justify-end border-t border-border/60 pt-4">
                 <Link href={`/employees/${employee.id}`}>
                   <Button variant="outline" size="sm" className="gap-1.5">
-                    <span>Lihat Detail Karyawan</span>
+                    <span>{t("viewEmployeeDetail")}</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Button>
                 </Link>
@@ -369,15 +371,13 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                 </div>
                 <div>
                   <CardTitle as="h2" className="text-base">
-                    Aset yang Sedang Dipegang
+                    {t("assetsTitle")}
                   </CardTitle>
-                  <CardDescription>
-                    Ringkasan perangkat inventaris yang saat ini ditugaskan kepada Anda
-                  </CardDescription>
+                  <CardDescription>{t("assetsDesc")}</CardDescription>
                 </div>
               </div>
               <Badge variant="secondary" className="w-fit text-xs">
-                {employee.assignedAssets.length} Aset
+                {t("assetsCount", { count: employee.assignedAssets.length })}
               </Badge>
             </CardHeader>
             <CardContent>
@@ -389,12 +389,8 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                   <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
                     <PackageOpen className="size-5" aria-hidden="true" />
                   </div>
-                  <p className="text-sm font-medium text-foreground">
-                    Belum ada aset yang sedang dipinjam
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Perangkat yang ditugaskan oleh tim inventaris akan tampil di sini.
-                  </p>
+                  <p className="text-sm font-medium text-foreground">{t("assetsEmptyTitle")}</p>
+                  <p className="text-xs text-muted-foreground">{t("assetsEmptyDesc")}</p>
                 </div>
               ) : (
                 <div
@@ -438,7 +434,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                           </div>
                           {asset.assignedAt && (
                             <p className="mt-1 text-[11px] text-muted-foreground">
-                              Ditugaskan: {formatDate(asset.assignedAt)}
+                              {t("assignedOn", { date: formatDate(asset.assignedAt) })}
                             </p>
                           )}
                         </div>
@@ -457,7 +453,7 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
                   href={isEmployeeSelfScoped ? "/assets" : `/assets?assignedToId=${employee.id}`}
                 >
                   <Button variant="outline" size="sm" className="gap-1.5">
-                    <span>{isEmployeeSelfScoped ? "Lihat Aset Saya" : "Kelola Aset"}</span>
+                    <span>{isEmployeeSelfScoped ? t("viewMyAssets") : t("manageAssets")}</span>
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                   </Button>
                 </Link>
@@ -471,13 +467,8 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
             <div className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <UserX className="size-5" aria-hidden="true" />
             </div>
-            <p className="text-sm font-medium text-foreground">
-              Akun belum terhubung ke data karyawan
-            </p>
-            <p className="max-w-md text-xs text-muted-foreground">
-              Hubungi Super Admin atau HR Staff jika akun ini perlu ditautkan ke record karyawan
-              untuk melihat informasi jabatan, departemen, dan aset yang dipinjam.
-            </p>
+            <p className="text-sm font-medium text-foreground">{t("noEmployeeTitle")}</p>
+            <p className="max-w-md text-xs text-muted-foreground">{t("noEmployeeDesc")}</p>
           </CardContent>
         </Card>
       )}

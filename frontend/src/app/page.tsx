@@ -1,46 +1,54 @@
 import type { Metadata } from "next"
+import { getLocale } from "next-intl/server"
 import { LandingPageClient } from "@/features/landing"
+import { LANDING_CONTENT } from "@/features/landing/content"
 import { isLandingAuthenticated } from "@/features/landing/lib/landing-auth.server"
+import { OPEN_GRAPH_LOCALE, resolveLocale } from "@/i18n/config"
 
-export const metadata: Metadata = {
-  title: {
-    absolute: "EmpTrack — Platform Manajemen Karyawan, Aset & Approval",
-  },
-  description:
-    "Platform operasional enterprise full-stack untuk manajemen 50.000+ karyawan, inventaris aset dengan audit trail JSONB, analitik ter-cache Redis, dan approval multi-level berbasis arsitektur BFF.",
-  keywords: [
-    "EmpTrack",
-    "manajemen karyawan",
-    "manajemen aset",
-    "approval workflow",
-    "RBAC",
-    "Next.js 16",
-    "Laravel 13",
-    "BFF architecture",
-  ],
-  alternates: {
-    canonical: "/",
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
-  openGraph: {
-    type: "website",
-    url: "/",
-    locale: "id_ID",
-    alternateLocale: ["en_US"],
-    siteName: "EmpTrack",
-    title: "EmpTrack — Platform Manajemen Karyawan, Aset & Approval",
-    description:
-      "Kelola 50.000+ data karyawan, aset perusahaan berjejak audit JSONB imutabel, analitik Redis, dan mesin approval multi-level dalam satu platform.",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "EmpTrack — Platform Manajemen Karyawan, Aset & Approval",
-    description:
-      "Kelola 50.000+ data karyawan, aset perusahaan berjejak audit JSONB imutabel, analitik Redis, dan mesin approval multi-level.",
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveLocale(await getLocale())
+  const meta = LANDING_CONTENT[locale].meta
+  const alternateLocale = locale === "id" ? [OPEN_GRAPH_LOCALE.en] : [OPEN_GRAPH_LOCALE.id]
+
+  return {
+    title: {
+      absolute: meta.title,
+    },
+    description: meta.description,
+    keywords: [
+      "EmpTrack",
+      "employee management",
+      "manajemen karyawan",
+      "asset management",
+      "manajemen aset",
+      "approval workflow",
+      "RBAC",
+      "Next.js 16",
+      "Laravel 13",
+      "BFF architecture",
+    ],
+    alternates: {
+      canonical: "/",
+    },
+    robots: {
+      index: true,
+      follow: true,
+    },
+    openGraph: {
+      type: "website",
+      url: "/",
+      locale: OPEN_GRAPH_LOCALE[locale],
+      alternateLocale,
+      siteName: "EmpTrack",
+      title: meta.title,
+      description: meta.ogDescription,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: meta.title,
+      description: meta.twitterDescription,
+    },
+  }
 }
 
 export default async function HomePage() {
