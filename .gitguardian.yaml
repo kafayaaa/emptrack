@@ -1,0 +1,8 @@
+version: 2
+
+secret:
+  # Exclude static i18n JSON translation catalogs to avoid false-positive
+  # Generic Password alerts on UI label/hint keys.
+  ignored_paths:
+    - "frontend/messages/*.json"
+    - "frontend/messages/**/*.json"
