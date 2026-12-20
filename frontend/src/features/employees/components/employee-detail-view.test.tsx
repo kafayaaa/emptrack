@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
 import { EmployeeDetailView } from "./employee-detail-view"
@@ -76,7 +76,7 @@ const mockEmployee: Employee = {
 
 describe("EmployeeDetailSkeleton", () => {
   it("merender skeleton loading dengan semantic role status dan aria-busy", () => {
-    const html = renderToStaticMarkup(<EmployeeDetailSkeleton />)
+    const html = renderWithIntl(<EmployeeDetailSkeleton />)
     expect(html).toContain('data-testid="employee-detail-skeleton"')
     expect(html).toContain('role="status"')
     expect(html).toContain('aria-busy="true"')
@@ -89,7 +89,7 @@ describe("EmployeeDetailView", () => {
   const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
 
   it("merender informasi detail employee lengkap dengan struktur semantic HTML yang kaya", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <EmployeeDetailView employee={mockEmployee} />
       </AuthProvider>,
@@ -100,7 +100,7 @@ describe("EmployeeDetailView", () => {
     expect(html).toContain("Daruna Daruna Oktovian</h1>")
 
     // Navigasi
-    expect(html).toContain('<nav aria-label="Back navigation"')
+    expect(html).toContain('<nav aria-label="Navigasi kembali"')
 
     // Sub-heading dan section semantik
     expect(html).toContain('aria-labelledby="employment-details-title"')
@@ -110,13 +110,13 @@ describe("EmployeeDetailView", () => {
 
     // Description List (<dl>, <dt>, <dd>)
     expect(html).toContain("<dl")
-    expect(html).toContain("Department</dt>")
-    expect(html).toContain("Position</dt>")
-    expect(html).toContain("Hire Date</dt>")
-    expect(html).toContain("Role Level</dt>")
-    expect(html).toContain("Direct Manager</dt>")
-    expect(html).toContain("Assigned Project</dt>")
-    expect(html).toContain("Employee ID</dt>")
+    expect(html).toContain("Departemen</dt>")
+    expect(html).toContain("Posisi</dt>")
+    expect(html).toContain("Tanggal Bergabung</dt>")
+    expect(html).toContain("Level Peran</dt>")
+    expect(html).toContain("Atasan Langsung</dt>")
+    expect(html).toContain("Proyek Ditugaskan</dt>")
+    expect(html).toContain("ID Karyawan</dt>")
 
     // Semantic <time> element
     expect(html).toContain('<time dateTime="2017-01-18"')
@@ -125,12 +125,12 @@ describe("EmployeeDetailView", () => {
     expect(html).toContain("EMP-00001")
     expect(html).toContain("Engineering")
     expect(html).toContain("Manager")
-    expect(html).toContain("Active")
+    expect(html).toContain("Aktif")
     expect(html).toContain("Core Platform Redesign")
     expect(html).toContain("CORE-PLATFORM")
     expect(html).not.toContain("PRJ-1281")
     expect(html).not.toContain("Active Assignment")
-    expect(html).toContain("None (Top-level)")
+    expect(html).toContain("Tidak ada (Tingkat Atas)")
     expect(html).toContain(`mailto:${mockEmployee.email}`)
     expect(html).toContain(`tel:${mockEmployee.phone}`)
     expect(html).toContain("Edit Data")
@@ -141,7 +141,7 @@ describe("EmployeeDetailView", () => {
     expect(html).toContain('data-slot="avatar"')
     expect(html).toContain('data-size="xl"')
     expect(html).toContain('data-slot="avatar-fallback"')
-    expect(html).toContain('aria-label="Avatar for Daruna Daruna Oktovian"')
+    expect(html).toContain('aria-label="Avatar untuk Daruna Daruna Oktovian"')
 
     // Card structure (EMPTRACK-56)
     expect(html).toContain('data-slot="card"')
@@ -150,27 +150,27 @@ describe("EmployeeDetailView", () => {
     expect(html).toContain('role="tablist"')
     expect(html).toContain('role="tab"')
     expect(html).toContain('role="tabpanel"')
-    expect(html).toContain("Overview")
-    expect(html).toContain("Projects")
-    expect(html).toContain("&amp; Team")
-    expect(html).toContain("Assets")
-    expect(html).toContain("&amp; Inventory")
-    expect(html).toContain("Activity")
+    expect(html).toContain("Ringkasan")
+    expect(html).toContain("Proyek")
+    expect(html).toContain("&amp; Tim")
+    expect(html).toContain("Aset")
+    expect(html).toContain("&amp; Inventaris")
+    expect(html).toContain("Aktivitas")
     expect(html).toContain("Log")
 
     // Additional tab panels content (no fictitious timeline)
-    expect(html).toContain("Project Assignment")
-    expect(html).toContain("Reporting &amp; Team Hierarchy")
+    expect(html).toContain("Penugasan Proyek")
+    expect(html).toContain("Pelaporan &amp; Hierarki Tim")
     expect(html).toContain("Assigned Assets &amp; Hardware")
     expect(html).toContain("Browse Inventory Catalog")
-    expect(html).toContain("Activity &amp; Profile History")
+    expect(html).toContain("Aktivitas &amp; Riwayat Profil")
     expect(html).toContain('data-testid="employee-activity-empty"')
     expect(html).not.toContain("Account Created &amp; Onboarded")
     expect(html).not.toContain("Record Status Verified")
   })
 
   it("menerapkan kelas tata letak responsif untuk mobile dan desktop (EMPTRACK-57)", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <EmployeeDetailView employee={mockEmployee} />
       </AuthProvider>,
@@ -208,13 +208,13 @@ describe("EmployeeDetailView", () => {
       project: null,
     }
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <EmployeeDetailView employee={staffEmployee} />
       </AuthProvider>,
     )
 
-    expect(html).toContain("Individual Contributor")
+    expect(html).toContain("Kontributor Individual")
     expect(html).toContain("Budi Lead")
     expect(html).toContain("MGR-77")
     expect(html).toContain('href="/employees/7"')
@@ -241,7 +241,7 @@ describe("EmployeeDetailContainer", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useEmployee>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <EmployeeDetailContainer id="1" />
       </AuthProvider>,
@@ -259,7 +259,7 @@ describe("EmployeeDetailContainer", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useEmployee>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <EmployeeDetailContainer id="999" />
       </AuthProvider>,
@@ -279,7 +279,7 @@ describe("EmployeeDetailContainer", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useEmployee>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <EmployeeDetailContainer id="1" />
       </AuthProvider>,
@@ -300,7 +300,7 @@ describe("EmployeeDetailContainer", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useEmployee>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <EmployeeDetailContainer id="1" />
       </AuthProvider>,
@@ -319,7 +319,7 @@ describe("EmployeeDetailContainer", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useEmployee>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <EmployeeDetailContainer id="1" initialData={mockEmployee} />
       </AuthProvider>,

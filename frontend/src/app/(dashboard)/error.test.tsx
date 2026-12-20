@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import DashboardError from "./error"
 
 vi.mock("next/navigation", () => ({
@@ -18,7 +18,7 @@ describe("DashboardError (src/app/(dashboard)/error.tsx)", () => {
   })
 
   it("merender pesan error semantik dengan role alert", () => {
-    const html = renderToStaticMarkup(<DashboardError error={dummyError} reset={vi.fn()} />)
+    const html = renderWithIntl(<DashboardError error={dummyError} reset={vi.fn()} />)
 
     expect(html).toContain('role="alert"')
     expect(html).toContain('aria-live="assertive"')
@@ -26,14 +26,14 @@ describe("DashboardError (src/app/(dashboard)/error.tsx)", () => {
   })
 
   it("TIDAK membocorkan database error message dan stack trace ke UI", () => {
-    const html = renderToStaticMarkup(<DashboardError error={dummyError} reset={vi.fn()} />)
+    const html = renderWithIntl(<DashboardError error={dummyError} reset={vi.fn()} />)
 
     expect(html).not.toContain("FATAL: relation users does not exist")
     expect(html).not.toContain("/var/app/db.ts")
   })
 
   it("merender error digest dan tombol aksi navigasi", () => {
-    const html = renderToStaticMarkup(<DashboardError error={dummyError} reset={vi.fn()} />)
+    const html = renderWithIntl(<DashboardError error={dummyError} reset={vi.fn()} />)
 
     expect(html).toContain("Kode Error: ERR_DASH_4091")
     expect(html).toContain("Coba Lagi")

@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AssetBulkDeleteDialog } from "./asset-bulk-delete-dialog"
 import { Progress } from "@/components/ui/progress"
 
@@ -17,16 +17,16 @@ describe("AssetBulkDeleteDialog component (EMPTRACK-93)", () => {
   const dummyAssetIds = ["ast-1", "ast-2", "ast-3"]
 
   it("renders default trigger button with asset count and accessible aria-label", () => {
-    const html = renderToStaticMarkup(<AssetBulkDeleteDialog assetIds={dummyAssetIds} />)
+    const html = renderWithIntl(<AssetBulkDeleteDialog assetIds={dummyAssetIds} />)
 
-    expect(html).toContain("Hapus Terpilih (3)")
-    expect(html).toContain('aria-label="Hapus 3 aset terpilih"')
+    expect(html).toContain("Arsipkan Terpilih (3)")
+    expect(html).toContain('aria-label="Arsipkan Terpilih (3)"')
     expect(html).toContain('data-slot="alert-dialog-trigger"')
     expect(html).toContain('data-testid="open-bulk-delete-asset-dialog-button"')
   })
 
   it("renders custom trigger element when provided", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AssetBulkDeleteDialog
         assetIds={dummyAssetIds}
         trigger={
@@ -42,7 +42,7 @@ describe("AssetBulkDeleteDialog component (EMPTRACK-93)", () => {
   })
 
   it("renders progress bar markup with correct role and value", () => {
-    const html = renderToStaticMarkup(<Progress value={75} />)
+    const html = renderWithIntl(<Progress value={75} />)
 
     expect(html).toContain('role="progressbar"')
     expect(html).toContain('aria-valuenow="75"')

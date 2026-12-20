@@ -1,13 +1,13 @@
 import React from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import * as notificationHooks from "../hooks/use-notifications"
 import { NotificationsPanel } from "./notifications-panel"
 
 function renderPanel(compact = false) {
   const queryClient = new QueryClient()
-  return renderToStaticMarkup(
+  return renderWithIntl(
     <QueryClientProvider client={queryClient}>
       <NotificationsPanel compact={compact} />
     </QueryClientProvider>,

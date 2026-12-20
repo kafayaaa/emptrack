@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ApprovalRequest } from "../types"
 import { ApprovalDetailView } from "./approval-detail-view"
@@ -99,7 +99,7 @@ const baseApproval: ApprovalRequest = {
 
 function renderDetail(approval: ApprovalRequest) {
   const queryClient = new QueryClient()
-  return renderToStaticMarkup(
+  return renderWithIntl(
     <QueryClientProvider client={queryClient}>
       <ApprovalDetailView approval={approval} />
     </QueryClientProvider>,

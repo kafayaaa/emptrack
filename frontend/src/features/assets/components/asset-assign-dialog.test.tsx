@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
 import { AssetAssignDialog, AssetAssignForm } from "./asset-assign-dialog"
@@ -11,6 +11,12 @@ const mockMutateAsync = vi.fn()
 const mockSetIsOpen = vi.fn()
 const mockUseEmployees = vi.fn()
 let mockAuthOverride: { hasPermission: (permission: string) => boolean } | null = null
+
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
 
 vi.mock("@/features/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/auth")>()
@@ -93,7 +99,7 @@ describe("AssetAssignDialog & AssetAssignForm (EMPTRACK-194)", () => {
     "tidak merender trigger maupun dialog untuk role tanpa permission assets.assign (%s)",
     (role) => {
       const user = createTestUser(role)
-      const html = renderToStaticMarkup(
+      const html = renderWithIntl(
         <AuthProvider user={user}>
           <AssetAssignDialog asset={dummyAsset} />
         </AuthProvider>,
@@ -106,7 +112,7 @@ describe("AssetAssignDialog & AssetAssignForm (EMPTRACK-194)", () => {
     "merender trigger Tugaskan Aset Ini untuk role dengan permission assets.assign (%s)",
     (role) => {
       const user = createTestUser(role)
-      const html = renderToStaticMarkup(
+      const html = renderWithIntl(
         <AuthProvider user={user}>
           <AssetAssignDialog asset={dummyAsset} />
         </AuthProvider>,
@@ -117,7 +123,7 @@ describe("AssetAssignDialog & AssetAssignForm (EMPTRACK-194)", () => {
   )
 
   it("merender combobox karyawan aktif server-side, hint total > 100, dan menunda fetch saat closed", () => {
-    const html = renderToStaticMarkup(<AssetAssignForm enabled={true} onSubmit={vi.fn()} />)
+    const html = renderWithIntl(<AssetAssignForm enabled={true} onSubmit={vi.fn()} />)
 
     expect(mockUseEmployees).toHaveBeenCalledWith(
       { page: 1, pageSize: 20, status: "active" },
@@ -132,7 +138,7 @@ describe("AssetAssignDialog & AssetAssignForm (EMPTRACK-194)", () => {
     expect(html).toContain('data-testid="assign-notes-input"')
 
     mockUseEmployees.mockClear()
-    renderToStaticMarkup(<AssetAssignForm enabled={false} onSubmit={vi.fn()} />)
+    renderWithIntl(<AssetAssignForm enabled={false} onSubmit={vi.fn()} />)
     expect(mockUseEmployees).toHaveBeenCalledWith(
       { page: 1, pageSize: 20, status: "active" },
       { enabled: false },

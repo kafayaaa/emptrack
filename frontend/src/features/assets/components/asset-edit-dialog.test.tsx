@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AssetEditDialog } from "./asset-edit-dialog"
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { AssetForm } from "./asset-form"
@@ -9,6 +9,12 @@ import type { Asset } from "../types"
 const mockUseUpdateAsset = vi.fn()
 const mockMutateAsync = vi.fn()
 const mockSetIsOpen = vi.fn()
+
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
 
 vi.mock("../hooks/use-update-asset", () => ({
   useUpdateAsset: (...args: unknown[]) => mockUseUpdateAsset(...args),
@@ -55,15 +61,15 @@ describe("AssetEditDialog component (EMPTRACK-91)", () => {
   }
 
   it("renders default trigger button with edit aria-label", () => {
-    const html = renderToStaticMarkup(<AssetEditDialog asset={dummyAsset} />)
+    const html = renderWithIntl(<AssetEditDialog asset={dummyAsset} />)
 
     expect(html).toContain('data-slot="dialog-trigger"')
-    expect(html).toContain('aria-label="Edit data aset Dell UltraSharp 32 4K"')
+    expect(html).toContain('aria-label="Edit Aset Dell UltraSharp 32 4K"')
     expect(html).toContain('data-testid="open-edit-asset-dialog-button-ast-99"')
   })
 
   it("renders custom trigger element when provided", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AssetEditDialog
         asset={dummyAsset}
         trigger={
@@ -79,7 +85,7 @@ describe("AssetEditDialog component (EMPTRACK-91)", () => {
   })
 
   it("renders dialog header and prefilled AssetForm correctly", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <Dialog>
         <DialogHeader>
           <DialogTitle>Edit Data Aset</DialogTitle>

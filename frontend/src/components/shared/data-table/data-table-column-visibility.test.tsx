@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { DataTableColumnVisibility, defaultFormatColumnId } from "./data-table-column-visibility"
 import type { Table } from "@tanstack/react-table"
 
@@ -45,17 +45,17 @@ describe("DataTableColumnVisibility", () => {
       { id: "col2", isVisible: true },
     ])
 
-    const html = renderToStaticMarkup(<DataTableColumnVisibility table={table} />)
+    const html = renderWithIntl(<DataTableColumnVisibility table={table} />)
     expect(html).toContain('data-testid="data-table-column-visibility-trigger"')
-    expect(html).toContain("Columns")
-    expect(html).toContain('aria-label="Columns - Sesuaikan visibilitas kolom tabel"')
+    expect(html).toContain("Kolom")
+    expect(html).toContain('aria-label="Kolom - Sesuaikan visibilitas kolom tabel"')
     expect(html).toContain('aria-haspopup="menu"')
   })
 
   it("renders custom trigger label and title with formatted aria-label", () => {
     const table = createMockTable([{ id: "col1", isVisible: true }])
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <DataTableColumnVisibility table={table} triggerLabel="Pilih Kolom" title="Daftar Kolom" />,
     )
 
@@ -71,7 +71,7 @@ describe("DataTableColumnVisibility", () => {
       { id: "col3", isVisible: false },
     ])
 
-    const html = renderToStaticMarkup(<DataTableColumnVisibility table={table} />)
+    const html = renderWithIntl(<DataTableColumnVisibility table={table} />)
     expect(html).toContain('data-testid="data-table-hidden-column-badge"')
     expect(html).toContain("2")
   })
@@ -82,7 +82,7 @@ describe("DataTableColumnVisibility", () => {
       { id: "col2", isVisible: true, canHide: false },
     ])
 
-    const html = renderToStaticMarkup(<DataTableColumnVisibility table={table} />)
+    const html = renderWithIntl(<DataTableColumnVisibility table={table} />)
     expect(html).toBe("")
   })
 

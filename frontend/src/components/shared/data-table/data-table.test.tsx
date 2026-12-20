@@ -1,5 +1,5 @@
 import React from "react"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { describe, expect, it, vi } from "vitest"
 import { createColumnHelper } from "@tanstack/react-table"
 import { Users } from "lucide-react"
@@ -9,7 +9,13 @@ import { DataTableSkeleton } from "./data-table-skeleton"
 import { DataTableEmptyState } from "./data-table-empty-state"
 import { DataTableErrorState } from "./data-table-error-state"
 import { DataTablePagination } from "./data-table-pagination"
-import { TableErrorBoundary } from "./table-error-boundary"
+import { TableErrorBoundary, TableErrorBoundaryInner } from "./table-error-boundary"
+
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
 
 interface TestItem {
   id: string
@@ -47,7 +53,7 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
   })
 
   it("renders table with accessible aria-label and TableHead with aria-sort", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <DataTable
         ariaLabel="Tabel Data Karyawan"
         columns={testColumns}
@@ -61,7 +67,7 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
   })
 
   it("renders descending aria-sort when column sorted descending", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <DataTable columns={testColumns} data={testData} sorting={[{ id: "name", desc: true }]} />,
     )
     expect(html).toContain('aria-label="Tabel Data"')
@@ -293,7 +299,7 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
         getIsSorted: () => false as const,
         toggleSorting: vi.fn(),
       }
-      const unsortedHtml = renderToStaticMarkup(
+      const unsortedHtml = renderWithIntl(
         <DataTableColumnHeader column={mockColumnUnsorted} title="Nama" />,
       )
       expect(unsortedHtml).toContain(
@@ -305,9 +311,7 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
         getIsSorted: () => "asc" as const,
         toggleSorting: vi.fn(),
       }
-      const ascHtml = renderToStaticMarkup(
-        <DataTableColumnHeader column={mockColumnAsc} title="Nama" />,
-      )
+      const ascHtml = renderWithIntl(<DataTableColumnHeader column={mockColumnAsc} title="Nama" />)
       expect(ascHtml).toContain(
         'aria-label="Urutkan berdasarkan Nama (sedang urutan naik, klik untuk mengurutkan turun)"',
       )
@@ -317,7 +321,7 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
         getIsSorted: () => "desc" as const,
         toggleSorting: vi.fn(),
       }
-      const descHtml = renderToStaticMarkup(
+      const descHtml = renderWithIntl(
         <DataTableColumnHeader column={mockColumnDesc} title="Nama" />,
       )
       expect(descHtml).toContain(
@@ -345,7 +349,7 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
         getCanNextPage: () => true,
       }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const html = renderToStaticMarkup(<DataTablePagination table={mockTable as any} />)
+      const html = renderWithIntl(<DataTablePagination table={mockTable as any} />)
       expect(html).toContain('<nav aria-label="Navigasi halaman tabel"')
     })
   })
@@ -361,19 +365,19 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
     })
 
     it("handles error boundary state transitions and custom fallback", () => {
-      const boundary = new TableErrorBoundary({
+      const boundary = new TableErrorBoundaryInner({
         children: <div>Child</div>,
       })
       expect(boundary.state.hasError).toBe(false)
       expect(boundary.state.error).toBeNull()
 
       const error = new Error("Test error")
-      const updatedState = TableErrorBoundary.getDerivedStateFromError(error)
+      const updatedState = TableErrorBoundaryInner.getDerivedStateFromError(error)
       expect(updatedState.hasError).toBe(true)
       expect(updatedState.error).toBe(error)
 
       const onReset = vi.fn()
-      const resetBoundary = new TableErrorBoundary({
+      const resetBoundary = new TableErrorBoundaryInner({
         children: <div>Child</div>,
         onReset,
       })
@@ -397,7 +401,7 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
       expect(resetBoundary.state.error).toBeNull()
 
       const onError = vi.fn()
-      const catchBoundary = new TableErrorBoundary({
+      const catchBoundary = new TableErrorBoundaryInner({
         children: <div>Child</div>,
         onError,
       })
@@ -410,7 +414,7 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
       const error = new Error("Network failure")
 
       // Default fallback
-      const defaultBoundary = new TableErrorBoundary({
+      const defaultBoundary = new TableErrorBoundaryInner({
         children: <div>Table Content</div>,
         title: "Kustom Gagal",
         description: "Gagal memuat",
@@ -420,7 +424,7 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
       expect(defaultRender).toBeDefined()
 
       // Node fallback
-      const nodeFallbackBoundary = new TableErrorBoundary({
+      const nodeFallbackBoundary = new TableErrorBoundaryInner({
         children: <div>Table Content</div>,
         fallback: <div>Custom Fallback Node</div>,
       })
@@ -428,7 +432,7 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
       expect(nodeFallbackBoundary.render()).toBeDefined()
 
       // Function fallback
-      const fnFallbackBoundary = new TableErrorBoundary({
+      const fnFallbackBoundary = new TableErrorBoundaryInner({
         children: <div>Table Content</div>,
         fallback: ({ error: err, resetErrorBoundary }) => (
           <button type="button" onClick={resetErrorBoundary}>

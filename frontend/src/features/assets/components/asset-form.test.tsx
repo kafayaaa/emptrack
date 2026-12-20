@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AssetForm } from "./asset-form"
 import type { Asset } from "../types"
 
@@ -31,7 +31,7 @@ describe("AssetForm component (EMPTRACK-91 / EMPTRACK-194)", () => {
 
   it("renders all form fields and does NOT eagerly fetch employees on mount", () => {
     const handleSubmit = vi.fn()
-    const html = renderToStaticMarkup(<AssetForm onSubmit={handleSubmit} />)
+    const html = renderWithIntl(<AssetForm onSubmit={handleSubmit} />)
 
     expect(mockUseEmployees).not.toHaveBeenCalled()
 
@@ -42,10 +42,10 @@ describe("AssetForm component (EMPTRACK-91 / EMPTRACK-194)", () => {
 
     // Labels
     expect(html).toContain("Nama Aset")
-    expect(html).toContain("Kategori Aset")
+    expect(html).toContain("Kategori")
     expect(html).toContain("Model / Spesifikasi")
-    expect(html).toContain("Nomor Seri (Serial Number)")
-    expect(html).toContain("Status Operasional")
+    expect(html).toContain("Nomor Seri")
+    expect(html).toContain("Status")
     expect(html).toContain("Penugasan Karyawan")
     expect(html).toContain("Tanggal Pembelian")
     expect(html).toContain("Biaya Pembelian (IDR)")
@@ -57,7 +57,7 @@ describe("AssetForm component (EMPTRACK-91 / EMPTRACK-194)", () => {
   })
 
   it("pre-fills form inputs and renders Assign CTA in Edit mode when status is available", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AssetForm initialData={dummyAsset} onSubmit={vi.fn()} onRequestAssign={vi.fn()} />,
     )
 
@@ -87,7 +87,7 @@ describe("AssetForm component (EMPTRACK-91 / EMPTRACK-194)", () => {
       },
     }
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AssetForm initialData={assignedAsset} onSubmit={vi.fn()} onRequestReturn={vi.fn()} />,
     )
 
@@ -100,13 +100,13 @@ describe("AssetForm component (EMPTRACK-91 / EMPTRACK-194)", () => {
 
   it("renders Cancel button when onCancel callback is provided", () => {
     const handleCancel = vi.fn()
-    const html = renderToStaticMarkup(<AssetForm onSubmit={vi.fn()} onCancel={handleCancel} />)
+    const html = renderWithIntl(<AssetForm onSubmit={vi.fn()} onCancel={handleCancel} />)
 
     expect(html).toContain("Batal")
   })
 
   it("indicates submitting state with aria-busy and disabled controls", () => {
-    const html = renderToStaticMarkup(<AssetForm onSubmit={vi.fn()} isSubmitting={true} />)
+    const html = renderWithIntl(<AssetForm onSubmit={vi.fn()} isSubmitting={true} />)
 
     expect(html).toContain('aria-busy="true"')
     expect(html).toContain("Menyimpan...")

@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { DashboardStatsGrid } from "./dashboard-stats-grid"
 import type { DashboardSummary } from "../types"
 
@@ -27,7 +27,7 @@ describe("DashboardStatsGrid component (EMPTRACK-94)", () => {
   }
 
   it("merender 4 kartu metrik utama dengan format angka dan mata uang yang tepat", () => {
-    const html = renderToStaticMarkup(<DashboardStatsGrid summary={dummySummary} />)
+    const html = renderWithIntl(<DashboardStatsGrid summary={dummySummary} />)
 
     expect(html).toContain('data-testid="dashboard-stats-grid"')
 

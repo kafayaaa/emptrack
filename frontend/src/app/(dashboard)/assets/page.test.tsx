@@ -1,10 +1,11 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
-import AssetsPage, { metadata } from "./page"
+import AssetsPage, { generateMetadata } from "./page"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import * as authServerModule from "@/features/auth/api/auth.server"
 import { createTestUser } from "@/test/auth-test-utils"
+import { withIntl } from "@/test/i18n-test-utils"
 
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -35,11 +36,13 @@ describe("AssetsPage heading structure & RBAC (EMPTRACK-59 & EMPTRACK-191)", () 
     vi.mocked(authServerModule.getCurrentUserServer).mockResolvedValue(user)
 
     const pageJsx = await AssetsPage()
-    const html = renderToStaticMarkup(<AuthProvider user={user}>{pageJsx}</AuthProvider>)
+    const html = renderToStaticMarkup(withIntl(<AuthProvider user={user}>{pageJsx}</AuthProvider>))
 
     expect(html).toContain("<h1")
-    expect(html).toContain("Assets</h1>")
-    expect(html).toContain("Track and manage company hardware, equipment, and assets.")
+    expect(html).toContain("Aset</h1>")
+    expect(html).toContain(
+      "Kelola katalog perangkat keras perusahaan dan pantau status penugasannya.",
+    )
     expect(html).toContain("Tambah Aset")
   })
 
@@ -49,9 +52,11 @@ describe("AssetsPage heading structure & RBAC (EMPTRACK-59 & EMPTRACK-191)", () 
       vi.mocked(authServerModule.getCurrentUserServer).mockResolvedValue(user)
 
       const pageJsx = await AssetsPage()
-      const html = renderToStaticMarkup(<AuthProvider user={user}>{pageJsx}</AuthProvider>)
+      const html = renderToStaticMarkup(
+        withIntl(<AuthProvider user={user}>{pageJsx}</AuthProvider>),
+      )
 
-      expect(html).toContain("Assets</h1>")
+      expect(html).toContain("Aset</h1>")
       expect(html).not.toContain("Tambah Aset")
     }
   })
@@ -61,13 +66,14 @@ describe("AssetsPage heading structure & RBAC (EMPTRACK-59 & EMPTRACK-191)", () 
     vi.mocked(authServerModule.getCurrentUserServer).mockResolvedValue(user)
 
     const pageJsx = await AssetsPage()
-    const html = renderToStaticMarkup(<AuthProvider user={user}>{pageJsx}</AuthProvider>)
+    const html = renderToStaticMarkup(withIntl(<AuthProvider user={user}>{pageJsx}</AuthProvider>))
 
     expect(html).toContain("Aset Saya</h1>")
     expect(html).not.toContain("Tambah Aset")
   })
 
-  it("memiliki metadata title yang sesuai", () => {
-    expect(metadata.title).toBe("Assets")
+  it("memiliki metadata title yang sesuai", async () => {
+    const metadata = await generateMetadata()
+    expect(metadata.title).toBe("Aset")
   })
 })

@@ -9,6 +9,7 @@ import { SidebarProvider } from "@/components/ui/sidebar"
 import { AppSidebar } from "./app-sidebar"
 import { NavUser } from "./nav-user"
 import { createTestUser } from "@/test/auth-test-utils"
+import { TestIntlProvider } from "@/test/i18n-test-utils"
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
@@ -21,13 +22,15 @@ vi.mock("next/navigation", () => ({
 function renderSidebar(user: ReturnType<typeof createTestUser>) {
   const queryClient = new QueryClient()
   return renderToStaticMarkup(
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider user={user}>
-        <SidebarProvider defaultOpen={true}>
-          <AppSidebar />
-        </SidebarProvider>
-      </AuthProvider>
-    </QueryClientProvider>,
+    <TestIntlProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider user={user}>
+          <SidebarProvider defaultOpen={true}>
+            <AppSidebar />
+          </SidebarProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </TestIntlProvider>,
   )
 }
 
@@ -58,8 +61,8 @@ describe("AppSidebar & NavUser real user + RBAC menu (EMPTRACK-191)", () => {
     expect(html).toContain('href="/employees/42"')
     expect(html).toContain("Aset Saya")
     expect(html).toContain('href="/assets"')
-    expect(html).not.toContain(">Employees<")
-    expect(html).not.toContain(">Assets<")
+    expect(html).not.toContain(">Karyawan<")
+    expect(html).not.toContain(">Aset<")
   })
 
   it("menampilkan menu direktori penuh untuk non-Employee roles", () => {
@@ -71,9 +74,9 @@ describe("AppSidebar & NavUser real user + RBAC menu (EMPTRACK-191)", () => {
     ]) {
       const html = renderSidebar(createTestUser(role))
       expect(html).toContain("Dashboard")
-      expect(html).toContain(">Employees<")
+      expect(html).toContain(">Karyawan<")
       expect(html).toContain('href="/employees"')
-      expect(html).toContain(">Assets<")
+      expect(html).toContain(">Aset<")
       expect(html).toContain('href="/assets"')
       expect(html).toContain(role)
       expect(html).not.toContain("Data Saya")
@@ -89,9 +92,9 @@ describe("AppSidebar & NavUser real user + RBAC menu (EMPTRACK-191)", () => {
     const html = renderSidebar(restrictedUser)
 
     expect(html).toContain("Dashboard")
-    expect(html).not.toContain("Employees")
-    expect(html).not.toContain("Assets")
-    expect(html).not.toContain("Approvals")
+    expect(html).not.toContain("Karyawan")
+    expect(html).not.toContain("Aset")
+    expect(html).not.toContain("Persetujuan")
     expect(html).not.toContain("Data Saya")
     expect(html).not.toContain("Aset Saya")
   })
@@ -102,21 +105,21 @@ describe("AppSidebar & NavUser real user + RBAC menu (EMPTRACK-191)", () => {
     } as unknown as ReturnType<typeof approvalCountsHook.useApprovalCounts>)
 
     const hrHtml = renderSidebar(createTestUser(ROLE_NAMES.HrStaff))
-    expect(hrHtml).toContain("Approvals")
+    expect(hrHtml).toContain("Persetujuan")
     expect(hrHtml).toContain('href="/approvals"')
     expect(hrHtml).toContain('data-testid="sidebar-badge-approvals"')
     expect(hrHtml).toContain(">5<")
     // Approval Chains sub-menu appears when collapsible is open; verify gated presence via Manager/Employee negative check too
     const managerHtml = renderSidebar(createTestUser(ROLE_NAMES.Manager))
-    expect(managerHtml).toContain("Approvals")
+    expect(managerHtml).toContain("Persetujuan")
     expect(managerHtml).toContain('data-testid="sidebar-badge-approvals"')
     expect(managerHtml).toContain(">5<")
-    expect(managerHtml).not.toContain("Approval Chains")
+    expect(managerHtml).not.toContain("Rantai Persetujuan")
 
     const employeeHtml = renderSidebar(createTestUser(ROLE_NAMES.Employee))
-    expect(employeeHtml).toContain("Approvals")
+    expect(employeeHtml).toContain("Persetujuan")
     expect(employeeHtml).not.toContain('data-testid="sidebar-badge-approvals"')
-    expect(employeeHtml).not.toContain("Approval Chains")
+    expect(employeeHtml).not.toContain("Rantai Persetujuan")
   })
 
   it("menampilkan grup navigasi Master Data & Admin sesuai permission tiap role (EMPTRACK-197)", () => {
@@ -155,17 +158,19 @@ describe("AppSidebar & NavUser real user + RBAC menu (EMPTRACK-191)", () => {
   it("NavUser menampilkan role badge dan inisial dari props user", () => {
     const queryClient = new QueryClient()
     const html = renderToStaticMarkup(
-      <QueryClientProvider client={queryClient}>
-        <SidebarProvider defaultOpen={true}>
-          <NavUser
-            user={{
-              name: "Bagus Pratama",
-              email: "inventory@emptrack.test",
-              roles: [ROLE_NAMES.InventoryStaff],
-            }}
-          />
-        </SidebarProvider>
-      </QueryClientProvider>,
+      <TestIntlProvider>
+        <QueryClientProvider client={queryClient}>
+          <SidebarProvider defaultOpen={true}>
+            <NavUser
+              user={{
+                name: "Bagus Pratama",
+                email: "inventory@emptrack.test",
+                roles: [ROLE_NAMES.InventoryStaff],
+              }}
+            />
+          </SidebarProvider>
+        </QueryClientProvider>
+      </TestIntlProvider>,
     )
 
     expect(html).toContain('data-testid="nav-user-initials"')
@@ -183,17 +188,19 @@ describe("AppSidebar & NavUser real user + RBAC menu (EMPTRACK-191)", () => {
 
     const queryClient = new QueryClient()
     const html = renderToStaticMarkup(
-      <QueryClientProvider client={queryClient}>
-        <SidebarProvider defaultOpen={true}>
-          <NavUser
-            user={{
-              name: "Bagus Pratama",
-              email: "inventory@emptrack.test",
-              roles: [ROLE_NAMES.InventoryStaff],
-            }}
-          />
-        </SidebarProvider>
-      </QueryClientProvider>,
+      <TestIntlProvider>
+        <QueryClientProvider client={queryClient}>
+          <SidebarProvider defaultOpen={true}>
+            <NavUser
+              user={{
+                name: "Bagus Pratama",
+                email: "inventory@emptrack.test",
+                roles: [ROLE_NAMES.InventoryStaff],
+              }}
+            />
+          </SidebarProvider>
+        </QueryClientProvider>
+      </TestIntlProvider>,
     )
 
     expect(html).toContain('data-testid="nav-user-notifications-badge"')

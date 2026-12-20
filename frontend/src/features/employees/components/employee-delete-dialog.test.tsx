@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { EmployeeDeleteDialog } from "./employee-delete-dialog"
 import {
   AlertDialog,
@@ -27,16 +27,16 @@ describe("EmployeeDeleteDialog component", () => {
     fullName: "Rendra Kusuma",
   }
 
-  it("renders default trigger button with Hapus Data label and accessible aria-label", () => {
-    const html = renderToStaticMarkup(<EmployeeDeleteDialog employee={dummyEmployee} />)
+  it("renders default trigger button with Hapus label and accessible aria-label", () => {
+    const html = renderWithIntl(<EmployeeDeleteDialog employee={dummyEmployee} />)
 
-    expect(html).toContain("Hapus Data")
-    expect(html).toContain('aria-label="Hapus data karyawan Rendra Kusuma"')
+    expect(html).toContain("Hapus")
+    expect(html).toContain('aria-label="Hapus Rendra Kusuma"')
     expect(html).toContain('data-slot="alert-dialog-trigger"')
   })
 
   it("renders custom trigger element when provided", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <EmployeeDeleteDialog
         employee={dummyEmployee}
         trigger={
@@ -52,7 +52,7 @@ describe("EmployeeDeleteDialog component", () => {
   })
 
   it("renders confirmation alert dialog header, employee details, and action buttons", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AlertDialog>
         <AlertDialogHeader>
           <AlertDialogMedia>

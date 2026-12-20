@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { LoginForm } from "./login-form"
 
@@ -18,7 +18,7 @@ describe("LoginForm auth expiry banner (EMPTRACK-188)", () => {
 
   function renderForm(props?: React.ComponentProps<typeof LoginForm>) {
     const queryClient = new QueryClient()
-    return renderToStaticMarkup(
+    return renderWithIntl(
       <QueryClientProvider client={queryClient}>
         <LoginForm {...props} />
       </QueryClientProvider>,
@@ -37,7 +37,7 @@ describe("LoginForm auth expiry banner (EMPTRACK-188)", () => {
 
     const idleHtml = renderForm({ reason: "idle" })
     expect(idleHtml).toContain('data-testid="auth-expiry-banner"')
-    expect(idleHtml).toContain("idle timeout")
+    expect(idleHtml).toContain("tidak ada aktivitas")
 
     const inactiveHtml = renderForm({ reason: "inactive" })
     expect(inactiveHtml).toContain('data-testid="auth-expiry-banner"')

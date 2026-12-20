@@ -1,12 +1,12 @@
 import React from "react"
 import { describe, expect, it, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AssetFilters } from "./asset-filters"
 
 describe("AssetFilters component (EMPTRACK-89)", () => {
   it("merender ketiga filter dropdown (Kategori, Status, Penugasan)", () => {
     const handleFiltersChange = vi.fn()
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AssetFilters
         filters={{ category: undefined, status: undefined, assignedTo: undefined }}
         onFiltersChange={handleFiltersChange}
@@ -23,7 +23,7 @@ describe("AssetFilters component (EMPTRACK-89)", () => {
 
   it("merender nilai filter yang aktif dan menampilkan tombol Reset Filter", () => {
     const handleFiltersChange = vi.fn()
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AssetFilters
         filters={{ category: "Laptop", status: "assigned", assignedTo: "assigned" }}
         onFiltersChange={handleFiltersChange}
@@ -38,7 +38,7 @@ describe("AssetFilters component (EMPTRACK-89)", () => {
 
   it("tidak menampilkan tombol Reset Filter jika tidak ada filter aktif", () => {
     const handleFiltersChange = vi.fn()
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AssetFilters
         filters={{ category: undefined, status: undefined, assignedTo: undefined }}
         onFiltersChange={handleFiltersChange}

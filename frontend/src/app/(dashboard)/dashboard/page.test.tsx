@@ -1,7 +1,7 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
-import DashboardPage, { metadata } from "./page"
+import DashboardPage, { generateMetadata } from "./page"
 import * as serverModule from "@/features/dashboard/api/dashboard.server"
 import type { DashboardSummary } from "@/features/dashboard/types"
 import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
@@ -74,7 +74,8 @@ describe("DashboardPage heading structure (EMPTRACK-59 & EMPTRACK-94)", () => {
     expect(html).toContain("Overview of key organization metrics and operations.")
   })
 
-  it("memiliki metadata title dan description yang sesuai", () => {
+  it("memiliki metadata title dan description yang sesuai", async () => {
+    const metadata = await generateMetadata()
     expect(metadata.title).toBe("Dashboard")
     expect(metadata.description).toBeDefined()
   })

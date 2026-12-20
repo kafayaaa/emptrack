@@ -6,6 +6,7 @@ import * as authServerModule from "@/features/auth/api/auth.server"
 import { ROLE_NAMES } from "@/features/auth"
 import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
 import { createTestUser } from "@/test/auth-test-utils"
+import { withIntl } from "@/test/i18n-test-utils"
 
 const mockRedirect = vi.fn()
 vi.mock("next/navigation", () => ({
@@ -31,6 +32,10 @@ vi.mock("@/components/shared/sidebar/app-sidebar", () => ({
 
 vi.mock("@/components/shared/breadcrumb/breadcrumb-nav", () => ({
   default: () => <nav data-testid="mock-breadcrumb">Breadcrumb</nav>,
+}))
+
+vi.mock("@/components/shared/language-switcher", () => ({
+  LanguageSwitcher: () => <button type="button">ID</button>,
 }))
 
 vi.mock("@/components/ui/sidebar", () => ({
@@ -64,7 +69,7 @@ describe("DashboardLayout metadata & auth guard (EMPTRACK-189 & EMPTRACK-191)", 
     const jsx = await DashboardLayout({
       children: <div data-testid="child-content">Hello</div>,
     })
-    const html = renderToStaticMarkup(jsx)
+    const html = renderToStaticMarkup(withIntl(jsx))
 
     expect(authServerModule.getCurrentUserServer).toHaveBeenCalledTimes(1)
     expect(html).toContain('data-testid="mock-app-sidebar"')

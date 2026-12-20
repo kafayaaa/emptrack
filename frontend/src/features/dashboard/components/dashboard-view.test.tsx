@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
 import { DashboardView } from "./dashboard-view"
@@ -65,7 +65,7 @@ describe("DashboardView component (EMPTRACK-94)", () => {
       isError: false,
     } as unknown as ReturnType<typeof hooksModule.useDashboardSummary>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={createTestUser(ROLE_NAMES.SuperAdmin)}>
         <DashboardView initialData={dummySummary} />
       </AuthProvider>,
@@ -73,7 +73,7 @@ describe("DashboardView component (EMPTRACK-94)", () => {
 
     expect(html).toContain('data-testid="dashboard-view"')
     expect(html).toContain("Dashboard")
-    expect(html).toContain("Overview of key organization metrics and operations.")
+    expect(html).toContain("Ringkasan metrik utama dan operasional organisasi.")
 
     // Quick Action buttons
     expect(html).toContain("Tambah Karyawan Mock")
@@ -94,7 +94,7 @@ describe("DashboardView component (EMPTRACK-94)", () => {
       isError: false,
     } as unknown as ReturnType<typeof hooksModule.useDashboardSummary>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={createTestUser(ROLE_NAMES.SuperAdmin)}>
         <DashboardView />
       </AuthProvider>,
@@ -110,7 +110,7 @@ describe("DashboardView component (EMPTRACK-94)", () => {
       isError: true,
     } as unknown as ReturnType<typeof hooksModule.useDashboardSummary>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={createTestUser(ROLE_NAMES.SuperAdmin)}>
         <DashboardView />
       </AuthProvider>,

@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { DataTableSelectFilter } from "./data-table-select-filter"
 
 describe("DataTableSelectFilter component", () => {
@@ -10,7 +10,7 @@ describe("DataTableSelectFilter component", () => {
   ]
 
   it("renders trigger with title and placeholder", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <DataTableSelectFilter
         title="Department"
         options={dummyOptions}
@@ -23,7 +23,7 @@ describe("DataTableSelectFilter component", () => {
   })
 
   it("renders with custom allLabel", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <DataTableSelectFilter
         title="Status"
         allLabel="Seluruh Status"
@@ -36,7 +36,7 @@ describe("DataTableSelectFilter component", () => {
   })
 
   it("renders string-based options", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <DataTableSelectFilter
         title="Role"
         options={["Admin", "User"]}
@@ -48,7 +48,7 @@ describe("DataTableSelectFilter component", () => {
   })
 
   it("includes selected value context in aria-label for accessibility", () => {
-    const defaultHtml = renderToStaticMarkup(
+    const defaultHtml = renderWithIntl(
       <DataTableSelectFilter
         title="Department"
         options={dummyOptions}
@@ -60,7 +60,7 @@ describe("DataTableSelectFilter component", () => {
       'aria-label="Filter berdasarkan Department, nilai terpilih: Semua Department"',
     )
 
-    const selectedHtml = renderToStaticMarkup(
+    const selectedHtml = renderWithIntl(
       <DataTableSelectFilter
         title="Department"
         options={dummyOptions}
@@ -72,7 +72,7 @@ describe("DataTableSelectFilter component", () => {
       'aria-label="Filter berdasarkan Department, nilai terpilih: Option 2"',
     )
 
-    const customAriaHtml = renderToStaticMarkup(
+    const customAriaHtml = renderWithIntl(
       <DataTableSelectFilter
         title="Department"
         options={dummyOptions}

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { NextRequest } from "next/server"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AUTH_ACTIVITY_COOKIE_NAME, AUTH_TOKEN_COOKIE_NAME } from "@/lib/auth-cookie"
 
@@ -94,7 +94,7 @@ describe("BFF 5s Timeout Guard, Double-Submit UI & E2E Smoke Suite (EMPTRACK-181
 
   it("menonaktifkan seluruh tombol aksi mutasi UI saat isSubmitting=true untuk mencegah double-submit", () => {
     const queryClient = new QueryClient()
-    const employeeFormHtml = renderToStaticMarkup(
+    const employeeFormHtml = renderWithIntl(
       <QueryClientProvider client={queryClient}>
         <EmployeeForm onSubmit={vi.fn()} isSubmitting={true} />
       </QueryClientProvider>,
@@ -103,7 +103,7 @@ describe("BFF 5s Timeout Guard, Double-Submit UI & E2E Smoke Suite (EMPTRACK-181
     expect(employeeFormHtml).toContain('aria-busy="true"')
     expect(employeeFormHtml).toContain("Menyimpan...")
 
-    const assetFormHtml = renderToStaticMarkup(
+    const assetFormHtml = renderWithIntl(
       <QueryClientProvider client={queryClient}>
         <AssetForm onSubmit={vi.fn()} isSubmitting={true} />
       </QueryClientProvider>,

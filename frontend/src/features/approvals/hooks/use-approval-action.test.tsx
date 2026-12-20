@@ -9,6 +9,12 @@ import type { ApprovalRequest } from "../types"
 import { useApprovalAction } from "./use-approval-action"
 import { useSubmitApproval } from "./use-submit-approval"
 
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
+
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>()
   return {

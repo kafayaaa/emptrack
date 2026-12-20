@@ -18,6 +18,12 @@ import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { EmployeeListResponse } from "../schema/employee.schema"
 import type { Employee } from "../types"
 
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
+
 interface TestMutationConfig {
   mutationFn: (ids: string[]) => Promise<BulkDeleteResult>
   onMutate: (ids: string[]) => Promise<BulkDeleteMutationContext>

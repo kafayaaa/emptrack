@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { EmployeeEditDialog } from "./employee-edit-dialog"
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
@@ -10,6 +10,12 @@ import type { Employee } from "../types"
 const mockUseUpdateEmployee = vi.fn()
 const mockMutateAsync = vi.fn()
 const mockSetIsOpen = vi.fn()
+
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
 
 vi.mock("../hooks/use-update-employee", () => ({
   useUpdateEmployee: (...args: unknown[]) => mockUseUpdateEmployee(...args),
@@ -50,16 +56,16 @@ describe("EmployeeEditDialog component", () => {
     projectId: "12",
   }
 
-  it("renders default trigger button with Edit Data label and accessible aria-label", () => {
-    const html = renderToStaticMarkup(<EmployeeEditDialog employee={dummyEmployee} />)
+  it("renders default trigger button with Edit Karyawan label and accessible aria-label", () => {
+    const html = renderWithIntl(<EmployeeEditDialog employee={dummyEmployee} />)
 
-    expect(html).toContain("Edit Data")
-    expect(html).toContain('aria-label="Edit data karyawan Rendra Kusuma"')
+    expect(html).toContain("Edit Karyawan")
+    expect(html).toContain('aria-label="Edit Karyawan Rendra Kusuma"')
     expect(html).toContain('data-slot="dialog-trigger"')
   })
 
   it("renders custom trigger element when provided", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <EmployeeEditDialog
         employee={dummyEmployee}
         trigger={
@@ -76,7 +82,7 @@ describe("EmployeeEditDialog component", () => {
 
   it("renders dialog header and prefilled EmployeeForm correctly", () => {
     const queryClient = new QueryClient()
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <QueryClientProvider client={queryClient}>
         <Dialog>
           <DialogHeader>

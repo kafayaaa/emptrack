@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AssetCreateDialog } from "./asset-create-dialog"
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { AssetForm } from "./asset-form"
@@ -21,7 +21,7 @@ vi.mock("@/features/employees/hooks/use-employees", () => ({
 
 describe("AssetCreateDialog component (EMPTRACK-91)", () => {
   it("renders default trigger button with Tambah Aset label", () => {
-    const html = renderToStaticMarkup(<AssetCreateDialog />)
+    const html = renderWithIntl(<AssetCreateDialog />)
 
     expect(html).toContain("Tambah Aset")
     expect(html).toContain('data-slot="dialog-trigger"')
@@ -29,7 +29,7 @@ describe("AssetCreateDialog component (EMPTRACK-91)", () => {
   })
 
   it("renders custom trigger element when provided", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AssetCreateDialog
         trigger={
           <button type="button" className="custom-trigger">
@@ -44,7 +44,7 @@ describe("AssetCreateDialog component (EMPTRACK-91)", () => {
   })
 
   it("renders dialog header and embedded form components correctly", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <Dialog>
         <DialogHeader>
           <DialogTitle>Tambah Aset Baru</DialogTitle>
@@ -61,9 +61,9 @@ describe("AssetCreateDialog component (EMPTRACK-91)", () => {
       "Masukkan spesifikasi lengkap, nomor seri, status operasional, dan nilai perolehan aset.",
     )
     expect(html).toContain("Nama Aset")
-    expect(html).toContain("Kategori Aset")
+    expect(html).toContain("Kategori")
     expect(html).toContain("Model / Spesifikasi")
-    expect(html).toContain("Nomor Seri (Serial Number)")
+    expect(html).toContain("Nomor Seri")
     expect(html).toContain("Batal")
   })
 })

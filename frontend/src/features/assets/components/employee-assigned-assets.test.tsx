@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
 import { EmployeeAssignedAssets } from "./employee-assigned-assets"
@@ -14,7 +14,7 @@ vi.mock("../hooks/use-assets", () => ({
 describe("EmployeeAssignedAssets component (EMPTRACK-90)", () => {
   const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
   const renderAssigned = (props: React.ComponentProps<typeof EmployeeAssignedAssets>) =>
-    renderToStaticMarkup(
+    renderWithIntl(
       <AuthProvider user={adminUser}>
         <EmployeeAssignedAssets {...props} />
       </AuthProvider>,
@@ -37,7 +37,7 @@ describe("EmployeeAssignedAssets component (EMPTRACK-90)", () => {
     const html = renderAssigned({ employeeId: "emp-1", employeeName: "Budi Santoso" })
 
     expect(html).toContain('data-testid="assigned-assets-loading"')
-    expect(html).toContain("Assigned Assets &amp; Hardware")
+    expect(html).toContain("Aset &amp; Perangkat Ditugaskan")
   })
 
   it("merender error state dengan pesan dan tombol coba lagi jika fetch gagal", () => {

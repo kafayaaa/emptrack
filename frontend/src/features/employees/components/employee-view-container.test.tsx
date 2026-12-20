@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import * as nuqsModule from "nuqs"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
@@ -37,7 +37,7 @@ vi.mock("./employee-infinite-table", () => ({
 
 describe("EmployeeViewContainer", () => {
   const renderView = () =>
-    renderToStaticMarkup(
+    renderWithIntl(
       <AuthProvider user={createTestUser(ROLE_NAMES.SuperAdmin)}>
         <EmployeeViewContainer />
       </AuthProvider>,

@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import {
   assetColumns,
   ASSET_COLUMN_LABELS,
@@ -132,7 +132,7 @@ describe("columns.tsx (Asset Table Columns - EMPTRACK-87)", () => {
         assignedToId: null,
       }
 
-      const html = renderToStaticMarkup(<AssetNameCell asset={mockAsset} />)
+      const html = renderWithIntl(<AssetNameCell asset={mockAsset} />)
       expect(html).toContain("Dell UltraSharp 27")
       expect(html).toContain('href="/assets/ast-101"')
       expect(html).toContain("SN-DELL-999")
@@ -154,8 +154,8 @@ describe("columns.tsx (Asset Table Columns - EMPTRACK-87)", () => {
         assignedToId: null,
       }
 
-      const html = renderToStaticMarkup(<AssetAssignedToCell asset={unassignedAsset} />)
-      expect(html).toContain("Unassigned")
+      const html = renderWithIntl(<AssetAssignedToCell asset={unassignedAsset} />)
+      expect(html).toContain("Belum Ditugaskan")
     })
 
     it("renders assigned employee details with avatar and link (EMPTRACK-90)", () => {
@@ -179,7 +179,7 @@ describe("columns.tsx (Asset Table Columns - EMPTRACK-87)", () => {
         },
       }
 
-      const html = renderToStaticMarkup(<AssetAssignedToCell asset={assignedAsset} />)
+      const html = renderWithIntl(<AssetAssignedToCell asset={assignedAsset} />)
       expect(html).toContain("Siti Rahmawati")
       expect(html).toContain('href="/employees/emp-7"')
       expect(html).toContain("EMP-00007")

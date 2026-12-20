@@ -8,6 +8,12 @@ import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { Asset, AssetListResponse } from "../types"
 import type { AssetFormValues } from "../schema/asset-form.schema"
 
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
+
 const mockPush = vi.fn()
 
 vi.mock("next/navigation", () => ({
