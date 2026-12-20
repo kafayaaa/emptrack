@@ -12,7 +12,14 @@ import {
   serializeAuthActivityCookie,
 } from "@/lib/auth-cookie"
 
-const PROTECTED_PATH_PREFIXES = ["/dashboard", "/employees", "/assets", "/approvals"] as const
+const PROTECTED_PATH_PREFIXES = [
+  "/dashboard",
+  "/employees",
+  "/assets",
+  "/approvals",
+  "/profile",
+  "/notifications",
+] as const
 
 function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PATH_PREFIXES.some(

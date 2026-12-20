@@ -16,6 +16,8 @@ export default function robots(): MetadataRoute.Robots {
           "/employees/benchmark",
           "/assets",
           "/approvals",
+          "/profile",
+          "/notifications",
           "/login",
         ],
       },

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -25,10 +26,11 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { ChevronsUpDownIcon, BellIcon, LogOutIcon, Sun, Moon } from "lucide-react"
+import { ChevronsUpDownIcon, BellIcon, LogOutIcon, Sun, Moon, UserRound } from "lucide-react"
 import { useTheme } from "next-themes"
 import { toast } from "sonner"
 import { getPrimaryRoleLabel, getUserInitials, logoutSession } from "@/features/auth"
+import { NotificationsSheet, useUnreadNotificationsCount } from "@/features/notifications"
 
 export interface NavUserProps {
   user: {
@@ -45,6 +47,10 @@ export function NavUser({ user }: NavUserProps) {
   const { isMobile } = useSidebar()
   const { theme, setTheme } = useTheme()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+
+  const { data: unreadCount = 0 } = useUnreadNotificationsCount()
+  const unreadLabel = unreadCount > 99 ? "99+" : String(unreadCount)
 
   const initials = getUserInitials(user.name)
   const primaryRole = getPrimaryRoleLabel(user.roles)
@@ -69,98 +75,126 @@ export function NavUser({ user }: NavUserProps) {
   }
 
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <SidebarMenuButton
-                size="lg"
-                className="h-auto min-h-12 py-2 aria-expanded:bg-muted"
-              />
-            }
-          >
-            <Avatar aria-label={`Foto profil ${user.name}`}>
-              {user.avatar ? (
-                <AvatarImage src={user.avatar} alt={`Foto profil ${user.name}`} />
-              ) : null}
-              <AvatarFallback data-testid="nav-user-initials">{initials}</AvatarFallback>
-            </Avatar>
-            <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{user.name}</span>
-              <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-              <Badge
-                variant="secondary"
-                data-testid="nav-user-role-badge"
-                className="mt-1 w-fit px-1.5 py-0 text-[10px] leading-4 font-medium"
-              >
-                {primaryRole}
-              </Badge>
-            </div>
-            <ChevronsUpDownIcon className="ml-auto size-4 shrink-0" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            className="min-w-56 rounded-lg"
-            side={isMobile ? "bottom" : "right"}
-            align="end"
-            sideOffset={4}
-          >
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="p-0 font-normal">
-                <div className="flex items-start gap-2 px-1 py-1.5 text-left text-sm">
-                  <Avatar aria-label={`Foto profil ${user.name}`}>
-                    {user.avatar ? (
-                      <AvatarImage src={user.avatar} alt={`Foto profil ${user.name}`} />
-                    ) : null}
-                    <AvatarFallback>{initials}</AvatarFallback>
-                  </Avatar>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">{user.name}</span>
-                    <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {roleBadges.map((role) => (
-                        <Badge
-                          key={role}
-                          variant="secondary"
-                          className="w-fit px-1.5 py-0 text-[10px] leading-4 font-medium"
-                        >
-                          {role}
-                        </Badge>
-                      ))}
+    <>
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <SidebarMenuButton
+                  size="lg"
+                  className="h-auto min-h-12 py-2 aria-expanded:bg-muted"
+                />
+              }
+            >
+              <Avatar aria-label={`Foto profil ${user.name}`}>
+                {user.avatar ? (
+                  <AvatarImage src={user.avatar} alt={`Foto profil ${user.name}`} />
+                ) : null}
+                <AvatarFallback data-testid="nav-user-initials">{initials}</AvatarFallback>
+              </Avatar>
+              <div className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-medium">{user.name}</span>
+                <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+                <Badge
+                  variant="secondary"
+                  data-testid="nav-user-role-badge"
+                  className="mt-1 w-fit px-1.5 py-0 text-[10px] leading-4 font-medium"
+                >
+                  {primaryRole}
+                </Badge>
+              </div>
+              {unreadCount > 0 && (
+                <Badge
+                  variant="default"
+                  data-testid="nav-user-notifications-badge"
+                  aria-label={`${unreadCount} notifikasi belum dibaca`}
+                  className="shrink-0 px-1.5 py-0 text-[10px] leading-4"
+                >
+                  {unreadLabel}
+                </Badge>
+              )}
+              <ChevronsUpDownIcon className="ml-auto size-4 shrink-0" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              className="min-w-56 rounded-lg"
+              side={isMobile ? "bottom" : "right"}
+              align="end"
+              sideOffset={4}
+            >
+              <DropdownMenuGroup>
+                <DropdownMenuLabel className="p-0 font-normal">
+                  <div className="flex items-start gap-2 px-1 py-1.5 text-left text-sm">
+                    <Avatar aria-label={`Foto profil ${user.name}`}>
+                      {user.avatar ? (
+                        <AvatarImage src={user.avatar} alt={`Foto profil ${user.name}`} />
+                      ) : null}
+                      <AvatarFallback>{initials}</AvatarFallback>
+                    </Avatar>
+                    <div className="grid flex-1 text-left text-sm leading-tight">
+                      <span className="truncate font-medium">{user.name}</span>
+                      <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {roleBadges.map((role) => (
+                          <Badge
+                            key={role}
+                            variant="secondary"
+                            className="w-fit px-1.5 py-0 text-[10px] leading-4 font-medium"
+                          >
+                            {role}
+                          </Badge>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </DropdownMenuLabel>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <BellIcon />
-                Notifications
+                </DropdownMenuLabel>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  render={<Link href="/profile" />}
+                  data-testid="nav-user-profile-link"
+                >
+                  <UserRound />
+                  Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setNotificationsOpen(true)}
+                  data-testid="nav-user-notifications-trigger"
+                >
+                  <BellIcon />
+                  <span className="flex-1">Notifications</span>
+                  {unreadCount > 0 && (
+                    <Badge variant="default" className="ml-auto px-1.5 py-0 text-[10px] leading-4">
+                      {unreadLabel}
+                    </Badge>
+                  )}
+                </DropdownMenuItem>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>
+                    <Sun className="scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
+                    <Moon className="absolute scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
+                    <span className="ml-2">Tema</span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
+                      <DropdownMenuRadioItem value="light">Terang</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="dark">Gelap</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="system">Sistem</DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              </DropdownMenuGroup>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={isLoggingOut} onClick={handleLogout}>
+                <LogOutIcon />
+                {isLoggingOut ? "Keluar..." : "Log out"}
               </DropdownMenuItem>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <Sun className="scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-                  <Moon className="absolute scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
-                  <span className="ml-2">Tema</span>
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
-                    <DropdownMenuRadioItem value="light">Terang</DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="dark">Gelap</DropdownMenuRadioItem>
-                    <DropdownMenuRadioItem value="system">Sistem</DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={isLoggingOut} onClick={handleLogout}>
-              <LogOutIcon />
-              {isLoggingOut ? "Keluar..." : "Log out"}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </SidebarMenuItem>
-    </SidebarMenu>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </SidebarMenuItem>
+      </SidebarMenu>
+      <NotificationsSheet open={notificationsOpen} onOpenChange={setNotificationsOpen} />
+    </>
   )
 }

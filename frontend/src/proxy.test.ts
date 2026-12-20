@@ -159,4 +159,15 @@ describe("Auth Guard proxy.ts (EMPTRACK-179 & EMPTRACK-188)", () => {
     const response = proxy(request)
     expect(response.status).toBe(200)
   })
+
+  it("melindungi route /profile dan /notifications untuk pengguna belum login (EMPTRACK-199)", () => {
+    for (const protectedPath of ["/profile", "/profile?tab=security", "/notifications"]) {
+      const request = new NextRequest(`http://localhost:3000${protectedPath}`)
+      const response = proxy(request)
+      expect(response.status).toBe(307)
+      expect(response.headers.get("location")).toBe(
+        `http://localhost:3000/login?redirect=${encodeURIComponent(protectedPath)}`,
+      )
+    }
+  })
 })

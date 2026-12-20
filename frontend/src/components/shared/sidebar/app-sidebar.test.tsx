@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import * as approvalCountsHook from "@/features/approvals/hooks/use-approval-counts"
+import * as notificationsHook from "@/features/notifications/hooks/use-notifications"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { AppSidebar } from "./app-sidebar"
 import { NavUser } from "./nav-user"
@@ -173,5 +174,29 @@ describe("AppSidebar & NavUser real user + RBAC menu (EMPTRACK-191)", () => {
     expect(html).toContain("Inventory Staff")
     expect(html).toContain("inventory@emptrack.test")
     expect(html).not.toContain(">ET<")
+  })
+
+  it("NavUser menampilkan badge unread notifications saat ada notifikasi belum dibaca (EMPTRACK-199)", () => {
+    vi.spyOn(notificationsHook, "useUnreadNotificationsCount").mockReturnValue({
+      data: 4,
+    } as unknown as ReturnType<typeof notificationsHook.useUnreadNotificationsCount>)
+
+    const queryClient = new QueryClient()
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <SidebarProvider defaultOpen={true}>
+          <NavUser
+            user={{
+              name: "Bagus Pratama",
+              email: "inventory@emptrack.test",
+              roles: [ROLE_NAMES.InventoryStaff],
+            }}
+          />
+        </SidebarProvider>
+      </QueryClientProvider>,
+    )
+
+    expect(html).toContain('data-testid="nav-user-notifications-badge"')
+    expect(html).toContain(">4<")
   })
 })
