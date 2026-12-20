@@ -27,6 +27,14 @@ test('guests receive 401 unauthenticated on user management endpoints', function
         ->assertUnauthorized()
         ->assertJsonPath('error.code', 'UNAUTHENTICATED');
 
+    $this->getJson("/api/v1/users/{$user->id}")
+        ->assertUnauthorized()
+        ->assertJsonPath('error.code', 'UNAUTHENTICATED');
+
+    $this->patchJson("/api/v1/users/{$user->id}", ['name' => 'Nope'])
+        ->assertUnauthorized()
+        ->assertJsonPath('error.code', 'UNAUTHENTICATED');
+
     $this->patchJson("/api/v1/users/{$user->id}/role", ['role' => RoleName::Manager->value])
         ->assertUnauthorized()
         ->assertJsonPath('error.code', 'UNAUTHENTICATED');
@@ -48,6 +56,16 @@ test('non-super-admin roles receive 403 forbidden on all user management endpoin
         'email' => 'newuser@emptrack.test',
         'password' => 'SecretPass123!',
         'role' => RoleName::Employee->value,
+    ])
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
+
+    $this->getJson("/api/v1/users/{$target->id}")
+        ->assertForbidden()
+        ->assertJsonPath('error.code', 'FORBIDDEN');
+
+    $this->patchJson("/api/v1/users/{$target->id}", [
+        'name' => 'Forbidden Edit',
     ])
         ->assertForbidden()
         ->assertJsonPath('error.code', 'FORBIDDEN');
@@ -274,3 +292,167 @@ test('creating user enforces password complexity and max length of 128 character
     'missing number' => ['StrongPass!@#'],
     'exceeds max length' => ['Aa1!'.str_repeat('x', 125)],
 ]);
+
+test('super admin can view a single user with linked employee summary', function () {
+    $superAdmin = User::factory()->create();
+    $superAdmin->assignRole(RoleName::SuperAdmin->value);
+
+    $target = User::factory()->create(['name' => 'Dina Sari', 'email' => 'dina@emptrack.test']);
+    $target->assignRole(RoleName::Employee->value);
+
+    $employee = Employee::factory()->create([
+        'user_id' => $target->id,
+        'employee_number' => 'EMP-00420',
+        'full_name' => 'Dina Sari',
+    ]);
+
+    Sanctum::actingAs($superAdmin);
+
+    $this->getJson("/api/v1/users/{$target->id}")
+        ->assertOk()
+        ->assertJsonPath('data.id', $target->id)
+        ->assertJsonPath('data.employeeId', $employee->id)
+        ->assertJsonPath('data.employee.id', $employee->id)
+        ->assertJsonPath('data.employee.employeeNumber', 'EMP-00420')
+        ->assertJsonPath('data.employee.fullName', 'Dina Sari');
+
+    $this->getJson('/api/v1/users/999999')
+        ->assertNotFound()
+        ->assertJsonPath('error.code', 'NOT_FOUND');
+});
+
+test('super admin can update user profile, deactivate with token revocation, and protect last active super admin', function () {
+    $firstAdmin = User::factory()->create(['name' => 'First Admin', 'email' => 'first@emptrack.test']);
+    $firstAdmin->assignRole(RoleName::SuperAdmin->value);
+    $firstAdminToken = $firstAdmin->createToken('first-admin-session')->plainTextToken;
+
+    // Cannot deactivate the last active Super Admin.
+    $this->withToken($firstAdminToken)
+        ->patchJson("/api/v1/users/{$firstAdmin->id}", [
+            'isActive' => false,
+        ])
+        ->assertConflict()
+        ->assertJsonPath('error.code', 'CONFLICT');
+
+    expect($firstAdmin->fresh()?->is_active)->toBeTrue();
+
+    // Update name and email (with normalization and ignoring self for uniqueness).
+    $this->withToken($firstAdminToken)
+        ->patchJson("/api/v1/users/{$firstAdmin->id}", [
+            'name' => '  Updated Admin  ',
+            'email' => '  FIRST@EmpTrack.Test ',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.name', 'Updated Admin')
+        ->assertJsonPath('data.email', 'first@emptrack.test');
+
+    // Add a second active Super Admin, then deactivate a regular user with active token.
+    $secondAdmin = User::factory()->create();
+    $secondAdmin->assignRole(RoleName::SuperAdmin->value);
+    $secondAdminToken = $secondAdmin->createToken('second-admin-session')->plainTextToken;
+
+    $target = User::factory()->create(['email' => 'target@emptrack.test']);
+    $target->assignRole(RoleName::Manager->value);
+    $targetToken = $target->createToken('target-session')->plainTextToken;
+
+    // Duplicate email rejected.
+    $this->withToken($secondAdminToken)
+        ->patchJson("/api/v1/users/{$target->id}", [
+            'email' => 'first@emptrack.test',
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+        ->assertJsonStructure(['error' => ['details' => ['email']]]);
+
+    // Deactivating target revokes all of its tokens immediately.
+    $this->withToken($secondAdminToken)
+        ->patchJson("/api/v1/users/{$target->id}", [
+            'isActive' => false,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.isActive', false);
+
+    app('auth')->forgetGuards();
+
+    $this->withToken($targetToken)
+        ->getJson('/api/v1/auth/me')
+        ->assertUnauthorized()
+        ->assertJsonPath('error.code', 'UNAUTHENTICATED');
+
+    // Reactivating works cleanly.
+    $this->withToken($secondAdminToken)
+        ->patchJson("/api/v1/users/{$target->id}", [
+            'isActive' => true,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.isActive', true);
+
+    // Can now deactivate first admin since second active admin exists.
+    $this->withToken($secondAdminToken)
+        ->patchJson("/api/v1/users/{$firstAdmin->id}", [
+            'isActive' => false,
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.isActive', false);
+});
+
+test('super admin can link, swap, and unlink employees on user update', function () {
+    $superAdmin = User::factory()->create();
+    $superAdmin->assignRole(RoleName::SuperAdmin->value);
+
+    $target = User::factory()->create();
+    $target->assignRole(RoleName::Employee->value);
+
+    $otherUser = User::factory()->create();
+    $takenEmployee = Employee::factory()->create(['user_id' => $otherUser->id]);
+    $empA = Employee::factory()->create(['user_id' => null, 'employee_number' => 'EMP-00101', 'full_name' => 'Alpha Emp']);
+    $empB = Employee::factory()->create(['user_id' => null, 'employee_number' => 'EMP-00102', 'full_name' => 'Beta Emp']);
+
+    Sanctum::actingAs($superAdmin);
+
+    // Link empA.
+    $this->patchJson("/api/v1/users/{$target->id}", [
+        'employeeId' => $empA->id,
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.employeeId', $empA->id)
+        ->assertJsonPath('data.employee.employeeNumber', 'EMP-00101');
+
+    expect($empA->fresh()?->user_id)->toBe($target->id);
+
+    // Updating only name leaves employee link untouched.
+    $this->patchJson("/api/v1/users/{$target->id}", [
+        'name' => 'Renamed User',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.employeeId', $empA->id);
+
+    // Reject linking an employee owned by another user.
+    $this->patchJson("/api/v1/users/{$target->id}", [
+        'employeeId' => $takenEmployee->id,
+    ])
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+        ->assertJsonStructure(['error' => ['details' => ['employeeId']]]);
+
+    // Swap to empB (unlinks empA and links empB).
+    $this->patchJson("/api/v1/users/{$target->id}", [
+        'employeeId' => $empB->id,
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.employeeId', $empB->id)
+        ->assertJsonPath('data.employee.employeeNumber', 'EMP-00102');
+
+    expect($empA->fresh()?->user_id)->toBeNull()
+        ->and($empB->fresh()?->user_id)->toBe($target->id);
+
+    // Unlink explicitly with null.
+    $this->patchJson("/api/v1/users/{$target->id}", [
+        'employeeId' => null,
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.employeeId', null)
+        ->assertJsonPath('data.employee', null);
+
+    expect($empB->fresh()?->user_id)->toBeNull();
+});

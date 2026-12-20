@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\RoleName;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\StoreUserRequest;
+use App\Http\Requests\Users\UpdateUserRequest;
 use App\Http\Requests\Users\UpdateUserRoleRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
@@ -68,6 +69,19 @@ class UserController extends Controller
     }
 
     /**
+     * Display the specified user account with roles, permissions, and linked employee info.
+     */
+    public function show(User $user): UserResource
+    {
+        Gate::authorize('view', $user);
+
+        $user->load(['roles.permissions', 'permissions']);
+        $this->attachEmployeeIds(collect([$user]));
+
+        return new UserResource($user);
+    }
+
+    /**
      * Create a new user account, assign a role, and optionally link to an employee.
      */
     public function store(StoreUserRequest $request): JsonResponse
@@ -99,18 +113,112 @@ class UserController extends Controller
                         'employeeId' => ['The selected employee is unavailable or already linked.'],
                     ]);
                 }
-
-                $user->setAttribute('employee_id', $employeeId);
             }
 
             return $user;
         });
 
         $user->load(['roles.permissions', 'permissions']);
+        $this->attachEmployeeIds(collect([$user]));
 
         return (new UserResource($user))
             ->response()
             ->setStatusCode(201);
+    }
+
+    /**
+     * Update a user's profile, active status (revoking tokens on deactivate), and linked employee.
+     */
+    public function update(UpdateUserRequest $request, User $user): UserResource
+    {
+        Gate::authorize('update', $user);
+
+        $validated = $request->validated();
+        $hasEmployeeId = $request->exists('employeeId');
+        $rawEmployeeId = $hasEmployeeId ? ($validated['employeeId'] ?? null) : null;
+        $employeeId = $rawEmployeeId !== null ? (int) $rawEmployeeId : null;
+
+        $updatedUser = DB::transaction(function () use ($user, $validated, $hasEmployeeId, $employeeId): User {
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+            $attributes = [];
+            $deactivated = false;
+
+            if (array_key_exists('name', $validated)) {
+                $attributes['name'] = $validated['name'];
+            }
+
+            if (array_key_exists('email', $validated)) {
+                $attributes['email'] = $validated['email'];
+            }
+
+            if (array_key_exists('isActive', $validated)) {
+                $nextIsActive = (bool) $validated['isActive'];
+
+                if (! $nextIsActive && $lockedUser->is_active && $lockedUser->hasRole(RoleName::SuperAdmin->value)) {
+                    // Lock ordered rows (avoiding aggregate FOR UPDATE, which PostgreSQL rejects).
+                    $activeSuperAdminIds = User::role(RoleName::SuperAdmin->value)
+                        ->where('is_active', true)
+                        ->orderBy('users.id')
+                        ->lockForUpdate()
+                        ->pluck('users.id')
+                        ->all();
+
+                    if (count($activeSuperAdminIds) <= 1) {
+                        throw new HttpException(409, 'Cannot deactivate the last active Super Admin.');
+                    }
+                }
+
+                $attributes['is_active'] = $nextIsActive;
+                $deactivated = ! $nextIsActive;
+            }
+
+            if ($attributes !== []) {
+                $lockedUser->update($attributes);
+            }
+
+            if ($deactivated) {
+                $lockedUser->tokens()->delete();
+            }
+
+            if ($hasEmployeeId && Schema::hasTable('employees')) {
+                if ($employeeId === null) {
+                    DB::table('employees')
+                        ->where('user_id', $lockedUser->id)
+                        ->whereNull('deleted_at')
+                        ->update(['user_id' => null]);
+                } else {
+                    $targetEmployee = DB::table('employees')
+                        ->select(['id', 'user_id'])
+                        ->where('id', $employeeId)
+                        ->whereNull('deleted_at')
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($targetEmployee === null || ($targetEmployee->user_id !== null && (int) $targetEmployee->user_id !== $lockedUser->id)) {
+                        throw ValidationException::withMessages([
+                            'employeeId' => ['The selected employee is unavailable or already linked to another user.'],
+                        ]);
+                    }
+
+                    DB::table('employees')
+                        ->where('user_id', $lockedUser->id)
+                        ->where('id', '!=', $employeeId)
+                        ->whereNull('deleted_at')
+                        ->update(['user_id' => null]);
+
+                    DB::table('employees')
+                        ->where('id', $employeeId)
+                        ->update(['user_id' => $lockedUser->id]);
+                }
+            }
+
+            return $lockedUser;
+        });
+
+        $updatedUser->load(['roles.permissions', 'permissions']);
+        $this->attachEmployeeIds(collect([$updatedUser]));
+
+        return new UserResource($updatedUser);
     }
 
     /**
@@ -164,14 +272,28 @@ class UserController extends Controller
             return;
         }
 
-        $employeeIdsByUser = DB::table('employees')
+        $employeesByUser = DB::table('employees')
+            ->select(['id', 'user_id', 'employee_number', 'full_name'])
             ->whereIn('user_id', $users->pluck('id')->all())
             ->whereNull('deleted_at')
-            ->pluck('id', 'user_id');
+            ->get()
+            ->keyBy('user_id');
 
         foreach ($users as $user) {
-            $employeeId = $employeeIdsByUser->get($user->id);
-            $user->setAttribute('employee_id', $employeeId !== null ? (int) $employeeId : null);
+            $employee = $employeesByUser->get($user->id);
+
+            if ($employee !== null) {
+                $employeeId = (int) $employee->id;
+                $user->setAttribute('employee_id', $employeeId);
+                $user->setAttribute('employee_summary', [
+                    'id' => $employeeId,
+                    'employeeNumber' => (string) $employee->employee_number,
+                    'fullName' => (string) $employee->full_name,
+                ]);
+            } else {
+                $user->setAttribute('employee_id', null);
+                $user->setAttribute('employee_summary', null);
+            }
         }
     }
 }
