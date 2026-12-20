@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { formatDate, isValidCalendarDate } from "./date"
+import { formatDate, formatDateTime, isValidCalendarDate } from "./date"
 
 describe("formatDate", () => {
-  it("formats standard YYYY-MM-DD date to human-readable month day, year", () => {
-    expect(formatDate("2023-05-15")).toBe("May 15, 2023")
-    expect(formatDate("2017-01-18")).toBe("Jan 18, 2017")
+  it("formats standard YYYY-MM-DD date in default 'id' locale and explicit 'en' locale", () => {
+    expect(formatDate("2023-05-15")).toBe("15 Mei 2023")
+    expect(formatDate("2023-05-15", "id")).toBe("15 Mei 2023")
+    expect(formatDate("2023-05-15", "en")).toBe("May 15, 2023")
+    expect(formatDate("2017-01-18", "en")).toBe("Jan 18, 2017")
   })
 
   it("returns '-' when given empty or missing date string", () => {
@@ -14,6 +16,16 @@ describe("formatDate", () => {
   it("returns the original string when given an invalid date", () => {
     expect(formatDate("invalid-date-string")).toBe("invalid-date-string")
     expect(formatDate("not-a-date")).toBe("not-a-date")
+  })
+})
+
+describe("formatDateTime", () => {
+  it("formats ISO datetime using active locale and falls back cleanly", () => {
+    expect(formatDateTime(null)).toBe("-")
+    expect(formatDateTime("")).toBe("-")
+    expect(formatDateTime("invalid-datetime")).toBe("invalid-datetime")
+    expect(formatDateTime("2023-05-15T08:30:00Z", "id")).toContain("2023")
+    expect(formatDateTime("2023-05-15T08:30:00Z", "en")).toContain("May")
   })
 })
 
