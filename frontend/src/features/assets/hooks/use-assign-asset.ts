@@ -1,6 +1,7 @@
 "use client"
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { assignAsset, assetKeys } from "../api"
 import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
@@ -20,13 +21,15 @@ export interface UseAssignAssetOptions {
  */
 export function useAssignAsset(id: string, options?: UseAssignAssetOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("assets.assign")
+  const tForm = useTranslations("assets.form")
 
   return useMutation<Asset, Error, AssignAssetValues>({
     mutationFn: (values: AssignAssetValues) => assignAsset(id, values),
     onError: (error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal menugaskan aset", {
-          description: error.message || "Terjadi kesalahan sistem saat menugaskan aset.",
+        toast.error(t("errorTitle"), {
+          description: error.message || t("errorFallback"),
         })
       }
       options?.onError?.(error)
@@ -36,8 +39,8 @@ export function useAssignAsset(id: string, options?: UseAssignAssetOptions) {
       const recipientName = updatedAsset.assignedTo?.fullName
       toast.success(
         recipientName
-          ? `Aset "${updatedAsset.name}" berhasil ditugaskan kepada ${recipientName}`
-          : `Aset "${updatedAsset.name}" berhasil ditugaskan`,
+          ? tForm("assignSuccessRecipient", { name: updatedAsset.name, recipient: recipientName })
+          : t("successToast", { name: updatedAsset.name }),
       )
       options?.onSuccess?.(updatedAsset)
     },

@@ -1,9 +1,11 @@
 import * as React from "react"
 import type { Metadata } from "next"
+import { getLocale, getTranslations } from "next-intl/server"
 import { notFound, redirect } from "next/navigation"
 import { AssetDetailContainer } from "@/features/assets"
 import { getAssetByIdServer } from "@/features/assets/api/assets.server"
 import { AccessDeniedCard } from "@/components/shared/access-denied-card"
+import { resolveLocale } from "@/i18n/config"
 import { buildLoginUrl } from "@/lib/auth-cookie"
 import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
 
@@ -13,6 +15,10 @@ interface AssetDetailPageProps {
 
 export async function generateMetadata({ params }: AssetDetailPageProps): Promise<Metadata> {
   const { id } = await params
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "assets.detailMeta" })
+  const tStatus = await getTranslations({ locale, namespace: "assets.status" })
+
   let asset
   try {
     asset = await getAssetByIdServer(id)
@@ -27,8 +33,8 @@ export async function generateMetadata({ params }: AssetDetailPageProps): Promis
     }
     if (error instanceof ServerUpstreamError && error.status === 403) {
       return {
-        title: "Akses Ditolak",
-        description: "Anda tidak memiliki izin untuk melihat detail aset ini.",
+        title: t("forbiddenTitle"),
+        description: t("forbiddenDesc"),
         robots: {
           index: false,
           follow: false,
@@ -40,8 +46,8 @@ export async function generateMetadata({ params }: AssetDetailPageProps): Promis
 
   if (!asset) {
     return {
-      title: "Asset Not Found",
-      description: `Asset record with ID "${id}" could not be found.`,
+      title: t("notFoundTitle"),
+      description: t("notFoundDesc", { id }),
       robots: {
         index: false,
         follow: false,
@@ -50,7 +56,11 @@ export async function generateMetadata({ params }: AssetDetailPageProps): Promis
   }
 
   const title = `${asset.name} (${asset.assetTag})`
-  const description = `Spesifikasi lengkap, status ${asset.status}, dan riwayat penugasan untuk ${asset.name} (${asset.assetTag}) di modul inventaris EmpTrack.`
+  const description = t("description", {
+    status: tStatus(asset.status),
+    name: asset.name,
+    tag: asset.assetTag,
+  })
 
   return {
     title,
@@ -74,6 +84,9 @@ export async function generateMetadata({ params }: AssetDetailPageProps): Promis
 
 export default async function AssetDetailPage({ params }: AssetDetailPageProps) {
   const { id } = await params
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "assets" })
+
   let asset
   try {
     asset = await getAssetByIdServer(id)
@@ -90,10 +103,10 @@ export default async function AssetDetailPage({ params }: AssetDetailPageProps) 
       return (
         <AccessDeniedCard
           data-testid="asset-detail-forbidden"
-          title="Akses Detail Aset Ditolak"
-          description="Anda hanya memiliki izin untuk melihat detail aset yang ditugaskan kepada Anda."
+          title={t("detailAccessDeniedTitle")}
+          description={t("detailAccessDeniedDesc")}
           backHref="/assets"
-          backLabel="Kembali ke Aset Saya"
+          backLabel={t("detail.backToMyAssets")}
         />
       )
     }

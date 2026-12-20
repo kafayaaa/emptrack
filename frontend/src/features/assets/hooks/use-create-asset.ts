@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { createAsset, assetKeys } from "../api"
 import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
@@ -29,6 +30,8 @@ export interface UseCreateAssetOptions {
 export function useCreateAsset(options?: UseCreateAssetOptions) {
   const queryClient = useQueryClient()
   const router = useRouter()
+  const t = useTranslations("assets.form")
+  const tStatus = useTranslations("assets.status")
 
   return useMutation({
     mutationFn: (values: AssetFormValues) => createAsset(values),
@@ -61,10 +64,13 @@ export function useCreateAsset(options?: UseCreateAssetOptions) {
       ])
 
       // 4. Toast notifikasi sukses dengan action button
-      toast.success(`Aset "${newAsset.name}" berhasil ditambahkan`, {
-        description: `Tag: ${newAsset.assetTag} • Status: ${newAsset.status}`,
+      toast.success(t("createSuccess", { name: newAsset.name }), {
+        description: t("createSuccessDesc", {
+          tag: newAsset.assetTag,
+          status: tStatus(newAsset.status),
+        }),
         action: {
-          label: "Lihat Detail",
+          label: t("viewDetailAction"),
           onClick: () => router.push(`/assets/${newAsset.id}`),
         },
       })
@@ -78,8 +84,8 @@ export function useCreateAsset(options?: UseCreateAssetOptions) {
     },
     onError: (error: Error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal menambahkan aset baru", {
-          description: error.message || "Terjadi kesalahan sistem saat menyimpan aset.",
+        toast.error(t("createErrorTitle"), {
+          description: error.message || t("createErrorFallback"),
         })
       }
       options?.onError?.(error)

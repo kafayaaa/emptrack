@@ -1,10 +1,13 @@
+"use client"
+
 import * as React from "react"
 import Link from "next/link"
 import { Box, Calendar, Laptop, Monitor, Smartphone, User } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import { formatDate } from "@/lib/date"
+import { useFormatters } from "@/i18n"
 import { usePrefetchEmployee } from "@/features/employees/hooks"
 import { usePrefetchAsset } from "../hooks"
 import type { Asset, AssetCategory } from "../types"
@@ -36,6 +39,8 @@ function BaseAssetMobileCard({
   onSelectChange,
   canLinkEmployee = true,
 }: AssetMobileCardProps) {
+  const t = useTranslations("assets")
+  const { formatDate } = useFormatters()
   const { prefetchEmployee } = usePrefetchEmployee()
   const { prefetchAsset } = usePrefetchAsset()
 
@@ -58,7 +63,7 @@ function BaseAssetMobileCard({
               <Checkbox
                 checked={isSelected}
                 onCheckedChange={onSelectChange}
-                aria-label={`Pilih aset ${asset.name}`}
+                aria-label={t("mobile.selectAria", { name: asset.name })}
                 data-testid={`asset-mobile-checkbox-${asset.id}`}
               />
             </div>
@@ -123,7 +128,7 @@ function BaseAssetMobileCard({
                 <span className="font-medium text-foreground">{asset.assignedTo.fullName}</span>
               )
             ) : (
-              <span className="text-muted-foreground italic">Unassigned</span>
+              <span className="text-muted-foreground italic">{t("unassigned")}</span>
             )}
           </span>
         </div>

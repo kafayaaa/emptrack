@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { AlertTriangle, Loader2, Trash2 } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -22,36 +23,14 @@ import { useBulkDeleteAssets } from "../hooks/use-bulk-delete-assets"
 import { useControllableState } from "@/hooks/use-controllable-state"
 
 export interface AssetBulkDeleteDialogProps {
-  /**
-   * Daftar ID aset yang akan dihapus secara bulk.
-   */
   assetIds: string[]
-  /**
-   * Kustomisasi elemen tombol trigger pemanggil dialog bulk delete.
-   */
   trigger?: React.ReactNode
-  /**
-   * State controlled untuk membuka dialog konfirmasi.
-   */
   open?: boolean
-  /**
-   * Callback ketika state buka/tutup berubah.
-   */
   onOpenChange?: (open: boolean) => void
-  /**
-   * Callback ketika proses bulk delete selesai dan berhasil.
-   */
   onSuccess?: () => void
-  /**
-   * CSS class tambahan untuk dialog content.
-   */
   className?: string
 }
 
-/**
- * Komponen modal AlertDialog untuk konfirmasi penghapusan massal data aset (bulk delete)
- * dilengkapi dengan visual progress indicator (EMPTRACK-93).
- */
 export function AssetBulkDeleteDialog({
   assetIds,
   trigger,
@@ -60,6 +39,8 @@ export function AssetBulkDeleteDialog({
   onSuccess,
   className,
 }: AssetBulkDeleteDialogProps) {
+  const t = useTranslations("assets.bulk")
+  const tCommon = useTranslations("common")
   const [isOpen, setIsOpen] = useControllableState({
     value: controlledOpen,
     defaultValue: false,
@@ -74,11 +55,8 @@ export function AssetBulkDeleteDialog({
 
   const handleOpenChange = React.useCallback(
     (nextOpen: boolean) => {
-      // Cegah menutup modal saat proses delete sedang berjalan
       if (isPending) return
-
       setIsOpen(nextOpen)
-
       if (!nextOpen) {
         resetProgress()
       }
@@ -94,7 +72,7 @@ export function AssetBulkDeleteDialog({
         await mutateAsync(assetIds)
         setIsOpen(false)
       } catch {
-        // Rollback dan notifikasi kegagalan ditangani di hook useBulkDeleteAssets
+        // Error ditangani via toast oleh useBulkDeleteAssets
       }
     },
     [assetIds, isPending, mutateAsync, setIsOpen],
@@ -114,11 +92,13 @@ export function AssetBulkDeleteDialog({
               size="sm"
               disabled={count === 0}
               className="gap-2 text-xs"
-              aria-label={`Hapus ${count} aset terpilih`}
+              aria-label={`${t("button")} (${count})`}
               data-testid="open-bulk-delete-asset-dialog-button"
             >
               <Trash2 className="size-3.5" aria-hidden="true" />
-              <span>Hapus Terpilih ({count})</span>
+              <span>
+                {t("button")} ({count})
+              </span>
             </Button>
           )
         }
@@ -133,16 +113,10 @@ export function AssetBulkDeleteDialog({
             <AlertTriangle className="size-6" aria-hidden="true" />
           </AlertDialogMedia>
 
-          <AlertDialogTitle>Arsipkan {count} Aset Terpilih?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Apakah Anda yakin ingin mengarsipkan{" "}
-            <span className="font-semibold text-foreground">{count} data aset</span> yang telah
-            dipilih? Proses berjalan dalam satu transaksi atomik (soft-delete). Jika ada aset yang
-            masih ditugaskan, seluruh pengarsipan akan dibatalkan.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t("title", { count })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("description", { count })}</AlertDialogDescription>
         </AlertDialogHeader>
 
-        {/* Visual Progress Bar saat proses penghapusan berlangsung */}
         {isPending && (
           <div
             data-testid="bulk-delete-asset-progress-container"
@@ -151,7 +125,7 @@ export function AssetBulkDeleteDialog({
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5 font-medium text-foreground">
                 <Loader2 className="size-3.5 animate-spin text-primary" aria-hidden="true" />
-                Mengarsipkan aset...
+                {t("progress")}
               </span>
               <span className="font-mono text-[11px] font-semibold text-foreground">
                 {progress.current} / {progress.total} ({progress.percentage}%)
@@ -162,7 +136,7 @@ export function AssetBulkDeleteDialog({
         )}
 
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>Batal</AlertDialogCancel>
+          <AlertDialogCancel disabled={isPending}>{tCommon("cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={handleConfirmDelete}
@@ -171,7 +145,7 @@ export function AssetBulkDeleteDialog({
             data-testid="confirm-bulk-delete-asset-button"
           >
             {isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
-            {isPending ? "Memproses..." : `Arsipkan ${count} Aset`}
+            {isPending ? tCommon("processing") : tCommon("archive")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

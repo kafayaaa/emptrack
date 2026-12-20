@@ -1,4 +1,7 @@
+"use client"
+
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "cn"
 import type { AssetStatus } from "../types"
@@ -31,17 +34,16 @@ export interface AssetStatusBadgeProps {
 }
 
 function BaseAssetStatusBadge({ status, className }: AssetStatusBadgeProps) {
-  const config =
-    status in ASSET_STATUS_CONFIG
-      ? ASSET_STATUS_CONFIG[status as AssetStatus]
-      : {
-          label: status,
-          variant: "outline" as const,
-        }
+  const t = useTranslations("assets.status")
+  const isKnown = status in ASSET_STATUS_CONFIG
+  const variant = isKnown
+    ? ASSET_STATUS_CONFIG[status as AssetStatus].variant
+    : ("outline" as const)
+  const label = isKnown ? t(status as AssetStatus) : status
 
   return (
-    <Badge variant={config.variant} className={cn("capitalize", className)}>
-      {config.label}
+    <Badge variant={variant} className={cn("capitalize", className)}>
+      {label}
     </Badge>
   )
 }

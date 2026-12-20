@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Loader2, Trash2 } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -23,37 +24,14 @@ import type { Asset } from "../types"
 import { useControllableState } from "@/hooks/use-controllable-state"
 
 export interface AssetDeleteDialogProps {
-  /**
-   * Data identitas aset yang akan dihapus.
-   */
   asset: Pick<Asset, "id" | "name" | "assetTag">
-  /**
-   * Kustomisasi elemen tombol trigger pemanggil dialog delete.
-   */
   trigger?: React.ReactNode
-  /**
-   * State controlled untuk membuka dialog konfirmasi.
-   */
   open?: boolean
-  /**
-   * Callback ketika state buka/tutup berubah.
-   */
   onOpenChange?: (open: boolean) => void
-  /**
-   * Mengarahkan pengguna kembali ke daftar aset (/assets) setelah berhasil dihapus.
-   * Default: false (true saat digunakan di detail page).
-   */
   redirectToIndex?: boolean
-  /**
-   * CSS class tambahan untuk dialog content.
-   */
   className?: string
 }
 
-/**
- * Komponen modal AlertDialog untuk konfirmasi penghapusan satu data aset (EMPTRACK-93).
- * Mencegah penghapusan tidak disengaja, terintegrasi dengan useDeleteAsset dan Sonner toast.
- */
 export function AssetDeleteDialog({
   asset,
   trigger,
@@ -62,6 +40,8 @@ export function AssetDeleteDialog({
   redirectToIndex = false,
   className,
 }: AssetDeleteDialogProps) {
+  const t = useTranslations("assets.form")
+  const tCommon = useTranslations("common")
   const [isOpen, setIsOpen] = useControllableState({
     value: controlledOpen,
     defaultValue: false,
@@ -89,7 +69,7 @@ export function AssetDeleteDialog({
         await mutateAsync(asset.id)
         setIsOpen(false)
       } catch {
-        // Rollback dan notifikasi toast kegagalan ditangani di dalam hook useDeleteAsset
+        // Error ditangani via toast oleh useDeleteAsset
       }
     },
     [asset.id, isPending, mutateAsync, setIsOpen],
@@ -106,11 +86,11 @@ export function AssetDeleteDialog({
               variant="destructive"
               size="sm"
               className="gap-2 text-xs"
-              aria-label={`Hapus aset ${asset.name}`}
+              aria-label={`${t("deleteTrigger")} ${asset.name}`}
               data-testid={`open-delete-asset-dialog-button-${asset.id}`}
             >
               <Trash2 className="size-3.5" aria-hidden="true" />
-              <span>Hapus Data</span>
+              <span>{t("deleteTrigger")}</span>
             </Button>
           )
         }
@@ -125,18 +105,14 @@ export function AssetDeleteDialog({
             <Trash2 className="size-6" aria-hidden="true" />
           </AlertDialogMedia>
 
-          <AlertDialogTitle>Arsipkan Data Aset</AlertDialogTitle>
+          <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
-            Apakah Anda yakin ingin mengarsipkan data aset{" "}
-            <span className="font-semibold text-foreground">&quot;{asset.name}&quot;</span> (
-            <span className="font-mono font-medium text-foreground">{asset.assetTag}</span>)? Data
-            aset akan diarsipkan (soft-delete) dari daftar inventaris aktif. Aset yang sedang
-            ditugaskan harus dikembalikan terlebih dahulu sebelum diarsipkan.
+            {t("deleteDescription", { name: asset.name, tag: asset.assetTag })}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>Batal</AlertDialogCancel>
+          <AlertDialogCancel disabled={isPending}>{tCommon("cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={handleConfirmDelete}
@@ -145,7 +121,7 @@ export function AssetDeleteDialog({
             data-testid="confirm-delete-asset-button"
           >
             {isPending && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
-            {isPending ? "Mengarsipkan..." : "Arsipkan Aset"}
+            {isPending ? tCommon("archiving") : tCommon("archive")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

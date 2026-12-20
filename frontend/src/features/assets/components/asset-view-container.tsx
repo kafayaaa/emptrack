@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import dynamic from "next/dynamic"
+import { useTranslations } from "next-intl"
 import { useQueryState, parseAsString, parseAsInteger } from "nuqs"
 import { User, X } from "lucide-react"
 import type { RowSelectionState } from "@tanstack/react-table"
@@ -23,6 +24,9 @@ export interface AssetViewContainerProps {
 }
 
 export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContainerProps = {}) {
+  const tFilters = useTranslations("assets.filters")
+  const tBulk = useTranslations("assets.bulk")
+  const tCommon = useTranslations("common")
   const { hasPermission, isEmployeeSelfScoped } = useAuth()
   const canDeleteAssets = hasPermission(PERMISSIONS.assetsDelete)
 
@@ -163,10 +167,7 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
         >
           <div className="flex items-center gap-2">
             <User className="size-4 text-primary" />
-            <span>
-              Menampilkan aset yang ditugaskan ke Employee ID:{" "}
-              <span className="font-mono font-semibold">{assignedToId}</span>
-            </span>
+            <span>{tFilters("assignedToBanner", { id: assignedToId })}</span>
           </div>
           <Button
             variant="ghost"
@@ -176,7 +177,7 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
             data-testid="clear-assigned-to-filter-button"
           >
             <X className="size-3.5" />
-            <span>Hapus Filter</span>
+            <span>{tFilters("clearAssignedTo")}</span>
           </Button>
         </div>
       )}
@@ -198,7 +199,6 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
         />
       </React.Suspense>
 
-      {/* Floating Bulk Actions Bar (EMPTRACK-93) */}
       {canDeleteAssets && selectedCount > 0 && (
         <div
           data-slot="bulk-actions-bar"
@@ -208,7 +208,7 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
           <div className="flex items-center gap-2">
             <span className="flex size-2 animate-pulse rounded-full bg-primary" />
             <span className="text-xs font-semibold text-foreground sm:text-sm">
-              {selectedCount} aset dipilih
+              {tBulk("selectedCount", { count: selectedCount })}
             </span>
           </div>
           <div className="h-4 w-px bg-border" />
@@ -219,7 +219,7 @@ export function AssetViewContainer({ initialRowSelection = {} }: AssetViewContai
             onClick={() => setRowSelection({})}
             data-testid="cancel-asset-selection-button"
           >
-            Batal
+            {tCommon("cancel")}
           </Button>
           <Can permission={PERMISSIONS.assetsDelete}>
             <AssetBulkDeleteDialog

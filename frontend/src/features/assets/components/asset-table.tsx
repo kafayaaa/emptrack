@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Box, SearchX } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { DataTable, TableErrorBoundary } from "@/components/shared/data-table"
 import { useAssets, type UseAssetsOptions } from "../hooks"
 import {
@@ -12,59 +13,24 @@ import {
 } from "@/hooks"
 import type { ColumnVisibilityState, OnChangeFn, RowSelectionState } from "@tanstack/react-table"
 import { ASSET_SORT_FIELDS, type AssetSortField } from "../schema/asset.schema"
-import { getAssetColumns, getAssetColumnLabel } from "./columns"
+import { getAssetColumns, useAssetColumnLabel } from "./columns"
 import { AssetMobileCard } from "./asset-mobile-card"
 import type { Asset, AssetListInputQuery } from "../types"
 import { PERMISSIONS, useAuth } from "@/features/auth"
 
 export interface AssetTableProps {
-  /**
-   * Additional filter/sorting parameters (e.g. search, category, status).
-   */
   filters?: Omit<AssetListInputQuery, "page" | "pageSize">
-  /**
-   * Pagination options (e.g. defaultPageSize, syncToUrl).
-   */
   paginationOptions?: UseDataTablePaginationOptions
-  /**
-   * Sorting options (e.g. validFields, syncToUrl).
-   */
   sortingOptions?: UseDataTableSortingOptions<AssetSortField>
-  /**
-   * TanStack Query options passed to useAssets hook.
-   */
   queryOptions?: UseAssetsOptions
-  /**
-   * Page size options shown in the pagination dropdown.
-   */
   pageSizeOptions?: number[]
-  /**
-   * Column visibility state for controlled visibility.
-   */
   columnVisibility?: ColumnVisibilityState
-  /**
-   * Callback fired when column visibility changes.
-   */
   onColumnVisibilityChange?: OnChangeFn<ColumnVisibilityState>
-  /**
-   * Row selection state for controlled selection.
-   */
   rowSelection?: RowSelectionState
-  /**
-   * Callback fired when row selection changes.
-   */
   onRowSelectionChange?: OnChangeFn<RowSelectionState>
-  /**
-   * Whether to display the Column Visibility DropdownMenu above the table. Default: true.
-   */
   showColumnVisibility?: boolean
 }
 
-/**
- * Connected Asset Table (EMPTRACK-87) reusing the generic DataTable component from shared/.
- * Provides server-side pagination, sorting, row selection, column visibility,
- * responsive mobile cards, error boundary, and skeleton loading states.
- */
 function BaseAssetTable({
   filters,
   paginationOptions,
@@ -77,6 +43,9 @@ function BaseAssetTable({
   onRowSelectionChange,
   showColumnVisibility = true,
 }: AssetTableProps) {
+  const t = useTranslations("assets")
+  const tCommon = useTranslations("common")
+  const getColumnLabel = useAssetColumnLabel()
   const { user, hasPermission, isEmployeeSelfScoped } = useAuth()
   const canDeleteAssets = hasPermission(PERMISSIONS.assetsDelete)
 
@@ -152,12 +121,12 @@ function BaseAssetTable({
 
   return (
     <TableErrorBoundary
-      title="Gagal memuat data aset"
-      description="Terjadi kendala saat merender tabel data aset."
+      title={t("error.title")}
+      description={t("error.renderDescription")}
       onReset={handleRetry}
     >
       <DataTable
-        ariaLabel="Tabel Data Aset Inventaris"
+        ariaLabel={t("tableAria")}
         columns={columns}
         data={assets}
         rowCount={totalRows}
@@ -173,7 +142,7 @@ function BaseAssetTable({
         enableRowSelection={canDeleteAssets}
         getRowId={(row) => row.id}
         showColumnVisibility={showColumnVisibility}
-        getColumnLabel={getAssetColumnLabel}
+        getColumnLabel={getColumnLabel}
         pageSizeOptions={pageSizeOptions}
         isLoading={isLoading}
         isFetching={isFetching}
@@ -181,25 +150,25 @@ function BaseAssetTable({
         skeletonRowCount={pagination.pageSize}
         cellWidths={cellWidths}
         isError={isError}
-        errorTitle="Gagal memuat data aset"
-        errorDescription="Terjadi kendala saat mengambil data aset dari server."
+        errorTitle={t("error.title")}
+        errorDescription={t("error.fetchDescription")}
         errorMessage={error?.message}
-        retryLabel="Coba Lagi"
+        retryLabel={tCommon("retry")}
         onRetry={handleRetry}
         emptyIcon={hasActiveFilters ? SearchX : Box}
         emptyTitle={
           hasActiveFilters
-            ? "Tidak ada aset yang cocok"
+            ? t("empty.filteredTitle")
             : isEmployeeSelfScoped
-              ? "Belum ada aset yang ditugaskan"
-              : "Belum ada data aset"
+              ? t("empty.selfTitle")
+              : t("empty.defaultTitle")
         }
         emptyDescription={
           hasActiveFilters
-            ? "Belum ada data aset inventaris yang cocok dengan kriteria pencarian atau filter yang dipilih. Silakan sesuaikan kata kunci atau atur ulang filter Anda."
+            ? t("empty.filteredDescription")
             : isEmployeeSelfScoped
-              ? "Saat ini belum ada perangkat inventaris perusahaan yang ditugaskan kepada Anda."
-              : "Sistem belum memiliki catatan aset inventaris. Silakan daftarkan aset pertama untuk memulai pelacakan perangkat keras."
+              ? t("empty.selfDescription")
+              : t("empty.defaultDescription")
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         renderMobileCard={(asset: Asset, _index: number, row?: any) => (

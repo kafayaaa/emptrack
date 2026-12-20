@@ -1,6 +1,7 @@
 "use client"
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { updateAsset, assetKeys } from "../api"
 import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
@@ -29,6 +30,7 @@ export interface UseUpdateAssetOptions {
  */
 export function useUpdateAsset(id: string, options?: UseUpdateAssetOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("assets.form")
 
   return useMutation<Asset, Error, Partial<AssetFormValues>, UpdateAssetMutationContext>({
     mutationFn: (values: Partial<AssetFormValues>) => updateAsset(id, values),
@@ -91,8 +93,8 @@ export function useUpdateAsset(id: string, options?: UseUpdateAssetOptions) {
       }
 
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal memperbarui data aset", {
-          description: error.message || "Perubahan dibatalkan karena kesalahan sistem.",
+        toast.error(t("updateErrorTitle"), {
+          description: error.message || t("updateErrorFallback"),
         })
       }
 
@@ -100,7 +102,7 @@ export function useUpdateAsset(id: string, options?: UseUpdateAssetOptions) {
     },
     onSuccess: (updatedAsset) => {
       queryClient.setQueryData(assetKeys.detail(id), updatedAsset)
-      toast.success(`Data aset "${updatedAsset.name}" berhasil diperbarui`)
+      toast.success(t("updateSuccess", { name: updatedAsset.name }))
       options?.onSuccess?.(updatedAsset)
     },
     onSettled: (data, error) => {

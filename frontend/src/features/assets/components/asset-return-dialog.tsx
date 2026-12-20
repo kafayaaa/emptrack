@@ -3,6 +3,7 @@
 import * as React from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslations } from "next-intl"
 import { AlertCircle, Loader2, RotateCcw } from "lucide-react"
 import { cn } from "cn"
 import { toast } from "sonner"
@@ -28,7 +29,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth, PERMISSIONS } from "@/features/auth"
 import { useControllableState } from "@/hooks/use-controllable-state"
-import { formatDate } from "@/lib/date"
+import { useFormatters } from "@/i18n"
 import { applyServerValidationErrors } from "@/lib/form"
 import { useReturnAsset } from "../hooks/use-return-asset"
 import {
@@ -47,15 +48,15 @@ export interface AssetReturnFormProps {
   onCancel?: () => void
 }
 
-/**
- * Formulir pengembalian aset dengan ringkasan pemegang saat ini dan catatan kondisi (EMPTRACK-194).
- */
 export function AssetReturnForm({
   asset,
   isSubmitting = false,
   onSubmit,
   onCancel,
 }: AssetReturnFormProps) {
+  const t = useTranslations("assets.return")
+  const tCommon = useTranslations("common")
+  const { formatDate } = useFormatters()
   const [formError, setFormError] = React.useState<string | null>(null)
 
   const form = useForm<ReturnAssetInput, unknown, ReturnAssetValues>({
@@ -85,9 +86,9 @@ export function AssetReturnForm({
             ? mapping.unmappedMessages.join(" ")
             : err instanceof Error
               ? err.message
-              : "Terjadi kesalahan sistem saat mengembalikan aset."
+              : t("errorFallback")
         setFormError(description)
-        toast.error("Gagal Mengembalikan Aset", { description })
+        toast.error(t("errorTitle"), { description })
       }
     }
   }
@@ -117,17 +118,18 @@ export function AssetReturnForm({
           </p>
           {asset.assignedTo ? (
             <p className="mt-1 text-muted-foreground">
-              Saat ini dipegang oleh{" "}
-              <span className="font-medium text-foreground">{asset.assignedTo.fullName}</span> (
-              <span className="font-mono">{asset.assignedTo.employeeNumber}</span>
-              {" • "}
-              {asset.assignedTo.department})
-              {asset.assignedAt ? ` sejak ${formatDate(asset.assignedAt)}` : ""}.
+              {t("currentlyHeldBy", {
+                name: asset.assignedTo.fullName,
+                employeeNumber: asset.assignedTo.employeeNumber,
+                department: asset.assignedTo.department,
+              })}
+              {asset.assignedAt
+                ? ` ${t("currentlyHeldSince", { date: formatDate(asset.assignedAt) })}`
+                : ""}
+              .
             </p>
           ) : (
-            <p className="mt-1 text-muted-foreground">
-              Aset akan dikembalikan ke status tersedia di pool inventaris.
-            </p>
+            <p className="mt-1 text-muted-foreground">{t("returnToPool")}</p>
           )}
         </div>
 
@@ -137,12 +139,12 @@ export function AssetReturnForm({
           render={({ field }) => (
             <FormItem>
               <div className="flex items-center justify-between">
-                <FormLabel>Kondisi &amp; Catatan Pengembalian (Opsional)</FormLabel>
+                <FormLabel>{t("notesLabel")}</FormLabel>
                 <span className="text-[11px] text-muted-foreground">{watchedNotes.length}/500</span>
               </div>
               <FormControl>
                 <Textarea
-                  placeholder="misal: Kondisi fisik baik, charger lengkap, tidak ada kerusakan."
+                  placeholder={t("notesPlaceholder")}
                   disabled={isSubmitting}
                   value={field.value ?? ""}
                   onChange={(event) => field.onChange(event.target.value)}
@@ -151,10 +153,7 @@ export function AssetReturnForm({
                   data-testid="return-notes-input"
                 />
               </FormControl>
-              <FormDescription>
-                Catatan ini disimpan permanen pada riwayat pengembalian tanpa mengubah snapshot
-                penugasan awal.
-              </FormDescription>
+              <FormDescription>{t("notesHelper")}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -163,7 +162,7 @@ export function AssetReturnForm({
         <div className="flex items-center justify-end gap-2 border-t pt-4">
           {onCancel && (
             <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
-              Batal
+              {tCommon("cancel")}
             </Button>
           )}
           <Button
@@ -178,7 +177,7 @@ export function AssetReturnForm({
             ) : (
               <RotateCcw className="size-4" aria-hidden="true" />
             )}
-            <span>{isSubmitting ? "Mengembalikan..." : "Konfirmasi Pengembalian"}</span>
+            <span>{isSubmitting ? t("submitting") : t("submit")}</span>
           </Button>
         </div>
       </form>
@@ -194,10 +193,6 @@ export interface AssetReturnDialogProps {
   className?: string
 }
 
-/**
- * Dialog transaksional untuk mengembalikan aset yang sedang ditugaskan
- * melalui POST /api/assets/[id]/return (EMPTRACK-194).
- */
 export function AssetReturnDialog({
   asset,
   trigger,
@@ -205,6 +200,7 @@ export function AssetReturnDialog({
   onOpenChange: setControlledOpen,
   className,
 }: AssetReturnDialogProps) {
+  const t = useTranslations("assets.return")
   const { hasPermission } = useAuth()
   const canReturn = hasPermission(PERMISSIONS.assetsReturn)
 
@@ -253,7 +249,7 @@ export function AssetReturnDialog({
               data-testid="asset-return-button"
             >
               <RotateCcw className="size-3.5" aria-hidden="true" />
-              <span>Kembalikan Aset</span>
+              <span>{t("trigger")}</span>
             </Button>
           }
         />
@@ -265,11 +261,9 @@ export function AssetReturnDialog({
         className={cn("max-h-[90vh] overflow-y-auto sm:max-w-lg", className)}
       >
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Kembalikan Aset</DialogTitle>
+          <DialogTitle className="text-lg font-semibold">{t("title")}</DialogTitle>
           <DialogDescription>
-            Kembalikan <span className="font-medium text-foreground">{asset.name}</span> (
-            <span className="font-mono text-foreground">{asset.assetTag}</span>) ke inventaris
-            tersedia.
+            {t("description", { name: asset.name, tag: asset.assetTag })}
           </DialogDescription>
         </DialogHeader>
 
