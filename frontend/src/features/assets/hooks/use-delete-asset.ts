@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { deleteAsset, assetKeys } from "../api"
 import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
@@ -41,6 +42,7 @@ export interface UseDeleteAssetOptions {
 export function useDeleteAsset(options?: UseDeleteAssetOptions) {
   const queryClient = useQueryClient()
   const router = useRouter()
+  const t = useTranslations("assets.form")
 
   return useMutation<void, Error, string, DeleteAssetMutationContext>({
     mutationFn: (id: string) => deleteAsset(id),
@@ -75,11 +77,11 @@ export function useDeleteAsset(options?: UseDeleteAssetOptions) {
       // Rollback cache lists
       rollbackAssetLists(queryClient, context)
 
-      toast.error("Gagal Menghapus Aset", {
+      toast.error(t("deleteErrorTitle"), {
         description:
           error instanceof Error
-            ? `${error.message}. Tindakan dibatalkan dan data dipulihkan.`
-            : "Terjadi kesalahan pada sistem saat menghapus aset. Data dipulihkan.",
+            ? t("deleteRollbackError", { message: error.message })
+            : t("deleteRollbackFallback"),
       })
 
       options?.onError?.(error instanceof Error ? error : new Error(String(error)), id, context)
@@ -87,9 +89,10 @@ export function useDeleteAsset(options?: UseDeleteAssetOptions) {
     onSuccess: (_data, id, context) => {
       queryClient.removeQueries({ queryKey: assetKeys.detail(id) })
 
-      const nameText = options?.assetName ? `"${options.assetName}" ` : ""
-      toast.success("Aset Berhasil Dihapus", {
-        description: `Data aset ${nameText}telah berhasil dihapus dari sistem inventaris.`.trim(),
+      toast.success(t("deleteSuccessTitle"), {
+        description: options?.assetName
+          ? t("deleteSuccessDescNamed", { name: options.assetName })
+          : t("deleteSuccessDesc"),
       })
 
       if (options?.redirectToIndex) {

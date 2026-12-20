@@ -1,9 +1,11 @@
 import * as React from "react"
 import type { Metadata } from "next"
+import { getLocale, getTranslations } from "next-intl/server"
 import { notFound, redirect } from "next/navigation"
 import { AccessDeniedCard } from "@/components/shared/access-denied-card"
 import { ApprovalDetailContainer } from "@/features/approvals"
 import { getApprovalByIdServer } from "@/features/approvals/api/approvals.server"
+import { resolveLocale } from "@/i18n/config"
 import { buildLoginUrl } from "@/lib/auth-cookie"
 import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
 
@@ -13,9 +15,12 @@ interface ApprovalDetailPageProps {
 
 export async function generateMetadata({ params }: ApprovalDetailPageProps): Promise<Metadata> {
   const { id } = await params
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "approvals.meta" })
+
   return {
-    title: `Approval #${id}`,
-    description: `Detail pengajuan approval #${id}, snapshot payload, dan timeline persetujuan.`,
+    title: t("detailTitle", { id }),
+    description: t("detailDescription", { id }),
     robots: {
       index: false,
       follow: false,
@@ -25,6 +30,9 @@ export async function generateMetadata({ params }: ApprovalDetailPageProps): Pro
 
 export default async function ApprovalDetailPage({ params }: ApprovalDetailPageProps) {
   const { id } = await params
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "approvals" })
+
   let approval
   try {
     approval = await getApprovalByIdServer(id)
@@ -41,10 +49,10 @@ export default async function ApprovalDetailPage({ params }: ApprovalDetailPageP
       return (
         <AccessDeniedCard
           data-testid="approval-detail-forbidden"
-          title="Akses Detail Approval Ditolak"
-          description="Anda tidak memiliki izin untuk melihat pengajuan approval ini."
+          title={t("detailAccessDeniedTitle")}
+          description={t("detailAccessDeniedDesc")}
           backHref="/approvals"
-          backLabel="Kembali ke Approvals"
+          backLabel={t("detail.back")}
         />
       )
     }

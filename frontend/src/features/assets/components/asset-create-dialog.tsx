@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Plus } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -20,34 +21,19 @@ import type { AssetFormValues } from "../schema/asset-form.schema"
 import { useControllableState } from "@/hooks/use-controllable-state"
 
 export interface AssetCreateDialogProps {
-  /**
-   * Kustomisasi elemen tombol trigger pemanggil dialog.
-   */
   trigger?: React.ReactNode
-  /**
-   * State controlled untuk membuka dialog.
-   */
   open?: boolean
-  /**
-   * Callback ketika state buka/tutup berubah.
-   */
   onOpenChange?: (open: boolean) => void
-  /**
-   * CSS class tambahan untuk dialog content.
-   */
   className?: string
 }
 
-/**
- * Komponen modal Dialog untuk membuat aset baru (EMPTRACK-91).
- * Terintegrasi langsung dengan hook useCreateAsset (POST /api/assets).
- */
 export function AssetCreateDialog({
   trigger,
   open: controlledOpen,
   onOpenChange: setControlledOpen,
   className,
 }: AssetCreateDialogProps) {
+  const t = useTranslations("assets.form")
   const [isOpen, setIsOpen] = useControllableState({
     value: controlledOpen,
     defaultValue: false,
@@ -84,7 +70,7 @@ export function AssetCreateDialog({
           ) : (
             <Button size="sm" className="gap-2" data-testid="open-create-asset-dialog-button">
               <Plus className="size-4" aria-hidden="true" />
-              <span>Tambah Aset</span>
+              <span>{t("createTrigger")}</span>
             </Button>
           )
         }
@@ -96,10 +82,8 @@ export function AssetCreateDialog({
         className={cn("max-h-[90vh] overflow-y-auto sm:max-w-2xl", className)}
       >
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Tambah Aset Baru</DialogTitle>
-          <DialogDescription>
-            Masukkan spesifikasi lengkap, nomor seri, status operasional, dan nilai perolehan aset.
-          </DialogDescription>
+          <DialogTitle className="text-lg font-semibold">{t("createTitle")}</DialogTitle>
+          <DialogDescription>{t("createDescription")}</DialogDescription>
         </DialogHeader>
 
         <div className="pt-2">

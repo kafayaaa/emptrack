@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { EmployeeCreateDialog } from "./employee-create-dialog"
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
@@ -15,14 +15,14 @@ vi.mock("../hooks/use-create-employee", () => ({
 
 describe("EmployeeCreateDialog component", () => {
   it("renders default trigger button with Tambah Karyawan label", () => {
-    const html = renderToStaticMarkup(<EmployeeCreateDialog />)
+    const html = renderWithIntl(<EmployeeCreateDialog />)
 
     expect(html).toContain("Tambah Karyawan")
     expect(html).toContain('data-slot="dialog-trigger"')
   })
 
   it("renders custom trigger element when provided", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <EmployeeCreateDialog
         trigger={
           <button type="button" className="custom-trigger">
@@ -38,7 +38,7 @@ describe("EmployeeCreateDialog component", () => {
 
   it("renders dialog header and embedded form components correctly", () => {
     const queryClient = new QueryClient()
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <QueryClientProvider client={queryClient}>
         <Dialog>
           <DialogHeader>

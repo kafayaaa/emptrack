@@ -1,22 +1,33 @@
 import type { Metadata } from "next"
+import { getLocale, getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 import { AccessDeniedCard } from "@/components/shared/access-denied-card"
 import { PERMISSIONS, hasPermission } from "@/features/auth"
 import { getCurrentUserServer } from "@/features/auth/api/auth.server"
 import { UsersManager } from "@/features/users"
+import { resolveLocale } from "@/i18n/config"
 import { buildLoginUrl } from "@/lib/auth-cookie"
 import { ServerAuthError } from "@/lib/auth-server"
 
-export const metadata: Metadata = {
-  title: "Users",
-  description: "Manajemen akun pengguna, role RBAC, dan tautan karyawan EmpTrack.",
-  robots: {
-    index: false,
-    follow: false,
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "users" })
+
+  return {
+    title: t("metaTitle"),
+    description: t("metaDesc"),
+    robots: {
+      index: false,
+      follow: false,
+    },
+  }
 }
 
 export default async function UsersPage() {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "users" })
+  const tCommon = await getTranslations({ locale, namespace: "common" })
+
   let user
   try {
     user = await getCurrentUserServer()
@@ -31,10 +42,10 @@ export default async function UsersPage() {
     return (
       <AccessDeniedCard
         data-testid="users-forbidden"
-        title="Akses Manajemen Pengguna Ditolak"
-        description="Halaman manajemen pengguna hanya dapat diakses oleh Super Admin dengan izin users.view."
+        title={t("accessDeniedTitle")}
+        description={t("accessDeniedDesc")}
         backHref="/dashboard"
-        backLabel="Kembali ke Dashboard"
+        backLabel={tCommon("backToDashboard")}
       />
     )
   }

@@ -1,22 +1,32 @@
 import type { Metadata } from "next"
+import { getLocale, getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 import { AccessDeniedCard } from "@/components/shared/access-denied-card"
 import { ApprovalChainsManager } from "@/features/approvals"
 import { PERMISSIONS, hasPermission } from "@/features/auth"
 import { getCurrentUserServer } from "@/features/auth/api/auth.server"
+import { resolveLocale } from "@/i18n/config"
 import { buildLoginUrl } from "@/lib/auth-cookie"
 import { ServerAuthError } from "@/lib/auth-server"
 
-export const metadata: Metadata = {
-  title: "Approval Chains",
-  description: "Konfigurasi urutan dan otorisasi langkah rantai approval per tipe pengajuan.",
-  robots: {
-    index: false,
-    follow: false,
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "approvals.meta" })
+
+  return {
+    title: t("chainsTitle"),
+    description: t("chainsDescription"),
+    robots: {
+      index: false,
+      follow: false,
+    },
+  }
 }
 
 export default async function ApprovalChainsPage() {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "approvals" })
+
   let user
   try {
     user = await getCurrentUserServer()
@@ -31,10 +41,10 @@ export default async function ApprovalChainsPage() {
     return (
       <AccessDeniedCard
         data-testid="approval-chains-forbidden"
-        title="Akses Approval Chains Ditolak"
-        description="Halaman konfigurasi rantai approval hanya dapat diakses oleh role dengan izin approvals.manage."
+        title={t("chainsAccessDeniedTitle")}
+        description={t("chainsAccessDeniedDesc")}
         backHref="/approvals"
-        backLabel="Kembali ke Approvals"
+        backLabel={t("detail.back")}
       />
     )
   }

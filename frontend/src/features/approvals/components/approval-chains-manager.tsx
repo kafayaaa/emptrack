@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import {
   AlertCircle,
   ArrowDown,
@@ -58,9 +59,7 @@ import {
 } from "../hooks"
 import {
   APPROVAL_REQUEST_TYPES,
-  APPROVAL_REQUEST_TYPE_LABELS,
   APPROVAL_ROLE_OPTIONS,
-  POSITION_LEVEL_LABELS,
   approvalChainFormSchema,
 } from "../schema/approval.schema"
 import type { ApprovalChain, ApprovalRequestType } from "../types"
@@ -81,13 +80,24 @@ function extractFieldErrors(error: unknown): Record<string, string> {
 }
 
 export function ApprovalChainsManager() {
+  const t = useTranslations("approvals.chains")
+  const tTypes = useTranslations("approvals.types")
+  const tLevels = useTranslations("common.levels")
+  const tCommon = useTranslations("common")
+
+  const getLevelLabel = (level: number) => {
+    if (level === 1 || level === 2 || level === 3 || level === 4) {
+      return tLevels(String(level) as "1" | "2" | "3" | "4")
+    }
+    return tLevels("minFallback", { level })
+  }
+
   const [selectedType, setSelectedType] = React.useState<ApprovalRequestType>("asset_assignment")
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [editingChain, setEditingChain] = React.useState<ApprovalChain | null>(null)
   const [deletingChain, setDeletingChain] = React.useState<ApprovalChain | null>(null)
   const [draggedId, setDraggedId] = React.useState<string | null>(null)
 
-  // Form state
   const [name, setName] = React.useState("")
   const [requiredRole, setRequiredRole] = React.useState<string>(NONE_OPTION)
   const [requiredPositionLevel, setRequiredPositionLevel] = React.useState<string>(NONE_OPTION)
@@ -186,10 +196,9 @@ export function ApprovalChainsManager() {
     } catch (err) {
       const serverErrs = extractFieldErrors(err)
       if (Object.keys(serverErrs).length > 0) setFieldErrors(serverErrs)
-      const message =
-        err instanceof Error ? err.message : "Gagal menyimpan konfigurasi rantai approval."
+      const message = err instanceof Error ? err.message : t("saveErrorFallback")
       setFormError(message)
-      toast.error("Gagal Menyimpan Langkah", { description: message })
+      toast.error(t("saveErrorTitle"), { description: message })
     }
   }
 
@@ -244,7 +253,7 @@ export function ApprovalChainsManager() {
 
   return (
     <div className="flex flex-col gap-5" data-testid="approval-chains-manager">
-      <nav aria-label="Back navigation">
+      <nav aria-label={tCommon("backNav")}>
         <Link href="/approvals">
           <Button
             variant="ghost"
@@ -252,17 +261,15 @@ export function ApprovalChainsManager() {
             className="gap-2 text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>Kembali ke Approvals</span>
+            <span>{t("back")}</span>
           </Button>
         </Link>
       </nav>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Approval Chains</h1>
-          <p className="text-sm text-muted-foreground">
-            Atur urutan, peran, dan level posisi yang harus menyetujui setiap jenis pengajuan.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -274,7 +281,7 @@ export function ApprovalChainsManager() {
             className="gap-1.5"
           >
             <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
+            <span>{tCommon("refresh")}</span>
           </Button>
           <Button
             size="sm"
@@ -283,12 +290,11 @@ export function ApprovalChainsManager() {
             data-testid="add-chain-step-button"
           >
             <Plus className="size-4" aria-hidden="true" />
-            <span>Tambah Langkah</span>
+            <span>{t("addStep")}</span>
           </Button>
         </div>
       </div>
 
-      {/* Request Type Selector Tabs */}
       <Tabs
         value={selectedType}
         onValueChange={(value) => {
@@ -303,22 +309,18 @@ export function ApprovalChainsManager() {
               className="px-3 py-1.5 text-xs sm:text-sm"
               data-testid={`chain-type-tab-${type}`}
             >
-              {APPROVAL_REQUEST_TYPE_LABELS[type]}
+              {tTypes(type)}
             </TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
 
-      {/* Ordered Steps List */}
       <Card className="p-4 shadow-2xs sm:p-5">
         <CardHeader className="border-b border-border/60 p-0 pb-3">
           <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-            Rantai Persetujuan: {APPROVAL_REQUEST_TYPE_LABELS[selectedType]}
+            {t("cardTitle", { type: tTypes(selectedType) })}
           </CardTitle>
-          <CardDescription className="text-xs">
-            Seret kartu atau gunakan tombol Naik/Turun untuk mengubah urutan langkah approval secara
-            atomik.
-          </CardDescription>
+          <CardDescription className="text-xs">{t("cardDesc")}</CardDescription>
         </CardHeader>
 
         <CardContent className="p-0 pt-4">
@@ -330,11 +332,9 @@ export function ApprovalChainsManager() {
             </div>
           ) : isError ? (
             <div role="alert" className="flex flex-col items-center gap-3 p-8 text-center">
-              <p className="text-sm text-destructive">
-                {error?.message || "Gagal memuat rantai approval."}
-              </p>
+              <p className="text-sm text-destructive">{error?.message || t("loadError")}</p>
               <Button variant="outline" size="sm" onClick={() => void refetch()}>
-                Coba Lagi
+                {tCommon("retry")}
               </Button>
             </div>
           ) : steps.length === 0 ? (
@@ -343,14 +343,12 @@ export function ApprovalChainsManager() {
               className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border p-10 text-center"
             >
               <p className="text-sm font-medium text-foreground">
-                Belum ada langkah approval untuk {APPROVAL_REQUEST_TYPE_LABELS[selectedType]}
+                {t("emptyTitle", { type: tTypes(selectedType) })}
               </p>
-              <p className="max-w-md text-xs text-muted-foreground">
-                Tambahkan minimal satu langkah aktif agar user dapat mengajukan permintaan tipe ini.
-              </p>
+              <p className="max-w-md text-xs text-muted-foreground">{t("emptyDesc")}</p>
               <Button size="sm" onClick={openCreateDialog} className="mt-2 gap-1.5">
                 <Plus className="size-4" />
-                <span>Tambah Langkah Pertama</span>
+                <span>{t("addFirstStep")}</span>
               </Button>
             </div>
           ) : (
@@ -389,17 +387,16 @@ export function ApprovalChainsManager() {
                           variant={step.isActive ? "default" : "secondary"}
                           className="text-[10px]"
                         >
-                          {step.isActive ? "Aktif" : "Nonaktif"}
+                          {step.isActive ? tCommon("active") : tCommon("inactive")}
                         </Badge>
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        {step.requiredRole && <span>Role: {step.requiredRole}</span>}
+                        {step.requiredRole && (
+                          <span>{t("rolePrefix", { role: step.requiredRole })}</span>
+                        )}
                         {step.requiredRole && step.requiredPositionLevel != null && <span>•</span>}
                         {step.requiredPositionLevel != null && (
-                          <span>
-                            {POSITION_LEVEL_LABELS[step.requiredPositionLevel] ??
-                              `Level >= ${step.requiredPositionLevel}`}
-                          </span>
+                          <span>{getLevelLabel(step.requiredPositionLevel)}</span>
                         )}
                       </div>
                     </div>
@@ -412,7 +409,7 @@ export function ApprovalChainsManager() {
                       size="icon-xs"
                       disabled={index === 0 || isMutating}
                       onClick={() => void handleMove(index, -1)}
-                      aria-label={`Pindahkan ${step.name} ke atas`}
+                      aria-label={t("moveUpAria", { name: step.name })}
                       data-testid={`chain-move-up-${step.id}`}
                     >
                       <ArrowUp className="size-3.5" aria-hidden="true" />
@@ -423,7 +420,7 @@ export function ApprovalChainsManager() {
                       size="icon-xs"
                       disabled={index === steps.length - 1 || isMutating}
                       onClick={() => void handleMove(index, 1)}
-                      aria-label={`Pindahkan ${step.name} ke bawah`}
+                      aria-label={t("moveDownAria", { name: step.name })}
                       data-testid={`chain-move-down-${step.id}`}
                     >
                       <ArrowDown className="size-3.5" aria-hidden="true" />
@@ -436,7 +433,7 @@ export function ApprovalChainsManager() {
                       onClick={() => void handleToggleActive(step)}
                       data-testid={`chain-toggle-active-${step.id}`}
                     >
-                      {step.isActive ? "Nonaktifkan" : "Aktifkan"}
+                      {step.isActive ? t("deactivate") : t("activate")}
                     </Button>
                     <Button
                       type="button"
@@ -444,7 +441,7 @@ export function ApprovalChainsManager() {
                       size="icon-xs"
                       disabled={isMutating}
                       onClick={() => openEditDialog(step)}
-                      aria-label={`Edit ${step.name}`}
+                      aria-label={t("editAria", { name: step.name })}
                       data-testid={`chain-edit-${step.id}`}
                     >
                       <Pencil className="size-3.5" aria-hidden="true" />
@@ -455,7 +452,7 @@ export function ApprovalChainsManager() {
                       size="icon-xs"
                       disabled={isMutating}
                       onClick={() => setDeletingChain(step)}
-                      aria-label={`Hapus ${step.name}`}
+                      aria-label={t("deleteAria", { name: step.name })}
                       className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                       data-testid={`chain-delete-${step.id}`}
                     >
@@ -469,7 +466,6 @@ export function ApprovalChainsManager() {
         </CardContent>
       </Card>
 
-      {/* Create / Edit Dialog */}
       <Dialog
         open={dialogOpen}
         onOpenChange={(next) => !isCreating && !isUpdating && setDialogOpen(next)}
@@ -477,12 +473,9 @@ export function ApprovalChainsManager() {
         <DialogContent className="sm:max-w-md" data-testid="chain-step-dialog">
           <DialogHeader>
             <DialogTitle>
-              {editingChain ? "Edit Langkah Approval" : "Tambah Langkah Approval"}
+              {editingChain ? t("dialogEditTitle") : t("dialogCreateTitle")}
             </DialogTitle>
-            <DialogDescription>
-              Konfigurasi untuk <strong>{APPROVAL_REQUEST_TYPE_LABELS[selectedType]}</strong>. Pilih
-              minimal Required Role atau Required Position Level.
-            </DialogDescription>
+            <DialogDescription>{t("dialogDesc", { type: tTypes(selectedType) })}</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSave} className="space-y-4 pt-1" noValidate>
@@ -498,11 +491,11 @@ export function ApprovalChainsManager() {
 
             <div className="space-y-1.5">
               <Label htmlFor="chain-name-input">
-                Nama Langkah <span className="text-destructive">*</span>
+                {t("stepNameLabel")} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="chain-name-input"
-                placeholder="misal: Manager Approval"
+                placeholder={t("stepNamePlaceholder")}
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value)
@@ -515,7 +508,7 @@ export function ApprovalChainsManager() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="chain-role-select">Required Role</Label>
+              <Label htmlFor="chain-role-select">{t("requiredRoleLabel")}</Label>
               <Select
                 value={requiredRole}
                 onValueChange={(value) => {
@@ -531,11 +524,11 @@ export function ApprovalChainsManager() {
                   data-testid="chain-role-select"
                 >
                   <SelectValue>
-                    {requiredRole === NONE_OPTION ? "Tidak ditentukan" : requiredRole}
+                    {requiredRole === NONE_OPTION ? t("notSpecified") : requiredRole}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE_OPTION}>Tidak ditentukan</SelectItem>
+                  <SelectItem value={NONE_OPTION}>{t("notSpecified")}</SelectItem>
                   {APPROVAL_ROLE_OPTIONS.map((role) => (
                     <SelectItem key={role} value={role}>
                       {role}
@@ -549,7 +542,7 @@ export function ApprovalChainsManager() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="chain-level-select">Required Position Level</Label>
+              <Label htmlFor="chain-level-select">{t("requiredLevelLabel")}</Label>
               <Select
                 value={requiredPositionLevel}
                 onValueChange={(value) => {
@@ -566,16 +559,15 @@ export function ApprovalChainsManager() {
                 >
                   <SelectValue>
                     {requiredPositionLevel === NONE_OPTION
-                      ? "Tidak ditentukan"
-                      : (POSITION_LEVEL_LABELS[Number(requiredPositionLevel)] ??
-                        `Level ${requiredPositionLevel}`)}
+                      ? t("notSpecified")
+                      : getLevelLabel(Number(requiredPositionLevel))}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE_OPTION}>Tidak ditentukan</SelectItem>
+                  <SelectItem value={NONE_OPTION}>{t("notSpecified")}</SelectItem>
                   {[1, 2, 3, 4].map((level) => (
                     <SelectItem key={level} value={String(level)}>
-                      {POSITION_LEVEL_LABELS[level]}
+                      {getLevelLabel(level)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -586,13 +578,13 @@ export function ApprovalChainsManager() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="chain-step-order-input">Urutan Langkah (Opsional)</Label>
+              <Label htmlFor="chain-step-order-input">{t("stepOrderLabel")}</Label>
               <Input
                 id="chain-step-order-input"
                 type="number"
                 min={1}
                 max={50}
-                placeholder="Kosongkan untuk menambah di akhir"
+                placeholder={t("stepOrderPlaceholder")}
                 value={stepOrder}
                 onChange={(e) => setStepOrder(e.target.value)}
                 disabled={isCreating || isUpdating}
@@ -609,7 +601,7 @@ export function ApprovalChainsManager() {
                 disabled={isCreating || isUpdating}
                 data-testid="chain-active-checkbox"
               />
-              <span>Langkah aktif untuk pengajuan baru</span>
+              <span>{t("activeCheckbox")}</span>
             </label>
 
             <div className="flex justify-end gap-2 border-t pt-4">
@@ -619,7 +611,7 @@ export function ApprovalChainsManager() {
                 onClick={() => setDialogOpen(false)}
                 disabled={isCreating || isUpdating}
               >
-                Batal
+                {tCommon("cancel")}
               </Button>
               <Button
                 type="submit"
@@ -628,14 +620,13 @@ export function ApprovalChainsManager() {
                 data-testid="save-chain-step-button"
               >
                 {(isCreating || isUpdating) && <Loader2 className="size-4 animate-spin" />}
-                <span>{editingChain ? "Simpan Perubahan" : "Tambah Langkah"}</span>
+                <span>{editingChain ? tCommon("saveChanges") : t("addStep")}</span>
               </Button>
             </div>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation */}
       <AlertDialog
         open={Boolean(deletingChain)}
         onOpenChange={(open) => {
@@ -644,14 +635,13 @@ export function ApprovalChainsManager() {
       >
         <AlertDialogContent data-testid="delete-chain-step-dialog">
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus Langkah Approval?</AlertDialogTitle>
+            <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Langkah <strong>{deletingChain?.name}</strong> akan dihapus dan urutan langkah tersisa
-              akan dirapatkan otomatis.
+              {t("deleteDesc", { name: deletingChain?.name ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Batal</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeleting}>{tCommon("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={isDeleting}
               onClick={(event) => {
@@ -661,7 +651,7 @@ export function ApprovalChainsManager() {
               className="text-destructive-foreground bg-destructive hover:bg-destructive/90"
               data-testid="confirm-delete-chain-step-button"
             >
-              {isDeleting ? "Menghapus..." : "Hapus"}
+              {isDeleting ? tCommon("deleting") : tCommon("delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

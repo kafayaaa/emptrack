@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { EmployeeForm, resolveEmailUniquenessState } from "./employee-form"
 import type { Employee } from "../types"
 
@@ -105,7 +105,7 @@ describe("EmployeeForm component", () => {
 
   it("renders all form fields, dynamic API comboboxes, and labels in Create mode", () => {
     const handleSubmit = vi.fn()
-    const html = renderToStaticMarkup(<EmployeeForm onSubmit={handleSubmit} />)
+    const html = renderWithIntl(<EmployeeForm onSubmit={handleSubmit} />)
 
     // Sections
     expect(html).toContain("Informasi Pribadi &amp; Kontak")
@@ -119,12 +119,12 @@ describe("EmployeeForm component", () => {
     expect(html).toContain("Nomor Telepon")
     expect(html).toContain("Departemen")
     expect(html).toContain("Posisi / Jabatan")
-    expect(html).toContain("Status Karyawan")
-    expect(html).toContain("Tanggal Mulai Kerja")
+    expect(html).toContain("Status")
+    expect(html).toContain("Tanggal Bergabung")
     expect(html).toContain("Proyek")
     expect(html).toContain('data-testid="employee-project-combobox"')
-    expect(html).toContain("Tingkat Manajer")
-    expect(html).toContain("Atasan Langsung / Manajer (Opsional)")
+    expect(html).toContain("Status Manajer")
+    expect(html).toContain("Atasan Langsung (Opsional)")
     expect(html).toContain('data-testid="employee-manager-combobox"')
 
     // No hardcoded raw ID inputs
@@ -137,7 +137,7 @@ describe("EmployeeForm component", () => {
 
   it("pre-fills form inputs and project summary with initialData in Edit mode", () => {
     const handleSubmit = vi.fn()
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <EmployeeForm initialData={dummyEmployee} onSubmit={handleSubmit} />,
     )
 
@@ -152,26 +152,26 @@ describe("EmployeeForm component", () => {
 
   it("renders Cancel button when onCancel callback is provided", () => {
     const handleCancel = vi.fn()
-    const html = renderToStaticMarkup(<EmployeeForm onSubmit={vi.fn()} onCancel={handleCancel} />)
+    const html = renderWithIntl(<EmployeeForm onSubmit={vi.fn()} onCancel={handleCancel} />)
 
     expect(html).toContain("Batal")
   })
 
   it("renders loading spinner and disabled state when isSubmitting is true", () => {
-    const html = renderToStaticMarkup(<EmployeeForm onSubmit={vi.fn()} isSubmitting={true} />)
+    const html = renderWithIntl(<EmployeeForm onSubmit={vi.fn()} isSubmitting={true} />)
 
     expect(html).toContain("Menyimpan...")
     expect(html).toContain("disabled")
   })
 
   it("renders form element with noValidate attribute", () => {
-    const html = renderToStaticMarkup(<EmployeeForm onSubmit={vi.fn()} />)
+    const html = renderWithIntl(<EmployeeForm onSubmit={vi.fn()} />)
     expect(html).toContain("<form")
     expect(html.toLowerCase()).toContain("novalidate")
   })
 
   it("renders specific positions when department is pre-selected in initialData", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <EmployeeForm
         initialData={{ ...dummyEmployee, department: "Finance", position: "Accountant" }}
         onSubmit={vi.fn()}
@@ -181,7 +181,7 @@ describe("EmployeeForm component", () => {
   })
 
   it("renders email input with proper attributes", () => {
-    const html = renderToStaticMarkup(<EmployeeForm onSubmit={vi.fn()} />)
+    const html = renderWithIntl(<EmployeeForm onSubmit={vi.fn()} />)
     expect(html).toContain('name="email"')
     expect(html).toContain('type="email"')
   })

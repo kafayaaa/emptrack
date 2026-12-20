@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Pencil } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -20,40 +21,15 @@ import type { Asset } from "../types"
 import { useControllableState } from "@/hooks/use-controllable-state"
 
 export interface AssetEditDialogProps {
-  /**
-   * Data lengkap aset yang akan diedit (dipakai untuk prefill form).
-   */
   asset: Asset
-  /**
-   * Kustomisasi elemen tombol trigger pemanggil dialog edit.
-   */
   trigger?: React.ReactNode
-  /**
-   * State controlled untuk membuka dialog.
-   */
   open?: boolean
-  /**
-   * Callback ketika state buka/tutup berubah.
-   */
   onOpenChange?: (open: boolean) => void
-  /**
-   * Callback opsional untuk menutup dialog edit dan membuka dialog penugasan aset.
-   */
   onRequestAssign?: () => void
-  /**
-   * Callback opsional untuk menutup dialog edit dan membuka dialog pengembalian aset.
-   */
   onRequestReturn?: () => void
-  /**
-   * CSS class tambahan untuk dialog content.
-   */
   className?: string
 }
 
-/**
- * Komponen modal Dialog untuk mengedit data aset inventaris (EMPTRACK-91).
- * Mengisi formulir dengan data awal (prefill) dan terintegrasi dengan useUpdateAsset (PATCH /api/assets/[id]).
- */
 export function AssetEditDialog({
   asset,
   trigger,
@@ -63,6 +39,7 @@ export function AssetEditDialog({
   onRequestReturn,
   className,
 }: AssetEditDialogProps) {
+  const t = useTranslations("assets.form")
   const [isOpen, setIsOpen] = useControllableState({
     value: controlledOpen,
     defaultValue: false,
@@ -112,7 +89,7 @@ export function AssetEditDialog({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={`Edit data aset ${asset.name}`}
+              aria-label={`${t("editTrigger")} ${asset.name}`}
               data-testid={`open-edit-asset-dialog-button-${asset.id}`}
             >
               <Pencil className="size-3.5" aria-hidden="true" />
@@ -127,11 +104,9 @@ export function AssetEditDialog({
         className={cn("max-h-[90vh] overflow-y-auto sm:max-w-2xl", className)}
       >
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Edit Data Aset</DialogTitle>
+          <DialogTitle className="text-lg font-semibold">{t("editTitle")}</DialogTitle>
           <DialogDescription>
-            Perbarui informasi spesifikasi, status penugasan, atau catatan untuk{" "}
-            <span className="font-medium text-foreground">{asset.name}</span> (
-            <span className="font-mono text-foreground">{asset.assetTag}</span>).
+            {t("editDescription", { name: asset.name, tag: asset.assetTag })}
           </DialogDescription>
         </DialogHeader>
 

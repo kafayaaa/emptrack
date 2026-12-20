@@ -2,6 +2,7 @@
 
 import { startTransition, useEffect } from "react"
 import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react"
+import { useTranslations } from "next-intl"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
@@ -15,6 +16,10 @@ export default function EmployeeDetailError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const t = useTranslations("errors.employees")
+  const tCommon = useTranslations("common")
+  const tEmployees = useTranslations("employees.detail")
+
   useEffect(() => {
     // Log internal error untuk monitoring tanpa mengekspos detail stack ke pengguna
     console.error(error)
@@ -37,17 +42,14 @@ export default function EmployeeDetailError({
         id="employee-detail-error-title"
         className="text-xl font-semibold tracking-tight text-foreground"
       >
-        Gagal Memuat Detail Karyawan
+        {t("detailTitle")}
       </h1>
 
-      <p className="max-w-md text-sm text-muted-foreground">
-        Terjadi kendala teknis saat memuat profil dan informasi aset karyawan ini. Silakan coba lagi
-        atau kembali ke daftar karyawan.
-      </p>
+      <p className="max-w-md text-sm text-muted-foreground">{t("detailDescription")}</p>
 
       {error.digest && (
         <p className="rounded bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground">
-          Kode Error: {error.digest}
+          {tCommon("errorCode", { code: error.digest })}
         </p>
       )}
 
@@ -62,11 +64,11 @@ export default function EmployeeDetailError({
           className="gap-2"
         >
           <RefreshCw className="size-4" />
-          Coba Lagi
+          {tCommon("retry")}
         </Button>
         <Link href="/employees" className={cn(buttonVariants({ variant: "outline" }), "gap-2")}>
           <ArrowLeft className="size-4" />
-          Kembali ke Daftar Karyawan
+          {tEmployees("backToEmployees")}
         </Link>
       </div>
     </section>

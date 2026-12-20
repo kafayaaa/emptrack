@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import dynamic from "next/dynamic"
+import { useTranslations } from "next-intl"
 import { useQueryState, parseAsStringLiteral, parseAsString, parseAsInteger } from "nuqs"
 import type { RowSelectionState } from "@tanstack/react-table"
 import { Button } from "@/components/ui/button"
@@ -24,12 +25,9 @@ const EmployeeBulkDeleteDialog = dynamic(() =>
   import("./employee-bulk-delete-dialog").then((mod) => mod.EmployeeBulkDeleteDialog),
 )
 
-/**
- * Client view container for Employee List that manages switching between
- * Standard Pagination and Infinite Scroll mode with URL synchronization
- * and debounced search & dropdown filtering.
- */
 export function EmployeeViewContainer() {
+  const tBulk = useTranslations("employees.bulk")
+  const tCommon = useTranslations("common")
   const canDeleteEmployees = usePermission(PERMISSIONS.employeesDelete)
 
   const [viewMode, setViewMode] = useQueryState(
@@ -216,7 +214,7 @@ export function EmployeeViewContainer() {
           <div className="flex items-center gap-2">
             <span className="flex size-2 animate-pulse rounded-full bg-primary" />
             <span className="text-xs font-semibold text-foreground sm:text-sm">
-              {selectedCount} karyawan dipilih
+              {tBulk("selectedCount", { count: selectedCount })}
             </span>
           </div>
           <div className="h-4 w-px bg-border" />
@@ -226,7 +224,7 @@ export function EmployeeViewContainer() {
             className="h-8 text-xs text-muted-foreground hover:text-foreground"
             onClick={() => setRowSelection({})}
           >
-            Batal
+            {tCommon("cancel")}
           </Button>
           <Can permission={PERMISSIONS.employeesDelete}>
             <EmployeeBulkDeleteDialog

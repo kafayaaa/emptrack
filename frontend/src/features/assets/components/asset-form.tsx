@@ -5,6 +5,7 @@ import { useForm, useWatch, type FieldErrors } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { cn } from "cn"
 import { Loader2, RotateCcw, UserCheck } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -29,7 +30,7 @@ import {
 
 import { ASSET_CATEGORIES, type AssetCategory, type AssetStatus } from "../schema/asset.schema"
 import {
-  assetFormSchema,
+  createAssetFormSchema,
   defaultAssetFormValues,
   type AssetFormValues,
   type AssetFormInput,
@@ -83,17 +84,6 @@ export interface AssetFormProps {
   className?: string
 }
 
-const STATUS_LABELS: Record<AssetStatus, string> = {
-  available: "Available (Tersedia)",
-  assigned: "Assigned (Ditugaskan)",
-  maintenance: "Maintenance (Perbaikan)",
-  retired: "Retired (Afkir / Pensiun)",
-}
-
-/**
- * Komponen formulir aset inventaris dengan validasi Zod dan integrasi react-hook-form (shadcn Form).
- * Mendukung mode Tambah (Create) dan Edit; penugasan dan pengembalian diarahkan ke endpoint transaksional (EMPTRACK-194).
- */
 export function AssetForm({
   initialData,
   onSubmit,
@@ -103,8 +93,52 @@ export function AssetForm({
   isSubmitting = false,
   className,
 }: AssetFormProps) {
+  const t = useTranslations("assets.form")
+  const tCommon = useTranslations("common")
+  const tValidation = useTranslations("validation")
   const isEditMode = Boolean(initialData?.id)
   const isCurrentlyAssigned = isEditMode && initialData?.status === "assigned"
+
+  const statusLabels: Record<AssetStatus, string> = React.useMemo(
+    () => ({
+      available: t("statusOptionAvailable"),
+      assigned: t("statusOptionAssigned"),
+      maintenance: t("statusOptionMaintenance"),
+      retired: t("statusOptionRetired"),
+    }),
+    [t],
+  )
+
+  const formSchema = React.useMemo(
+    () =>
+      createAssetFormSchema({
+        assetTagMax: tValidation("assetTagMax"),
+        assetTagFormat: tValidation("assetTagFormat"),
+        assetNameMin: tValidation("assetNameMin"),
+        assetNameMax: tValidation("assetNameMax"),
+        assetNameNoHtml: tValidation("assetNameNoHtml"),
+        assetCategoryInvalid: tValidation("assetCategoryInvalid"),
+        assetModelMin: tValidation("assetModelMin"),
+        assetModelMax: tValidation("assetModelMax"),
+        assetModelNoHtml: tValidation("assetModelNoHtml"),
+        serialNumberMin: tValidation("serialNumberMin"),
+        serialNumberMax: tValidation("serialNumberMax"),
+        serialNumberFormat: tValidation("serialNumberFormat"),
+        assetStatusInvalid: tValidation("assetStatusInvalid"),
+        dateFormat: tValidation("dateFormat"),
+        purchaseDateInvalid: tValidation("purchaseDateInvalid"),
+        purchaseCostNumber: tValidation("purchaseCostNumber"),
+        purchaseCostInt: tValidation("purchaseCostInt"),
+        purchaseCostMin: tValidation("purchaseCostMin"),
+        purchaseCostMax: tValidation("purchaseCostMax"),
+        assigneeIdMax: tValidation("assigneeIdMax"),
+        assigneeIdPositive: tValidation("assigneeIdPositive"),
+        assigneeRequired: tValidation("assigneeRequired"),
+        notesMax: tValidation("notesMax"),
+        notesHidden: tValidation("notesHidden"),
+      }),
+    [tValidation],
+  )
 
   const defaultValues: AssetFormInput = React.useMemo(() => {
     if (!initialData) return defaultAssetFormValues
@@ -124,7 +158,7 @@ export function AssetForm({
   }, [initialData])
 
   const form = useForm<AssetFormInput, unknown, AssetFormValues>({
-    resolver: zodResolver(assetFormSchema),
+    resolver: zodResolver(formSchema),
     defaultValues,
     mode: "onTouched",
   })
@@ -152,17 +186,17 @@ export function AssetForm({
             ? mapping.unmappedMessages.join(" ")
             : err instanceof Error
               ? err.message
-              : "Terjadi kesalahan sistem saat menyimpan data aset."
+              : t("saveErrorFallback")
 
-        toast.error("Gagal Menyimpan Data Aset", { description })
+        toast.error(t("saveErrorTitle"), { description })
       }
     }
   }
 
   const handleInvalid = (errors: FieldErrors<AssetFormInput>) => {
     const errorCount = Object.keys(errors).length
-    toast.error("Validasi Formulir Gagal", {
-      description: `Terdapat ${errorCount} kolom yang belum terisi dengan benar. Mohon periksa kolom bertanda merah.`,
+    toast.error(t("validationFailedTitle"), {
+      description: t("validationFailedDesc", { count: errorCount }),
     })
   }
 
@@ -176,12 +210,8 @@ export function AssetForm({
         {/* Seksi 1: Informasi Dasar Aset */}
         <div className="space-y-4">
           <div className="border-b pb-2">
-            <h3 className="text-base font-semibold text-foreground">
-              Identitas & Spesifikasi Aset
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Nama perangkat, kategori, dan nomor seri identitas hardware.
-            </p>
+            <h3 className="text-base font-semibold text-foreground">{t("sectionIdentityTitle")}</h3>
+            <p className="text-sm text-muted-foreground">{t("sectionIdentityDesc")}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -190,13 +220,9 @@ export function AssetForm({
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nama Aset</FormLabel>
+                  <FormLabel>{t("name")}</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="misal: MacBook Pro 16 M3 Max"
-                      disabled={isSubmitting}
-                      {...field}
-                    />
+                    <Input placeholder={t("namePlaceholder")} disabled={isSubmitting} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -208,10 +234,10 @@ export function AssetForm({
               name="assetTag"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Tag Aset (Opsional)</FormLabel>
+                  <FormLabel>{t("assetTagOptional")}</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="misal: AST-00123 (otomatis jika kosong)"
+                      placeholder={t("assetTagAutoPlaceholder")}
                       disabled={isSubmitting}
                       {...field}
                     />
@@ -226,7 +252,7 @@ export function AssetForm({
               name="category"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Kategori Aset</FormLabel>
+                  <FormLabel>{t("category")}</FormLabel>
                   <Select
                     value={field.value}
                     onValueChange={(val) => field.onChange(val as AssetCategory)}
@@ -234,8 +260,8 @@ export function AssetForm({
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih Kategori">
-                          {(val) => val || "Pilih Kategori"}
+                        <SelectValue placeholder={t("categoryPlaceholder")}>
+                          {(val) => val || t("categoryPlaceholder")}
                         </SelectValue>
                       </SelectTrigger>
                     </FormControl>
@@ -257,13 +283,9 @@ export function AssetForm({
               name="model"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Model / Spesifikasi</FormLabel>
+                  <FormLabel>{t("model")}</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="misal: M3 Max / 36GB RAM / 1TB SSD"
-                      disabled={isSubmitting}
-                      {...field}
-                    />
+                    <Input placeholder={t("modelPlaceholder")} disabled={isSubmitting} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -275,9 +297,13 @@ export function AssetForm({
               name="serialNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nomor Seri (Serial Number)</FormLabel>
+                  <FormLabel>{t("serialNumber")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="misal: C02G1234MD6R" disabled={isSubmitting} {...field} />
+                    <Input
+                      placeholder={t("serialNumberPlaceholder")}
+                      disabled={isSubmitting}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -289,10 +315,8 @@ export function AssetForm({
         {/* Seksi 2: Status Operasional & Penugasan Karyawan */}
         <div className="space-y-4">
           <div className="border-b pb-2">
-            <h3 className="text-base font-semibold text-foreground">Status & Penugasan Karyawan</h3>
-            <p className="text-sm text-muted-foreground">
-              Lifecycle aset dan relasi penugasan ke pegawai perusahaan.
-            </p>
+            <h3 className="text-base font-semibold text-foreground">{t("sectionStatusTitle")}</h3>
+            <p className="text-sm text-muted-foreground">{t("sectionStatusDesc")}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -301,7 +325,7 @@ export function AssetForm({
               name="status"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Status Operasional</FormLabel>
+                  <FormLabel>{t("status")}</FormLabel>
                   <Select
                     value={field.value}
                     onValueChange={(val) => {
@@ -314,23 +338,23 @@ export function AssetForm({
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih Status">
-                          {(val) => (val ? STATUS_LABELS[val as AssetStatus] : "Pilih Status")}
+                        <SelectValue placeholder={t("statusPlaceholder")}>
+                          {(val) =>
+                            val ? statusLabels[val as AssetStatus] : t("statusPlaceholder")
+                          }
                         </SelectValue>
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {selectableStatuses.map((st) => (
                         <SelectItem key={st} value={st}>
-                          {STATUS_LABELS[st]}
+                          {statusLabels[st]}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    {isCurrentlyAssigned
-                      ? "Status tidak dapat diubah selama aset ditugaskan. Kembalikan aset terlebih dahulu."
-                      : "Status 'Assigned' hanya dapat diatur melalui alur Tugaskan Aset."}
+                    {isCurrentlyAssigned ? t("statusLockedHint") : t("statusAssignedHint")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -338,7 +362,9 @@ export function AssetForm({
             />
 
             <div className="space-y-2">
-              <p className="text-sm leading-none font-medium text-foreground">Penugasan Karyawan</p>
+              <p className="text-sm leading-none font-medium text-foreground">
+                {t("assignmentFieldLabel")}
+              </p>
               <div
                 data-testid="asset-form-assignment-cta"
                 className="flex flex-col gap-2.5 rounded-lg border border-border/70 bg-muted/30 p-3 text-xs"
@@ -347,7 +373,7 @@ export function AssetForm({
                   <>
                     <div className="space-y-0.5">
                       <p className="font-medium text-foreground">
-                        {initialData?.assignedTo?.fullName ?? "Sedang ditugaskan ke karyawan"}
+                        {initialData?.assignedTo?.fullName ?? t("currentlyAssignedFallback")}
                       </p>
                       {initialData?.assignedTo && (
                         <p className="text-muted-foreground">
@@ -356,9 +382,7 @@ export function AssetForm({
                           {initialData.assignedTo.department}
                         </p>
                       )}
-                      <p className="pt-0.5 text-muted-foreground">
-                        Pengembalian dilakukan secara transaksional agar snapshot riwayat tercatat.
-                      </p>
+                      <p className="pt-0.5 text-muted-foreground">{t("returnTransactionalHint")}</p>
                     </div>
                     {onRequestReturn && (
                       <Button
@@ -371,16 +395,13 @@ export function AssetForm({
                         data-testid="asset-form-return-cta"
                       >
                         <RotateCcw className="size-3.5" aria-hidden="true" />
-                        <span>Kembalikan Aset</span>
+                        <span>{t("returnCta")}</span>
                       </Button>
                     )}
                   </>
                 ) : isEditMode && watchedStatus === "available" ? (
                   <>
-                    <p className="text-muted-foreground">
-                      Aset tersedia di pool inventaris. Penugasan dilakukan melalui alur
-                      transaksional agar riwayat penugasan tercatat lengkap.
-                    </p>
+                    <p className="text-muted-foreground">{t("availablePoolHint")}</p>
                     {onRequestAssign && (
                       <Button
                         type="button"
@@ -391,25 +412,18 @@ export function AssetForm({
                         data-testid="asset-form-assign-cta"
                       >
                         <UserCheck className="size-3.5" aria-hidden="true" />
-                        <span>Tugaskan Aset</span>
+                        <span>{t("assignCta")}</span>
                       </Button>
                     )}
                   </>
                 ) : isEditMode ? (
                   <p className="text-muted-foreground">
-                    Aset dalam status{" "}
-                    <span className="font-medium text-foreground">
-                      {STATUS_LABELS[(watchedStatus as AssetStatus) ?? "maintenance"]}
-                    </span>{" "}
-                    tidak dapat ditugaskan hingga dikembalikan ke status Available.
+                    {t("unavailableStatusHint", {
+                      status: statusLabels[(watchedStatus as AssetStatus) ?? "maintenance"],
+                    })}
                   </p>
                 ) : (
-                  <p className="text-muted-foreground">
-                    Setelah aset dibuat dengan status Available, Anda dapat menugaskannya kepada
-                    karyawan aktif melalui tombol{" "}
-                    <strong className="text-foreground">Tugaskan Aset Ini</strong> pada halaman
-                    detail aset.
-                  </p>
+                  <p className="text-muted-foreground">{t("createAssignHint")}</p>
                 )}
               </div>
             </div>
@@ -419,10 +433,10 @@ export function AssetForm({
         {/* Seksi 3: Finansial & Pembelian */}
         <div className="space-y-4">
           <div className="border-b pb-2">
-            <h3 className="text-base font-semibold text-foreground">Data Pengadaan & Catatan</h3>
-            <p className="text-sm text-muted-foreground">
-              Nilai perolehan, tanggal faktur, dan catatan kondisi tambahan.
-            </p>
+            <h3 className="text-base font-semibold text-foreground">
+              {t("sectionProcurementTitle")}
+            </h3>
+            <p className="text-sm text-muted-foreground">{t("sectionProcurementDesc")}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -431,7 +445,7 @@ export function AssetForm({
               name="purchaseDate"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Tanggal Pembelian</FormLabel>
+                  <FormLabel>{t("purchaseDate")}</FormLabel>
                   <FormControl>
                     <Input type="date" disabled={isSubmitting} {...field} />
                   </FormControl>
@@ -445,7 +459,7 @@ export function AssetForm({
               name="purchaseCost"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Biaya Pembelian (IDR)</FormLabel>
+                  <FormLabel>{t("purchaseCost")}</FormLabel>
                   <FormControl>
                     <Input
                       type="number"
@@ -480,10 +494,10 @@ export function AssetForm({
             name="notes"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Catatan Tambahan (Opsional)</FormLabel>
+                <FormLabel>{t("notesOptionalLabel")}</FormLabel>
                 <FormControl>
                   <Textarea
-                    placeholder="misal: Garansi resmi hingga 2027, kondisi prima tanpa cacat fisik."
+                    placeholder={t("notesFormPlaceholder")}
                     disabled={isSubmitting}
                     value={field.value ?? ""}
                     onChange={(e) => field.onChange(e.target.value || null)}
@@ -500,13 +514,13 @@ export function AssetForm({
         <div className="flex items-center justify-end gap-3 border-t pt-4">
           {onCancel && (
             <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
-              Batal
+              {tCommon("cancel")}
             </Button>
           )}
 
           <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
-            {isSubmitting ? "Menyimpan..." : isEditMode ? "Simpan Perubahan" : "Tambah Aset"}
+            {isSubmitting ? tCommon("saving") : isEditMode ? t("submitEdit") : t("createTrigger")}
           </Button>
         </div>
       </form>

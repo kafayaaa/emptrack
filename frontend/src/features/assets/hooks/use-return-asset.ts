@@ -1,6 +1,7 @@
 "use client"
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { returnAsset, assetKeys } from "../api"
 import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
@@ -20,20 +21,21 @@ export interface UseReturnAssetOptions {
  */
 export function useReturnAsset(id: string, options?: UseReturnAssetOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("assets.return")
 
   return useMutation<Asset, Error, ReturnAssetValues | undefined>({
     mutationFn: (values?: ReturnAssetValues) => returnAsset(id, values),
     onError: (error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal mengembalikan aset", {
-          description: error.message || "Terjadi kesalahan sistem saat mengembalikan aset.",
+        toast.error(t("errorTitle"), {
+          description: error.message || t("errorFallback"),
         })
       }
       options?.onError?.(error)
     },
     onSuccess: (updatedAsset) => {
       queryClient.setQueryData(assetKeys.detail(id), updatedAsset)
-      toast.success(`Aset "${updatedAsset.name}" berhasil dikembalikan ke inventaris`)
+      toast.success(t("successToast", { name: updatedAsset.name }))
       options?.onSuccess?.(updatedAsset)
     },
     onSettled: (data, error) => {

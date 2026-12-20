@@ -1,4 +1,7 @@
+"use client"
+
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import {
   Select,
   SelectContent,
@@ -14,37 +17,13 @@ export interface DataTableSelectFilterOption {
 }
 
 export interface DataTableSelectFilterProps {
-  /**
-   * Title or label of the filter.
-   */
   title: string
-  /**
-   * Available select options.
-   */
   options: readonly (DataTableSelectFilterOption | string)[]
-  /**
-   * Current selected value. Empty string or undefined means all / unselected.
-   */
   value?: string
-  /**
-   * Callback fired when value changes.
-   */
   onValueChange: (value: string) => void
-  /**
-   * Label for clearing filter / selecting all. Defaults to "Semua {title}".
-   */
   allLabel?: string
-  /**
-   * Additional trigger styling class names.
-   */
   className?: string
-  /**
-   * Size variant for the trigger.
-   */
   size?: "sm" | "default"
-  /**
-   * Accessible label.
-   */
   ariaLabel?: string
 }
 
@@ -63,12 +42,14 @@ export function DataTableSelectFilter({
   size = "sm",
   ariaLabel,
 }: DataTableSelectFilterProps) {
+  const t = useTranslations("common")
+
   const normalizedOptions: DataTableSelectFilterOption[] = React.useMemo(() => {
     return options.map((opt) => (typeof opt === "string" ? { value: opt, label: opt } : opt))
   }, [options])
 
   const selectValue = value ?? ""
-  const defaultAllLabel = allLabel ?? `Semua ${title}`
+  const defaultAllLabel = allLabel ?? t("allOf", { title })
 
   const currentLabel = React.useMemo(() => {
     if (!selectValue || selectValue === ALL_VALUE) return defaultAllLabel
@@ -77,8 +58,8 @@ export function DataTableSelectFilter({
   }, [selectValue, defaultAllLabel, normalizedOptions])
 
   const effectiveAriaLabel = ariaLabel
-    ? `${ariaLabel}, nilai terpilih: ${currentLabel}`
-    : `Filter berdasarkan ${title}, nilai terpilih: ${currentLabel}`
+    ? t("filterValueAria", { label: ariaLabel, value: currentLabel })
+    : t("filterBy", { title, value: currentLabel })
 
   const handleValueChange = React.useCallback(
     (nextVal: string | null) => {

@@ -2,9 +2,10 @@
 
 import * as React from "react"
 import { RotateCcw } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { DataTableSelectFilter } from "@/components/shared/data-table"
-import { ASSET_CATEGORIES, ASSET_STATUS_OPTIONS, ASSET_ASSIGNED_OPTIONS } from "../constants"
+import { ASSET_CATEGORIES } from "../constants"
 
 export interface AssetFiltersState {
   category?: string
@@ -13,32 +14,13 @@ export interface AssetFiltersState {
 }
 
 export interface AssetFiltersProps {
-  /**
-   * Nilai state filter saat ini.
-   */
   filters: AssetFiltersState
-  /**
-   * Callback ketika ada perubahan pada filter manapun.
-   */
   onFiltersChange: (filters: AssetFiltersState) => void
-  /**
-   * Optional callback untuk mereset semua filter ke default.
-   */
   onResetFilters?: () => void
-  /**
-   * Menampilkan filter penugasan (assigned/unassigned). Default: true.
-   */
   showAssignedFilter?: boolean
-  /**
-   * Class name tambahan untuk wrapper container.
-   */
   className?: string
 }
 
-/**
- * Filter dropdown bar khusus domain Asset (EMPTRACK-89)
- * Menyediakan filter Kategori, Status aset, dan Status Penugasan (Assigned-To).
- */
 export function AssetFilters({
   filters,
   onFiltersChange,
@@ -46,7 +28,29 @@ export function AssetFilters({
   showAssignedFilter = true,
   className,
 }: AssetFiltersProps) {
+  const t = useTranslations("assets.filters")
+  const tStatus = useTranslations("assets.status")
+  const tAssigned = useTranslations("assets.assignedFilter")
+  const tCommon = useTranslations("common")
   const { category, status, assignedTo } = filters
+
+  const statusOptions = React.useMemo(
+    () => [
+      { value: "available", label: tStatus("available") },
+      { value: "assigned", label: tStatus("assigned") },
+      { value: "maintenance", label: tStatus("maintenance") },
+      { value: "retired", label: tStatus("retired") },
+    ],
+    [tStatus],
+  )
+
+  const assignedOptions = React.useMemo(
+    () => [
+      { value: "assigned", label: tAssigned("assigned") },
+      { value: "unassigned", label: tAssigned("unassigned") },
+    ],
+    [tAssigned],
+  )
 
   const handleCategoryChange = React.useCallback(
     (nextCategory: string) => {
@@ -98,28 +102,28 @@ export function AssetFilters({
       className={`flex flex-wrap items-center gap-2 ${className ?? ""}`.trim()}
     >
       <DataTableSelectFilter
-        title="Kategori"
+        title={t("category")}
         options={ASSET_CATEGORIES}
         value={category}
         onValueChange={handleCategoryChange}
-        ariaLabel="Filter kategori aset"
+        ariaLabel={t("categoryAria")}
       />
 
       <DataTableSelectFilter
-        title="Status"
-        options={ASSET_STATUS_OPTIONS}
+        title={t("status")}
+        options={statusOptions}
         value={status}
         onValueChange={handleStatusChange}
-        ariaLabel="Filter status aset"
+        ariaLabel={t("statusAria")}
       />
 
       {showAssignedFilter && (
         <DataTableSelectFilter
-          title="Penugasan"
-          options={ASSET_ASSIGNED_OPTIONS}
+          title={t("assignment")}
+          options={assignedOptions}
           value={assignedTo}
           onValueChange={handleAssignedToChange}
-          ariaLabel="Filter penugasan aset"
+          ariaLabel={t("assignmentAria")}
         />
       )}
 
@@ -129,10 +133,10 @@ export function AssetFilters({
           size="sm"
           onClick={handleReset}
           className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-          aria-label="Reset semua filter aset"
+          aria-label={t("resetAria")}
         >
           <RotateCcw className="size-3.5" />
-          <span>Reset Filter</span>
+          <span>{tCommon("resetFilter")}</span>
         </Button>
       )}
     </div>

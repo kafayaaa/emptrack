@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
@@ -50,7 +50,7 @@ vi.mock("../hooks/use-users", () => ({
 describe("UsersManager component", () => {
   it("renders user list, linked employee links, status badges, and Super Admin actions", () => {
     const client = new QueryClient()
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <QueryClientProvider client={client}>
         <AuthProvider user={createTestUser(ROLE_NAMES.SuperAdmin)}>
           <UsersManager />

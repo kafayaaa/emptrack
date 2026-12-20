@@ -1,5 +1,9 @@
+"use client"
+
 import * as React from "react"
 import { Users, Laptop, Activity, Coins } from "lucide-react"
+import { useTranslations } from "next-intl"
+import { useFormatters } from "@/i18n"
 import { DashboardStatCard } from "./dashboard-stat-card"
 import type { DashboardSummary } from "../types"
 import { Badge } from "@/components/ui/badge"
@@ -19,18 +23,8 @@ export function DashboardStatsGrid({
   canViewEmployees = true,
   canViewAssets = true,
 }: DashboardStatsGridProps) {
-  const numberFormatter = React.useMemo(() => new Intl.NumberFormat("id-ID"), [])
-
-  const currencyFormatter = React.useMemo(
-    () =>
-      new Intl.NumberFormat("id-ID", {
-        style: "currency",
-        currency: "IDR",
-        maximumFractionDigits: 0,
-      }),
-    [],
-  )
-
+  const t = useTranslations("dashboard.stats")
+  const { formatNumber, formatCurrency } = useFormatters()
   const { employees, assets } = summary
 
   if (isEmployeeSelfScoped) {
@@ -38,12 +32,12 @@ export function DashboardStatsGrid({
       <div data-testid="dashboard-stats-grid" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {canViewEmployees && (
           <DashboardStatCard
-            title="Data Saya"
-            value={employees.total > 0 ? "Terhubung" : "Belum Terhubung"}
+            title={t("myProfile")}
+            value={employees.total > 0 ? t("connected") : t("notConnected")}
             description={
               employees.total > 0
-                ? `${numberFormatter.format(employees.active)} profil aktif • Lihat detail kepegawaian Anda`
-                : "Akun belum terhubung dengan catatan karyawan."
+                ? t("myProfileConnectedDesc", { count: formatNumber(employees.active) })
+                : t("myProfileUnlinkedDesc")
             }
             icon={Users}
             iconBgClass="bg-blue-500/10 dark:bg-blue-500/20"
@@ -55,9 +49,9 @@ export function DashboardStatsGrid({
 
         {canViewAssets && (
           <DashboardStatCard
-            title="Aset Saya"
-            value={numberFormatter.format(assets.total)}
-            description={`${numberFormatter.format(assets.assigned)} perangkat ditugaskan kepada Anda`}
+            title={t("myAssets")}
+            value={formatNumber(assets.total)}
+            description={t("myAssetsDesc", { count: formatNumber(assets.assigned) })}
             icon={Laptop}
             iconBgClass="bg-indigo-500/10 dark:bg-indigo-500/20"
             iconColorClass="text-indigo-600 dark:text-indigo-400"
@@ -77,9 +71,12 @@ export function DashboardStatsGrid({
       {/* 1. Total Employees */}
       {canViewEmployees && (
         <DashboardStatCard
-          title="Total Karyawan"
-          value={numberFormatter.format(employees.total)}
-          description={`${numberFormatter.format(employees.active)} aktif • ${numberFormatter.format(employees.onLeave + employees.inactive)} cuti/nonaktif`}
+          title={t("totalEmployees")}
+          value={formatNumber(employees.total)}
+          description={t("totalEmployeesDesc", {
+            active: formatNumber(employees.active),
+            other: formatNumber(employees.onLeave + employees.inactive),
+          })}
           icon={Users}
           iconBgClass="bg-blue-500/10 dark:bg-blue-500/20"
           iconColorClass="text-blue-600 dark:text-blue-400"
@@ -87,7 +84,9 @@ export function DashboardStatsGrid({
           badge={
             <Badge variant="outline" className="text-[10px] text-blue-600 dark:text-blue-400">
               {employees.total > 0
-                ? `${Math.round((employees.active / employees.total) * 100)}% Aktif`
+                ? t("activePercent", {
+                    percent: Math.round((employees.active / employees.total) * 100),
+                  })
                 : "0%"}
             </Badge>
           }
@@ -98,9 +97,12 @@ export function DashboardStatsGrid({
       {/* 2. Total Assets */}
       {canViewAssets && (
         <DashboardStatCard
-          title="Total Aset Inventaris"
-          value={numberFormatter.format(assets.total)}
-          description={`${numberFormatter.format(assets.available)} tersedia • ${numberFormatter.format(assets.assigned)} ditugaskan`}
+          title={t("totalAssets")}
+          value={formatNumber(assets.total)}
+          description={t("totalAssetsDesc", {
+            available: formatNumber(assets.available),
+            assigned: formatNumber(assets.assigned),
+          })}
           icon={Laptop}
           iconBgClass="bg-indigo-500/10 dark:bg-indigo-500/20"
           iconColorClass="text-indigo-600 dark:text-indigo-400"
@@ -108,7 +110,9 @@ export function DashboardStatsGrid({
           badge={
             <Badge variant="outline" className="text-[10px] text-indigo-600 dark:text-indigo-400">
               {assets.total > 0
-                ? `${Math.round((assets.available / assets.total) * 100)}% Siap Pakai`
+                ? t("readyPercent", {
+                    percent: Math.round((assets.available / assets.total) * 100),
+                  })
                 : "0%"}
             </Badge>
           }
@@ -119,9 +123,12 @@ export function DashboardStatsGrid({
       {/* 3. Asset Allocation Rate */}
       {canViewAssets && (
         <DashboardStatCard
-          title="Tingkat Utilisasi Aset"
+          title={t("allocationRate")}
           value={`${assets.allocationRate}%`}
-          description={`${numberFormatter.format(assets.assigned)} dari ${numberFormatter.format(assets.total)} aset terpakai`}
+          description={t("allocationRateDesc", {
+            assigned: formatNumber(assets.assigned),
+            total: formatNumber(assets.total),
+          })}
           icon={Activity}
           iconBgClass="bg-emerald-500/10 dark:bg-emerald-500/20"
           iconColorClass="text-emerald-600 dark:text-emerald-400"
@@ -134,7 +141,7 @@ export function DashboardStatsGrid({
                   : "border-amber-500/30 text-amber-600 dark:text-amber-400"
               }
             >
-              {assets.allocationRate >= 70 ? "Optimal" : "Wajar"}
+              {assets.allocationRate >= 70 ? t("optimal") : t("normal")}
             </Badge>
           }
           data-testid="stat-card-allocation-rate"
@@ -144,9 +151,9 @@ export function DashboardStatsGrid({
       {/* 4. Estimated Valuation */}
       {canViewAssets && (
         <DashboardStatCard
-          title="Total Valuasi Pengadaan"
-          value={currencyFormatter.format(assets.totalValue)}
-          description="Akumulasi estimasi nilai inventaris hardware"
+          title={t("totalValuation")}
+          value={formatCurrency(assets.totalValue)}
+          description={t("totalValuationDesc")}
           icon={Coins}
           iconBgClass="bg-amber-500/10 dark:bg-amber-500/20"
           iconColorClass="text-amber-600 dark:text-amber-400"

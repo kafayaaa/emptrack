@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import * as nuqsModule from "nuqs"
 import { AuthProvider, ROLE_NAMES, type RoleName } from "@/features/auth"
 import { DashboardView } from "@/features/dashboard/components/dashboard-view"
@@ -226,7 +226,7 @@ describe("RBAC 5-Role UI Visibility Matrix (EMPTRACK-191)", () => {
       const user = createTestUser(role)
 
       it("gates Dashboard create actions and financial card properly", () => {
-        const html = renderToStaticMarkup(
+        const html = renderWithIntl(
           <AuthProvider user={user}>
             <DashboardView initialData={sampleSummary} />
           </AuthProvider>,
@@ -245,7 +245,7 @@ describe("RBAC 5-Role UI Visibility Matrix (EMPTRACK-191)", () => {
       })
 
       it("gates EmployeeDetailView edit/delete buttons and manager link properly", () => {
-        const html = renderToStaticMarkup(
+        const html = renderWithIntl(
           <AuthProvider user={user}>
             <EmployeeDetailView employee={sampleEmployee} />
           </AuthProvider>,
@@ -271,7 +271,7 @@ describe("RBAC 5-Role UI Visibility Matrix (EMPTRACK-191)", () => {
       })
 
       it("gates AssetDetailView edit/delete/assign buttons and sensitive fields properly", () => {
-        const html = renderToStaticMarkup(
+        const html = renderWithIntl(
           <AuthProvider user={user}>
             <AssetDetailView asset={unassignedAsset} />
           </AuthProvider>,
@@ -286,7 +286,7 @@ describe("RBAC 5-Role UI Visibility Matrix (EMPTRACK-191)", () => {
       })
 
       it("gates Employee table row selection and columns properly", () => {
-        const viewHtml = renderToStaticMarkup(
+        const viewHtml = renderWithIntl(
           <AuthProvider user={user}>
             <EmployeeViewContainer />
           </AuthProvider>,
@@ -299,7 +299,7 @@ describe("RBAC 5-Role UI Visibility Matrix (EMPTRACK-191)", () => {
       })
 
       it("gates Asset table row selection, cost column, and bulk bar properly", () => {
-        const viewHtml = renderToStaticMarkup(
+        const viewHtml = renderWithIntl(
           <AuthProvider user={user}>
             <AssetViewContainer initialRowSelection={{ "ast-1": true }} />
           </AuthProvider>,

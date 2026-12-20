@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import {
   ArrowLeft,
   Box,
@@ -26,8 +27,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { formatDate } from "@/lib/date"
-import { formatCurrency } from "./columns"
+import { useFormatters } from "@/i18n"
 import { AssetStatusBadge } from "./asset-status-badge"
 import { AssetAssignmentHistory } from "./asset-assignment-history"
 import type { Asset, AssetCategory } from "../types"
@@ -79,11 +79,11 @@ function getInitials(name?: string | null): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
 }
 
-/**
- * Komponen tampilan detail lengkap data aset inventaris (EMPTRACK-92).
- * Menyajikan informasi spesifikasi, relasi penugasan karyawan, dan lifecycle hardware.
- */
 export function AssetDetailView({ asset }: AssetDetailViewProps) {
+  const t = useTranslations("assets.detail")
+  const tAssets = useTranslations("assets")
+  const tCommon = useTranslations("common")
+  const { formatDate, formatCurrency } = useFormatters()
   const { user, hasPermission, isEmployeeSelfScoped } = useAuth()
   const { prefetchEmployee } = usePrefetchEmployee()
   const [isAssignOpen, setIsAssignOpen] = React.useState(false)
@@ -102,10 +102,16 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
   const canRequestReturn =
     isAssigned && canCreateApproval && (user.employeeId === assignedId || canManageApprovals)
 
+  const unavailableStatusLabel =
+    asset.status === "maintenance"
+      ? tAssets("status.maintenance")
+      : asset.status === "retired"
+        ? tAssets("status.retired")
+        : asset.status
+
   return (
     <div data-testid="asset-detail-view" className="flex flex-col gap-6">
-      {/* 1. Navigasi Kembali */}
-      <nav aria-label="Back navigation">
+      <nav aria-label={tCommon("backNav")}>
         <Link href="/assets">
           <Button
             variant="ghost"
@@ -113,12 +119,11 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
             className="gap-2 text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>{isEmployeeSelfScoped ? "Kembali ke Aset Saya" : "Kembali ke Daftar Aset"}</span>
+            <span>{isEmployeeSelfScoped ? t("backToMyAssets") : t("backToAssets")}</span>
           </Button>
         </Link>
       </nav>
 
-      {/* 2. Hero Profile Card */}
       <header className="rounded-xl border border-border bg-card p-4 shadow-2xs sm:p-6">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3.5 sm:items-center sm:gap-4">
@@ -154,8 +159,11 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                   assetTag: asset.assetTag,
                   category: asset.category,
                 }}
-                title="Ajukan Penugasan Aset"
-                description={`Ajukan persetujuan penugasan untuk ${asset.name} (${asset.assetTag}).`}
+                title={t("requestAssignmentTitle")}
+                description={t("requestAssignmentDesc", {
+                  name: asset.name,
+                  tag: asset.assetTag,
+                })}
                 trigger={
                   <Button
                     variant="outline"
@@ -164,7 +172,7 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                     data-testid="asset-request-assignment-button"
                   >
                     <ClipboardPlus className="size-3.5" aria-hidden="true" />
-                    <span>Request Assignment</span>
+                    <span>{t("requestAssignment")}</span>
                   </Button>
                 }
               />
@@ -189,8 +197,8 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                       }
                     : undefined
                 }
-                title="Ajukan Pengembalian Aset"
-                description={`Ajukan persetujuan pengembalian untuk ${asset.name} (${asset.assetTag}).`}
+                title={t("requestReturnTitle")}
+                description={t("requestReturnDesc", { name: asset.name, tag: asset.assetTag })}
                 trigger={
                   <Button
                     variant="outline"
@@ -199,7 +207,7 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                     data-testid="asset-request-return-button"
                   >
                     <RotateCcw className="size-3.5" aria-hidden="true" />
-                    <span>Request Return</span>
+                    <span>{t("requestReturn")}</span>
                   </Button>
                 }
               />
@@ -217,7 +225,7 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                     data-testid="asset-detail-edit-button"
                   >
                     <Pencil className="size-3.5" aria-hidden="true" />
-                    <span>Edit Aset</span>
+                    <span>{tAssets("form.editTrigger")}</span>
                   </Button>
                 }
               />
@@ -229,7 +237,6 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
         </div>
       </header>
 
-      {/* 3. Segmented Tabs Content */}
       <Tabs defaultValue="specifications" className="flex flex-col gap-4">
         <TabsList className="grid h-10 w-full grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:inline-flex sm:h-10 sm:w-auto">
           <TabsTrigger
@@ -237,25 +244,24 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
             className="h-full gap-1.5 px-1 py-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm"
           >
             <Tag className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
-            <span>Spesifikasi</span>
+            <span>{t("tabs.specifications")}</span>
           </TabsTrigger>
           <TabsTrigger
             value="assignment"
             className="h-full gap-1.5 px-1 py-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm"
           >
             <User className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
-            <span>Penugasan</span>
+            <span>{t("tabs.assignment")}</span>
           </TabsTrigger>
           <TabsTrigger
             value="lifecycle"
             className="h-full gap-1.5 px-1 py-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm"
           >
             <RotateCcw className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
-            <span>Siklus &amp; Status</span>
+            <span>{t("tabs.lifecycle")}</span>
           </TabsTrigger>
         </TabsList>
 
-        {/* Tab 1: Spesifikasi & Finansial */}
         <TabsContent value="specifications" keepMounted className="mt-0">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Card className="flex flex-col gap-4 p-4 shadow-2xs sm:p-5">
@@ -263,29 +269,27 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                 <Laptop className="size-4 text-primary" aria-hidden="true" />
                 <div>
                   <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-                    Hardware &amp; Identitas Teknis
+                    {t("hardwareTitle")}
                   </CardTitle>
-                  <CardDescription className="text-xs">
-                    Rincian nomor identitas dan spesifikasi teknis perangkat
-                  </CardDescription>
+                  <CardDescription className="text-xs">{t("hardwareDesc")}</CardDescription>
                 </div>
               </CardHeader>
               <CardContent className="p-0">
                 <dl className="flex flex-col gap-3 text-sm">
                   <div className="flex items-start justify-between gap-2">
-                    <dt className="shrink-0 text-muted-foreground">Asset Tag</dt>
+                    <dt className="shrink-0 text-muted-foreground">{t("assetTag")}</dt>
                     <dd className="font-mono font-semibold text-foreground">{asset.assetTag}</dd>
                   </div>
                   <div className="flex items-start justify-between gap-2">
-                    <dt className="shrink-0 text-muted-foreground">Kategori</dt>
+                    <dt className="shrink-0 text-muted-foreground">{t("category")}</dt>
                     <dd className="text-right font-medium text-foreground">{asset.category}</dd>
                   </div>
                   <div className="flex items-start justify-between gap-2">
-                    <dt className="shrink-0 text-muted-foreground">Model / Spesifikasi</dt>
+                    <dt className="shrink-0 text-muted-foreground">{t("model")}</dt>
                     <dd className="text-right font-medium text-foreground">{asset.model}</dd>
                   </div>
                   <div className="flex items-start justify-between gap-2">
-                    <dt className="shrink-0 text-muted-foreground">Serial Number</dt>
+                    <dt className="shrink-0 text-muted-foreground">{t("serialNumber")}</dt>
                     <dd className="font-mono text-sm font-medium text-foreground">
                       {asset.serialNumber}
                     </dd>
@@ -299,17 +303,15 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                 <DollarSign className="size-4 text-primary" aria-hidden="true" />
                 <div>
                   <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-                    Data Pengadaan &amp; Catatan
+                    {t("procurementTitle")}
                   </CardTitle>
-                  <CardDescription className="text-xs">
-                    Informasi finansial, perolehan, dan riwayat garansi
-                  </CardDescription>
+                  <CardDescription className="text-xs">{t("procurementDesc")}</CardDescription>
                 </div>
               </CardHeader>
               <CardContent className="p-0">
                 <dl className="flex flex-col gap-3 text-sm">
                   <div className="flex items-start justify-between gap-2">
-                    <dt className="shrink-0 text-muted-foreground">Tanggal Pembelian</dt>
+                    <dt className="shrink-0 text-muted-foreground">{t("purchaseDate")}</dt>
                     <dd className="flex items-center gap-1 font-medium text-foreground">
                       <Calendar className="size-3.5 text-muted-foreground" aria-hidden="true" />
                       <time dateTime={asset.purchaseDate}>{formatDate(asset.purchaseDate)}</time>
@@ -320,7 +322,7 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                       data-testid="asset-detail-purchase-cost"
                       className="flex items-start justify-between gap-2"
                     >
-                      <dt className="shrink-0 text-muted-foreground">Biaya Pembelian</dt>
+                      <dt className="shrink-0 text-muted-foreground">{t("purchaseCost")}</dt>
                       <dd className="font-mono font-semibold text-foreground">
                         {formatCurrency(asset.purchaseCost)}
                       </dd>
@@ -328,9 +330,9 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                   )}
                   {!isEmployeeSelfScoped && (
                     <div className="flex flex-col gap-1 border-t pt-2">
-                      <dt className="text-muted-foreground">Catatan Tambahan</dt>
+                      <dt className="text-muted-foreground">{t("notes")}</dt>
                       <dd className="text-xs text-foreground/90 italic">
-                        {asset.notes || "Tidak ada catatan tambahan untuk perangkat ini."}
+                        {asset.notes || t("noNotes")}
                       </dd>
                     </div>
                   )}
@@ -340,18 +342,15 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
           </div>
         </TabsContent>
 
-        {/* Tab 2: Penugasan Karyawan */}
         <TabsContent value="assignment" keepMounted className="mt-0">
           <Card className="flex flex-col gap-4 p-4 shadow-2xs sm:p-5">
             <CardHeader className="flex flex-row items-center gap-2 border-b border-border/60 p-0 pb-3">
               <UserCheck className="size-4 text-primary" aria-hidden="true" />
               <div>
                 <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-                  Informasi Penugasan Karyawan
+                  {t("assignmentTitle")}
                 </CardTitle>
-                <CardDescription className="text-xs">
-                  Pegawai yang saat ini bertanggung jawab dan memegang perangkat ini
-                </CardDescription>
+                <CardDescription className="text-xs">{t("assignmentDesc")}</CardDescription>
               </div>
             </CardHeader>
 
@@ -376,11 +375,11 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                           className="text-base font-semibold text-foreground transition-colors hover:text-primary hover:underline"
                           data-testid="asset-assigned-employee-link"
                         >
-                          {assigned?.fullName ?? "Lihat Karyawan"}
+                          {assigned?.fullName ?? tAssets("viewEmployee")}
                         </Link>
                       ) : (
                         <span className="text-base font-semibold text-foreground">
-                          {assigned?.fullName ?? "Lihat Karyawan"}
+                          {assigned?.fullName ?? tAssets("viewEmployee")}
                         </span>
                       )}
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -407,7 +406,7 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                     {canLinkAssignedEmployee && assignedId && (
                       <Link href={`/employees/${assignedId}`}>
                         <Button variant="outline" size="sm" className="w-full text-xs sm:w-auto">
-                          {isEmployeeSelfScoped ? "Buka Data Saya" : "Buka Profil Karyawan"}
+                          {isEmployeeSelfScoped ? t("openMyData") : t("openEmployeeProfile")}
                         </Button>
                       </Link>
                     )}
@@ -427,9 +426,7 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                   data-testid="asset-assigned-info"
                   className="flex flex-col items-center justify-center gap-3 rounded-lg border border-primary/20 bg-primary/5 p-6 text-center"
                 >
-                  <p className="text-sm font-medium text-foreground">
-                    Aset sedang berstatus Assigned
-                  </p>
+                  <p className="text-sm font-medium text-foreground">{t("assignedStatusNotice")}</p>
                   <Can permission={PERMISSIONS.assetsReturn}>
                     <AssetReturnDialog
                       asset={asset}
@@ -449,13 +446,11 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                   <div className="flex flex-col gap-1">
                     <p className="text-sm font-medium text-foreground">
                       {isAvailable
-                        ? "Aset Belum Ditugaskan (Available)"
-                        : `Aset Tidak Tersedia untuk Penugasan (${asset.status === "maintenance" ? "Maintenance" : "Retired"})`}
+                        ? t("unassignedAvailableTitle")
+                        : t("unassignedUnavailableTitle", { status: unavailableStatusLabel })}
                     </p>
                     <p className="max-w-md text-xs text-muted-foreground">
-                      {isAvailable
-                        ? "Aset ini saat ini berada di pool inventaris dan siap dialokasikan kepada karyawan aktif."
-                        : "Ubah status aset menjadi Available terlebih dahulu sebelum menugaskan perangkat ini kepada karyawan."}
+                      {isAvailable ? t("unassignedAvailableDesc") : t("unassignedUnavailableDesc")}
                     </p>
                   </div>
                   {isAvailable && (
@@ -475,18 +470,15 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
           </Card>
         </TabsContent>
 
-        {/* Tab 3: Status & Siklus */}
         <TabsContent value="lifecycle" keepMounted className="mt-0 space-y-4">
           <Card className="flex flex-col gap-4 p-4 shadow-2xs sm:p-5">
             <CardHeader className="flex flex-row items-center gap-2 border-b border-border/60 p-0 pb-3">
               <RotateCcw className="size-4 text-primary" aria-hidden="true" />
               <div>
                 <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-                  Status Operasional &amp; Lifecycle
+                  {t("lifecycleTitle")}
                 </CardTitle>
-                <CardDescription className="text-xs">
-                  Kondisi kesiapan perangkat dan audit inventaris sistem
-                </CardDescription>
+                <CardDescription className="text-xs">{t("lifecycleDesc")}</CardDescription>
               </div>
             </CardHeader>
 
@@ -495,15 +487,13 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                 <div className="flex items-start gap-3 rounded-lg border border-border/60 bg-muted/20 p-3.5">
                   <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-500" />
                   <div className="flex flex-col gap-1 text-xs">
-                    <span className="font-medium text-foreground">Status Aktif</span>
+                    <span className="font-medium text-foreground">{t("activeStatus")}</span>
                     <AssetStatusBadge status={asset.status} />
                     <span className="mt-1 text-muted-foreground">
-                      {asset.status === "available" && "Tersedia dan siap dialokasikan kapan saja."}
-                      {asset.status === "assigned" && "Aktif digunakan oleh karyawan terkait."}
-                      {asset.status === "maintenance" &&
-                        "Sedang dalam perawatan atau perbaikan teknis."}
-                      {asset.status === "retired" &&
-                        "Afkir atau dinonaktifkan dari aset aktif perusahaan."}
+                      {asset.status === "available" && t("statusDescAvailable")}
+                      {asset.status === "assigned" && t("statusDescAssigned")}
+                      {asset.status === "maintenance" && t("statusDescMaintenance")}
+                      {asset.status === "retired" && t("statusDescRetired")}
                     </span>
                   </div>
                 </div>
@@ -511,9 +501,13 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                 <div className="flex items-start gap-3 rounded-lg border border-border/60 bg-muted/20 p-3.5">
                   <Wrench className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
                   <div className="flex flex-col gap-1 text-xs">
-                    <span className="font-medium text-foreground">Audit Identitas Sistem</span>
-                    <span className="font-mono text-muted-foreground">ID Record: {asset.id}</span>
-                    <span className="font-mono text-muted-foreground">Tag: {asset.assetTag}</span>
+                    <span className="font-medium text-foreground">{t("systemAudit")}</span>
+                    <span className="font-mono text-muted-foreground">
+                      {t("recordId", { id: asset.id })}
+                    </span>
+                    <span className="font-mono text-muted-foreground">
+                      {t("tagLabel", { tag: asset.assetTag })}
+                    </span>
                   </div>
                 </div>
               </div>

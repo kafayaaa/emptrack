@@ -3,11 +3,13 @@
 import * as React from "react"
 import Link from "next/link"
 import { Bell, CheckCheck, CircleAlert, ExternalLink, Inbox, RefreshCw } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useFormatters } from "@/i18n/use-formatters"
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
@@ -15,22 +17,15 @@ import {
 } from "../hooks/use-notifications"
 import { getSafeNotificationActionUrl, type NotificationItem } from "../schema/notification.schema"
 
-function formatNotificationTime(value?: string | null): string {
-  if (!value) return "-"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date)
-}
-
 export interface NotificationsPanelProps {
   compact?: boolean
   onNavigate?: () => void
 }
 
 export function NotificationsPanel({ compact = false, onNavigate }: NotificationsPanelProps) {
+  const t = useTranslations("notifications")
+  const tCommon = useTranslations("common")
+  const { formatDateTime } = useFormatters()
   const [unreadOnly, setUnreadOnly] = React.useState(false)
   const [page, setPage] = React.useState(1)
   const pageSize = compact ? 10 : 20
@@ -52,7 +47,7 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
     try {
       await markRead.mutateAsync(item.id)
     } catch {
-      toast.error("Gagal menandai notifikasi sebagai dibaca.")
+      toast.error(t("markReadError"))
     }
   }
 
@@ -60,9 +55,9 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
     if (unreadCount === 0 || markAllRead.isPending) return
     try {
       await markAllRead.mutateAsync()
-      toast.success("Semua notifikasi ditandai sudah dibaca.")
+      toast.success(t("markAllReadSuccess"))
     } catch {
-      toast.error("Gagal menandai semua notifikasi sebagai dibaca.")
+      toast.error(t("markAllReadError"))
     }
   }
 
@@ -79,7 +74,7 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
               setPage(1)
             }}
           >
-            Semua
+            {t("all")}
           </Button>
           <Button
             type="button"
@@ -90,7 +85,7 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
               setPage(1)
             }}
           >
-            Belum dibaca
+            {t("unread")}
             {unreadCount > 0 && (
               <Badge variant="default" className="ml-1 px-1.5 py-0 text-[10px] leading-4">
                 {unreadCount > 99 ? "99+" : unreadCount}
@@ -108,7 +103,7 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
           className="gap-1.5"
         >
           <CheckCheck className="size-3.5" aria-hidden="true" />
-          Tandai semua dibaca
+          {t("markAllRead")}
         </Button>
       </div>
 
@@ -128,8 +123,8 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
           data-testid="notifications-error"
         >
           <CircleAlert className="size-5 text-destructive" aria-hidden="true" />
-          <p className="font-medium text-destructive">Gagal memuat notifikasi</p>
-          <p className="text-muted-foreground">{error?.message ?? "Terjadi kesalahan sistem."}</p>
+          <p className="font-medium text-destructive">{t("loadError")}</p>
+          <p className="text-muted-foreground">{error?.message ?? tCommon("systemError")}</p>
           <Button
             type="button"
             variant="outline"
@@ -139,7 +134,7 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
             className="mt-1 gap-1.5"
           >
             <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
-            Coba Lagi
+            {tCommon("retry")}
           </Button>
         </div>
       ) : items.length === 0 ? (
@@ -151,11 +146,9 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
             <Inbox className="size-5" aria-hidden="true" />
           </div>
           <p className="text-sm font-medium text-foreground">
-            {unreadOnly ? "Tidak ada notifikasi belum dibaca" : "Belum ada notifikasi"}
+            {unreadOnly ? t("emptyUnread") : t("emptyAll")}
           </p>
-          <p className="text-xs text-muted-foreground">
-            Pembaruan pengajuan approval dan aktivitas akun Anda akan muncul di sini.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("emptyDesc")}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-2" data-testid="notifications-list">
@@ -165,7 +158,7 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
             const title =
               typeof item.data.title === "string" && item.data.title.trim().length > 0
                 ? item.data.title
-                : "Notifikasi Sistem"
+                : t("systemFallback")
             const message =
               typeof item.data.message === "string" && item.data.message.trim().length > 0
                 ? item.data.message
@@ -198,13 +191,13 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
                         </p>
                       )}
                       <p className="mt-1.5 text-[11px] text-muted-foreground">
-                        {formatNotificationTime(item.createdAt)}
+                        {formatDateTime(item.createdAt)}
                       </p>
                     </div>
                   </div>
                   {isUnread && (
                     <Badge variant="secondary" className="shrink-0 text-[10px]">
-                      Baru
+                      {t("newBadge")}
                     </Badge>
                   )}
                 </div>
@@ -218,7 +211,7 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
                       disabled={markRead.isPending}
                       onClick={() => void handleMarkRead(item)}
                     >
-                      Tandai dibaca
+                      {t("markRead")}
                     </Button>
                   )}
                   {safeUrl && (
@@ -232,7 +225,7 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
                       }}
                     >
                       <Button type="button" variant="outline" size="xs" className="gap-1">
-                        <span>Lihat Detail</span>
+                        <span>{t("viewDetail")}</span>
                         <ExternalLink className="size-3" aria-hidden="true" />
                       </Button>
                     </Link>
@@ -247,7 +240,11 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
       {!compact && meta && meta.totalPages > 1 && (
         <div className="flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
           <span>
-            Halaman {meta.page} dari {meta.totalPages} ({meta.total} notifikasi)
+            {t("pagination", {
+              page: meta.page,
+              totalPages: meta.totalPages,
+              total: meta.total,
+            })}
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -257,7 +254,7 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              Sebelumnya
+              {tCommon("previous")}
             </Button>
             <Button
               type="button"
@@ -266,7 +263,7 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
               disabled={page >= meta.totalPages}
               onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
             >
-              Berikutnya
+              {tCommon("next")}
             </Button>
           </div>
         </div>
@@ -287,11 +284,9 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
           </div>
           <div>
             <CardTitle as="h1" className="text-lg">
-              Notifikasi
+              {t("title")}
             </CardTitle>
-            <CardDescription>
-              Riwayat notifikasi approval dan pembaruan penting akun Anda
-            </CardDescription>
+            <CardDescription>{t("subtitle")}</CardDescription>
           </div>
         </div>
       </CardHeader>

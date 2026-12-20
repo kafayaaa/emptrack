@@ -1,10 +1,13 @@
+"use client"
+
 import * as React from "react"
 import Link from "next/link"
 import { Building2, Calendar, Mail, Phone, ShieldCheck, User } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
-import { formatDate } from "@/lib/date"
+import { useFormatters } from "@/i18n"
 import type { Employee } from "../types"
 import { usePrefetchEmployee } from "../hooks"
 import { EmployeeStatusBadge } from "./employee-status-badge"
@@ -21,6 +24,8 @@ function BaseEmployeeMobileCard({
   onSelectChange,
 }: EmployeeMobileCardProps) {
   const { prefetchEmployee } = usePrefetchEmployee()
+  const t = useTranslations("employees")
+  const { formatDate } = useFormatters()
 
   return (
     <div
@@ -41,7 +46,7 @@ function BaseEmployeeMobileCard({
               <Checkbox
                 checked={isSelected}
                 onCheckedChange={onSelectChange}
-                aria-label={`Pilih karyawan ${employee.fullName}`}
+                aria-label={t("mobile.selectAria", { name: employee.fullName })}
                 data-testid={`employee-mobile-checkbox-${employee.id}`}
               />
             </div>
@@ -70,7 +75,7 @@ function BaseEmployeeMobileCard({
                   className="flex items-center gap-1 px-1.5 py-0 text-[10px] font-medium"
                 >
                   <ShieldCheck className="size-3 text-primary" aria-hidden="true" />
-                  Manager
+                  {t("managerBadge")}
                 </Badge>
               )}
             </div>
@@ -101,7 +106,7 @@ function BaseEmployeeMobileCard({
           <Mail className="size-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
           <a
             href={`mailto:${employee.email}`}
-            aria-label={`Send email to ${employee.fullName} (${employee.email})`}
+            aria-label={t("mobile.emailAria", { name: employee.fullName, email: employee.email })}
             className="touch-manipulation truncate py-0.5 transition-colors hover:text-foreground hover:underline"
           >
             {employee.email}
@@ -113,7 +118,7 @@ function BaseEmployeeMobileCard({
             <Phone className="size-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
             <a
               href={`tel:${employee.phone}`}
-              aria-label={`Call ${employee.fullName} at ${employee.phone}`}
+              aria-label={t("mobile.callAria", { name: employee.fullName, phone: employee.phone })}
               className="touch-manipulation truncate py-0.5 font-mono transition-colors hover:text-foreground hover:underline"
             >
               {employee.phone}
@@ -123,7 +128,7 @@ function BaseEmployeeMobileCard({
 
         <div className="col-span-2 flex min-w-0 items-center gap-1.5 pt-0.5 text-[11px] text-muted-foreground/80">
           <Calendar className="size-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />
-          <span>Hired on {formatDate(employee.hireDate)}</span>
+          <span>{t("mobile.hiredOn", { date: formatDate(employee.hireDate) })}</span>
         </div>
       </div>
     </div>

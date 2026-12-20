@@ -15,6 +15,7 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
       "server-only": fileURLToPath(new URL("./src/test/server-only.ts", import.meta.url)),
       "next/dynamic": fileURLToPath(new URL("./src/test/next-dynamic.tsx", import.meta.url)),
+      "next-intl/server": fileURLToPath(new URL("./src/test/next-intl-server.ts", import.meta.url)),
     },
   },
 })

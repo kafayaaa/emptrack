@@ -1,5 +1,9 @@
+"use client"
+
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
+import { useFormatters } from "@/i18n"
 import type { AssetDashboardMetrics } from "../types"
 
 export interface CategoryDistributionProps {
@@ -7,7 +11,8 @@ export interface CategoryDistributionProps {
 }
 
 export function CategoryDistribution({ metrics }: CategoryDistributionProps) {
-  const numberFormatter = React.useMemo(() => new Intl.NumberFormat("id-ID"), [])
+  const t = useTranslations("dashboard.categoryDistribution")
+  const { formatNumber } = useFormatters()
 
   const sortedCategories = React.useMemo(() => {
     return [...metrics.categories].sort((a, b) => b.count - a.count)
@@ -16,12 +21,8 @@ export function CategoryDistribution({ metrics }: CategoryDistributionProps) {
   return (
     <Card data-testid="category-distribution" className="flex flex-col justify-between">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base font-semibold text-foreground">
-          Kategori Perangkat
-        </CardTitle>
-        <CardDescription className="text-xs">
-          Sebaran aset berdasarkan tipe perangkat keras dan perlengkapan.
-        </CardDescription>
+        <CardTitle className="text-base font-semibold text-foreground">{t("title")}</CardTitle>
+        <CardDescription className="text-xs">{t("description")}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-3">
@@ -34,9 +35,7 @@ export function CategoryDistribution({ metrics }: CategoryDistributionProps) {
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-foreground">{cat.category}</span>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-foreground">
-                  {numberFormatter.format(cat.count)}
-                </span>
+                <span className="font-semibold text-foreground">{formatNumber(cat.count)}</span>
                 <span className="w-8 text-right text-[11px] text-muted-foreground">
                   {cat.percentage}%
                 </span>

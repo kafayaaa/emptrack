@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { createEmployee, employeeKeys } from "../api/employees.api"
 import { assetKeys } from "@/features/assets/api/asset-keys"
@@ -34,6 +35,7 @@ export interface UseCreateEmployeeOptions {
 export function useCreateEmployee(options?: UseCreateEmployeeOptions) {
   const queryClient = useQueryClient()
   const router = useRouter()
+  const t = useTranslations("employees.form")
 
   return useMutation({
     mutationFn: (values: EmployeeFormValues) => createEmployee(values),
@@ -106,10 +108,13 @@ export function useCreateEmployee(options?: UseCreateEmployeeOptions) {
       ])
 
       // 3. Notifikasi Toast interaktif dengan tombol navigasi
-      toast.success("Karyawan Berhasil Ditambahkan", {
-        description: `${newEmployee.fullName} (${newEmployee.employeeNumber}) telah berhasil didaftarkan.`,
+      toast.success(t("createSuccessTitle"), {
+        description: t("createSuccessDesc", {
+          name: newEmployee.fullName,
+          employeeNumber: newEmployee.employeeNumber,
+        }),
         action: {
-          label: "Lihat Profil",
+          label: t("viewProfileAction"),
           onClick: () => router.push(`/employees/${newEmployee.id}`),
         },
       })
@@ -123,11 +128,8 @@ export function useCreateEmployee(options?: UseCreateEmployeeOptions) {
     },
     onError: (error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Menambahkan Karyawan", {
-          description:
-            error instanceof Error
-              ? error.message
-              : "Terjadi kesalahan pada sistem saat menyimpan data.",
+        toast.error(t("createErrorTitle"), {
+          description: error instanceof Error ? error.message : t("saveErrorFallback"),
         })
       }
 

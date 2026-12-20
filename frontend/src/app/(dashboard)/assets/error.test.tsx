@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import AssetsError from "./error"
 
 vi.mock("next/navigation", () => ({
@@ -17,7 +17,7 @@ describe("AssetsError (src/app/(dashboard)/assets/error.tsx)", () => {
   })
 
   it("merender pesan kontekstual modul aset dengan role alert", () => {
-    const html = renderToStaticMarkup(<AssetsError error={dummyError} reset={vi.fn()} />)
+    const html = renderWithIntl(<AssetsError error={dummyError} reset={vi.fn()} />)
 
     expect(html).toContain('role="alert"')
     expect(html).toContain('aria-live="assertive"')
@@ -25,14 +25,14 @@ describe("AssetsError (src/app/(dashboard)/assets/error.tsx)", () => {
   })
 
   it("TIDAK membocorkan database query atau internal backend paths", () => {
-    const html = renderToStaticMarkup(<AssetsError error={dummyError} reset={vi.fn()} />)
+    const html = renderWithIntl(<AssetsError error={dummyError} reset={vi.fn()} />)
 
     expect(html).not.toContain("Database connection timeout on /api/assets")
     expect(html).not.toContain("/backend/asset-repo.ts")
   })
 
   it("merender tombol coba lagi dan navigasi kembali ke dashboard", () => {
-    const html = renderToStaticMarkup(<AssetsError error={dummyError} reset={vi.fn()} />)
+    const html = renderWithIntl(<AssetsError error={dummyError} reset={vi.fn()} />)
 
     expect(html).toContain("Kode Error: ERR_ASSET_LIST_88")
     expect(html).toContain("Coba Lagi")

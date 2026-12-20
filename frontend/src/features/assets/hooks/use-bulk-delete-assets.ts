@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { bulkDeleteAssets, assetKeys } from "../api"
 import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
@@ -48,6 +49,8 @@ const INITIAL_PROGRESS: BulkDeleteProgress = {
  */
 export function useBulkDeleteAssets(options?: UseBulkDeleteAssetsOptions) {
   const queryClient = useQueryClient()
+  const tBulk = useTranslations("assets.bulk")
+  const tForm = useTranslations("assets.form")
 
   const [progress, setProgress] = React.useState<BulkDeleteProgress>(INITIAL_PROGRESS)
 
@@ -115,11 +118,8 @@ export function useBulkDeleteAssets(options?: UseBulkDeleteAssetsOptions) {
       rollbackAssetDetails(queryClient, context?.previousDetails, ids)
       resetProgress()
 
-      toast.error("Gagal Mengarsipkan Aset Terpilih", {
-        description:
-          error instanceof Error
-            ? error.message
-            : "Terjadi kesalahan sistem saat mengarsipkan aset terpilih.",
+      toast.error(tBulk("errorTitle"), {
+        description: error instanceof Error ? error.message : tForm("bulkErrorFallback"),
       })
 
       options?.onError?.(error)
@@ -132,13 +132,16 @@ export function useBulkDeleteAssets(options?: UseBulkDeleteAssetsOptions) {
         }
         rollbackAssetDetails(queryClient, context?.previousDetails, result.failedIds)
 
-        toast.warning("Sebagian Aset Gagal Diarsipkan", {
-          description: `${result.successfulIds.length} berhasil diarsipkan, ${result.failedIds.length} gagal diarsipkan.`,
+        toast.warning(tBulk("partialTitle"), {
+          description: tForm("bulkPartialDesc", {
+            success: result.successfulIds.length,
+            failed: result.failedIds.length,
+          }),
         })
       } else {
         const count = result.deletedCount ?? result.successfulIds.length
-        toast.success("Aset Berhasil Diarsipkan", {
-          description: `${count} aset terpilih telah berhasil diarsipkan dari inventaris.`,
+        toast.success(tBulk("successTitle"), {
+          description: tForm("bulkSuccessDesc", { count }),
         })
       }
 

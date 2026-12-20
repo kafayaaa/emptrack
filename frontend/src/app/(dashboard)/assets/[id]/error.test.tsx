@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import AssetDetailError from "./error"
 
 vi.mock("next/navigation", () => ({
@@ -17,7 +17,7 @@ describe("AssetDetailError (src/app/(dashboard)/assets/[id]/error.tsx)", () => {
   })
 
   it("merender pesan error detail aset dengan role alert", () => {
-    const html = renderToStaticMarkup(<AssetDetailError error={dummyError} reset={vi.fn()} />)
+    const html = renderWithIntl(<AssetDetailError error={dummyError} reset={vi.fn()} />)
 
     expect(html).toContain('role="alert"')
     expect(html).toContain('aria-live="assertive"')
@@ -25,14 +25,14 @@ describe("AssetDetailError (src/app/(dashboard)/assets/[id]/error.tsx)", () => {
   })
 
   it("TIDAK membocorkan redis cache error atau server trace", () => {
-    const html = renderToStaticMarkup(<AssetDetailError error={dummyError} reset={vi.fn()} />)
+    const html = renderWithIntl(<AssetDetailError error={dummyError} reset={vi.fn()} />)
 
     expect(html).not.toContain("Redis cache invalidation crash")
     expect(html).not.toContain("/cache/redis.ts")
   })
 
   it("merender tombol coba lagi dan navigasi kembali ke /assets", () => {
-    const html = renderToStaticMarkup(<AssetDetailError error={dummyError} reset={vi.fn()} />)
+    const html = renderWithIntl(<AssetDetailError error={dummyError} reset={vi.fn()} />)
 
     expect(html).toContain("Kode Error: ERR_ASSET_DETAIL_12")
     expect(html).toContain("Coba Lagi")

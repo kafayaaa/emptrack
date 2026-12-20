@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { SlidersHorizontal, type LucideIcon } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -42,41 +43,14 @@ export interface TableWithColumnVisibility {
 }
 
 export interface DataTableColumnVisibilityProps {
-  /**
-   * TanStack Table instance with columnVisibilityFeature enabled.
-   */
   table: TableWithColumnVisibility
-  /**
-   * Title shown at the top of the dropdown menu. Default: "Toggle columns".
-   */
   title?: string
-  /**
-   * Button trigger label. Default: "Columns".
-   */
   triggerLabel?: string
-  /**
-   * Optional custom icon for trigger button. Default: SlidersHorizontal.
-   */
   triggerIcon?: LucideIcon
-  /**
-   * Alignment for the dropdown content popup. Default: "end".
-   */
   align?: "start" | "center" | "end"
-  /**
-   * Optional function to customize column display titles.
-   */
   getColumnLabel?: (columnId: string) => string
-  /**
-   * Whether to show "Show all" and "Reset" action buttons in dropdown footer. Default: true.
-   */
   showActions?: boolean
-  /**
-   * Class name for the trigger button.
-   */
   className?: string
-  /**
-   * Class name for the dropdown content popup.
-   */
   contentClassName?: string
 }
 
@@ -85,8 +59,8 @@ export interface DataTableColumnVisibilityProps {
  */
 export function DataTableColumnVisibility({
   table,
-  title = "Toggle columns",
-  triggerLabel = "Columns",
+  title,
+  triggerLabel,
   triggerIcon: TriggerIcon = SlidersHorizontal,
   align = "end",
   getColumnLabel,
@@ -94,6 +68,10 @@ export function DataTableColumnVisibility({
   className,
   contentClassName,
 }: DataTableColumnVisibilityProps) {
+  const t = useTranslations("common")
+  const resolvedTitle = title ?? t("toggleColumns")
+  const resolvedTriggerLabel = triggerLabel ?? t("columns")
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const columns = React.useMemo<any[]>(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -117,12 +95,12 @@ export function DataTableColumnVisibility({
             variant="outline"
             size="sm"
             className={cn("h-8 gap-1.5 text-xs font-medium", className)}
-            aria-label={`${triggerLabel} - Sesuaikan visibilitas kolom tabel`}
+            aria-label={t("toggleColumnsAria", { label: resolvedTriggerLabel })}
             aria-haspopup="menu"
             data-testid="data-table-column-visibility-trigger"
           >
             <TriggerIcon className="size-3.5 text-muted-foreground" />
-            <span>{triggerLabel}</span>
+            <span>{resolvedTriggerLabel}</span>
             {hiddenCount > 0 && (
               <span
                 data-testid="data-table-hidden-column-badge"
@@ -140,7 +118,7 @@ export function DataTableColumnVisibility({
         data-testid="data-table-column-visibility-content"
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel>{title}</DropdownMenuLabel>
+          <DropdownMenuLabel>{resolvedTitle}</DropdownMenuLabel>
           <DropdownMenuSeparator />
 
           <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
@@ -176,7 +154,7 @@ export function DataTableColumnVisibility({
                 onClick={() => table.toggleAllColumnsVisible?.(true)}
                 data-testid="column-visibility-show-all"
               >
-                Show all
+                {t("showAll")}
               </Button>
               <Button
                 variant="ghost"
@@ -185,7 +163,7 @@ export function DataTableColumnVisibility({
                 onClick={() => table.resetColumnVisibility?.()}
                 data-testid="column-visibility-reset"
               >
-                Reset
+                {t("reset")}
               </Button>
             </div>
           </>

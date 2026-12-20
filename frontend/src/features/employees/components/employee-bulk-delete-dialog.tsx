@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { AlertTriangle, Loader2, Trash2 } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -22,36 +23,14 @@ import { useBulkDeleteEmployees } from "../hooks/use-bulk-delete-employees"
 import { useControllableState } from "@/hooks/use-controllable-state"
 
 export interface EmployeeBulkDeleteDialogProps {
-  /**
-   * Daftar ID karyawan yang akan dihapus secara bulk.
-   */
   employeeIds: string[]
-  /**
-   * Kustomisasi elemen tombol trigger pemanggil dialog bulk delete.
-   */
   trigger?: React.ReactNode
-  /**
-   * State controlled untuk membuka dialog konfirmasi.
-   */
   open?: boolean
-  /**
-   * Callback ketika state buka/tutup berubah.
-   */
   onOpenChange?: (open: boolean) => void
-  /**
-   * Callback ketika proses bulk delete selesai dan berhasil.
-   */
   onSuccess?: () => void
-  /**
-   * CSS class tambahan untuk dialog content.
-   */
   className?: string
 }
 
-/**
- * Komponen modal AlertDialog untuk konfirmasi penghapusan massal data karyawan (bulk delete)
- * dilengkapi dengan visual progress indicator (EMPTRACK-78).
- */
 export function EmployeeBulkDeleteDialog({
   employeeIds,
   trigger,
@@ -60,6 +39,8 @@ export function EmployeeBulkDeleteDialog({
   onSuccess,
   className,
 }: EmployeeBulkDeleteDialogProps) {
+  const t = useTranslations("employees.bulk")
+  const tCommon = useTranslations("common")
   const [isOpen, setIsOpen] = useControllableState({
     value: controlledOpen,
     defaultValue: false,
@@ -74,11 +55,8 @@ export function EmployeeBulkDeleteDialog({
 
   const handleOpenChange = React.useCallback(
     (nextOpen: boolean) => {
-      // Cegah menutup modal saat proses delete sedang berjalan
       if (isPending) return
-
       setIsOpen(nextOpen)
-
       if (!nextOpen) {
         resetProgress()
       }
@@ -96,7 +74,7 @@ export function EmployeeBulkDeleteDialog({
         setIsOpen(false)
         resetProgress()
       } catch {
-        // Error telah ditangani dan dinotifikasikan via toast oleh useBulkDeleteEmployees
+        // Error ditangani via toast oleh useBulkDeleteEmployees
       }
     },
     [employeeIds, isPending, mutateAsync, resetProgress, setIsOpen],
@@ -117,10 +95,12 @@ export function EmployeeBulkDeleteDialog({
                 size="sm"
                 className="gap-1.5"
                 disabled={count === 0}
-                aria-label={`Hapus ${count} karyawan terpilih`}
+                aria-label={`${t("button")} (${count})`}
               >
                 <Trash2 className="size-4" aria-hidden="true" />
-                <span>Hapus Terpilih ({count})</span>
+                <span>
+                  {t("button")} ({count})
+                </span>
               </Button>
             )
           }
@@ -137,28 +117,18 @@ export function EmployeeBulkDeleteDialog({
             )}
           </AlertDialogMedia>
           <AlertDialogTitle>
-            {isPending ? "Mengarsipkan Karyawan..." : "Arsipkan Karyawan Terpilih"}
+            {isPending ? tCommon("archiving") : t("title", { count })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {isPending ? (
-              "Mohon tunggu, sistem sedang memproses pengarsipan karyawan terpilih..."
-            ) : (
-              <>
-                Apakah Anda yakin ingin mengarsipkan{" "}
-                <strong className="font-semibold text-foreground">{count} karyawan terpilih</strong>
-                ? Proses berjalan dalam satu transaksi atomik (soft-delete): akun terkait akan
-                dinonaktifkan dan aset yang sedang dipinjam akan otomatis dikembalikan.
-              </>
-            )}
+            {isPending ? t("progress") : t("description", { count })}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        {/* Progress Indicator Section */}
         {isPending && (
           <div className="space-y-2 py-2" data-slot="bulk-delete-progress">
             <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
               <span>
-                Mengarsipkan {progress.current} dari {progress.total} karyawan...
+                {progress.current} / {progress.total}
               </span>
               <span className="font-semibold text-foreground">{progress.percentage}%</span>
             </div>
@@ -167,7 +137,7 @@ export function EmployeeBulkDeleteDialog({
         )}
 
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>Batal</AlertDialogCancel>
+          <AlertDialogCancel disabled={isPending}>{tCommon("cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={handleConfirmDelete}
@@ -177,10 +147,10 @@ export function EmployeeBulkDeleteDialog({
             {isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                <span>Mengarsipkan...</span>
+                <span>{tCommon("archiving")}</span>
               </>
             ) : (
-              <span>Ya, Arsipkan ({count}) Karyawan</span>
+              <span>{tCommon("archive")}</span>
             )}
           </AlertDialogAction>
         </AlertDialogFooter>

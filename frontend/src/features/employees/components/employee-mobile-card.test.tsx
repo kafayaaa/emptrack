@@ -3,6 +3,28 @@ import { describe, expect, it, vi } from "vitest"
 import { EmployeeMobileCard } from "./employee-mobile-card"
 import type { Employee } from "../types"
 
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
+
+vi.mock("@/i18n/use-formatters", async () => {
+  const { formatDate, formatDateTime } = await import("@/lib/date")
+  const { formatCurrency, formatNumber } = await import("@/lib/format")
+  return {
+    useFormatters: () => ({
+      locale: "id" as const,
+      intlLocale: "id-ID",
+      formatDate: (v: string, opts?: Intl.DateTimeFormatOptions) => formatDate(v, "id", opts),
+      formatDateTime: (v?: string | null, opts?: Intl.DateTimeFormatOptions) =>
+        formatDateTime(v, "id", opts),
+      formatNumber: (v: number, opts?: Intl.NumberFormatOptions) => formatNumber(v, "id", opts),
+      formatCurrency: (v?: number | null) => formatCurrency(v, "id"),
+    }),
+  }
+})
+
 const mockPrefetchEmployee = vi.fn()
 vi.mock("../hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../hooks")>()
@@ -77,18 +99,18 @@ describe("EmployeeMobileCard", () => {
   })
 
   it("renders accessible contact links and decorative aria-hidden icons (EMPTRACK-59)", async () => {
-    const { renderToStaticMarkup } = await import("react-dom/server")
-    const html = renderToStaticMarkup(<EmployeeMobileCard employee={mockEmployee} />)
+    const { renderWithIntl } = await import("@/test/i18n-test-utils")
+    const html = renderWithIntl(<EmployeeMobileCard employee={mockEmployee} />)
 
-    expect(html).toContain(`aria-label="Send email to Sarah Connor (${mockEmployee.email})"`)
-    expect(html).toContain(`aria-label="Call Sarah Connor at ${mockEmployee.phone}"`)
+    expect(html).toContain(`aria-label="Kirim email ke Sarah Connor (${mockEmployee.email})"`)
+    expect(html).toContain(`aria-label="Hubungi Sarah Connor di ${mockEmployee.phone}"`)
     expect(html).toContain('aria-hidden="true"')
   })
 
   it("renders selection checkbox and handles onSelectChange when provided (EMPTRACK-77)", async () => {
-    const { renderToStaticMarkup } = await import("react-dom/server")
+    const { renderWithIntl } = await import("@/test/i18n-test-utils")
     const onSelectChange = vi.fn()
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <EmployeeMobileCard
         employee={mockEmployee}
         isSelected={true}

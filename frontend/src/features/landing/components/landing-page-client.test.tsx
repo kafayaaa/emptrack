@@ -2,6 +2,7 @@ import React from "react"
 import { describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import { LandingPageClient } from "./landing-page-client"
+import { withIntl } from "@/test/i18n-test-utils"
 
 vi.mock("@/components/shared/theme-toggle", () => ({
   ThemeToggle: () => <button type="button">Theme</button>,
@@ -10,7 +11,7 @@ vi.mock("@/components/shared/theme-toggle", () => ({
 describe("LandingPageClient (EMPTRACK-198)", () => {
   it("menampilkan CTA ke /login untuk pengunjung baru serta seluruh struktur showcase wajib", () => {
     const html = renderToStaticMarkup(
-      <LandingPageClient isAuthenticated={false} currentYear={2026} />,
+      withIntl(<LandingPageClient isAuthenticated={false} currentYear={2026} />),
     )
 
     // Skip-link landmark & anchor navigasi
@@ -42,7 +43,7 @@ describe("LandingPageClient (EMPTRACK-198)", () => {
 
   it("menampilkan CTA ke /dashboard untuk pengguna yang sudah login", () => {
     const html = renderToStaticMarkup(
-      <LandingPageClient isAuthenticated={true} currentYear={2026} />,
+      withIntl(<LandingPageClient isAuthenticated={true} currentYear={2026} />),
     )
 
     expect(html).toContain('href="/dashboard"')
@@ -52,7 +53,10 @@ describe("LandingPageClient (EMPTRACK-198)", () => {
 
   it("merender konten Bahasa Inggris dengan benar saat locale diset ke en", () => {
     const html = renderToStaticMarkup(
-      <LandingPageClient isAuthenticated={false} currentYear={2026} defaultLocale="en" />,
+      withIntl(
+        <LandingPageClient isAuthenticated={false} currentYear={2026} defaultLocale="en" />,
+        "en",
+      ),
     )
 
     expect(html).toContain("One unified platform for ")

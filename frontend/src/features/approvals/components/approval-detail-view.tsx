@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import {
   AlertCircle,
   ArrowLeft,
@@ -55,16 +56,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { useEmployees } from "@/features/employees/hooks/use-employees"
 import type { Employee } from "@/features/employees/types"
 import { useDebounce } from "@/hooks/use-debounce"
+import { useFormatters } from "@/i18n"
 import { ApiError } from "@/lib/api-client"
-import { formatDate } from "@/lib/date"
 import { cn } from "@/lib/utils"
 import { useApprovalAction, useCancelApproval, useReassignApproval } from "../hooks"
-import {
-  LEAVE_TYPE_OPTIONS,
-  POSITION_LEVEL_LABELS,
-  approvalActionSchema,
-  reassignApprovalSchema,
-} from "../schema/approval.schema"
+import { approvalActionSchema, reassignApprovalSchema } from "../schema/approval.schema"
 import type { ApprovalRequest, ApprovalStep } from "../types"
 import {
   ApprovalStatusBadge,
@@ -72,60 +68,22 @@ import {
   ApprovalTypeBadge,
 } from "./approval-status-badge"
 
-const DETAIL_KEY_LABELS: Record<string, string> = {
-  leaveType: "Jenis Cuti / Izin",
-  startDate: "Tanggal Mulai",
-  endDate: "Tanggal Selesai",
-  proposedPosition: "Jabatan yang Diusulkan",
-  effectiveDate: "Tanggal Efektif",
-  itemName: "Nama Perangkat",
-  quantity: "Jumlah Unit",
-  estimatedCost: "Estimasi Biaya",
-  category: "Kategori",
-  reason: "Alasan",
-  notes: "Catatan",
-  urgency: "Urgensi",
-}
+const DETAIL_KEYS = new Set([
+  "leaveType",
+  "startDate",
+  "endDate",
+  "proposedPosition",
+  "effectiveDate",
+  "itemName",
+  "quantity",
+  "estimatedCost",
+  "category",
+  "reason",
+  "notes",
+  "urgency",
+])
 
-function formatDetailValue(key: string, value: unknown): string {
-  if (value === null || value === undefined || value === "") return "—"
-  if (key === "leaveType" && typeof value === "string") {
-    return LEAVE_TYPE_OPTIONS.find((opt) => opt.value === value)?.label ?? value
-  }
-  if (key === "estimatedCost" && typeof value === "number") {
-    return new Intl.NumberFormat("id-ID", {
-      style: "currency",
-      currency: "IDR",
-      maximumFractionDigits: 0,
-    }).format(value)
-  }
-  if (
-    (key === "startDate" || key === "endDate" || key === "effectiveDate") &&
-    typeof value === "string"
-  ) {
-    return formatDate(value)
-  }
-  if (typeof value === "boolean") {
-    return value ? "Ya" : "Tidak"
-  }
-  if (typeof value === "object") {
-    return JSON.stringify(value)
-  }
-  return String(value)
-}
-
-function formatTimestamp(iso?: string | null): string {
-  if (!iso) return "—"
-  const date = new Date(iso)
-  if (isNaN(date.getTime())) return iso
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date)
-}
+const LEAVE_TYPE_KEYS = new Set(["annual", "sick", "unpaid", "emergency", "other"])
 
 function extractFirstServerError(error: unknown, field: string): string | null {
   if (!(error instanceof ApiError) || !error.data || typeof error.data !== "object") return null
@@ -141,6 +99,63 @@ export interface ApprovalDetailViewProps {
 }
 
 export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
+  const t = useTranslations("approvals.detail")
+  const tKeys = useTranslations("approvals.detailKeys")
+  const tLeave = useTranslations("approvals.leaveTypes")
+  const tLevels = useTranslations("common.levels")
+  const tCommon = useTranslations("common")
+  const tVal = useTranslations("validation")
+  const { formatDate, formatDateTime, formatCurrency } = useFormatters()
+
+  const formatTimestamp = React.useCallback(
+    (iso?: string | null) =>
+      iso
+        ? formatDateTime(iso, {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : "—",
+    [formatDateTime],
+  )
+
+  const formatDetailValue = React.useCallback(
+    (key: string, value: unknown): string => {
+      if (value === null || value === undefined || value === "") return "—"
+      if (key === "leaveType" && typeof value === "string") {
+        return LEAVE_TYPE_KEYS.has(value)
+          ? tLeave(value as "annual" | "sick" | "unpaid" | "emergency" | "other")
+          : value
+      }
+      if (key === "estimatedCost" && typeof value === "number") {
+        return formatCurrency(value)
+      }
+      if (
+        (key === "startDate" || key === "endDate" || key === "effectiveDate") &&
+        typeof value === "string"
+      ) {
+        return formatDate(value)
+      }
+      if (typeof value === "boolean") {
+        return value ? tCommon("yes") : tCommon("no")
+      }
+      if (typeof value === "object") {
+        return JSON.stringify(value)
+      }
+      return String(value)
+    },
+    [formatCurrency, formatDate, tCommon, tLeave],
+  )
+
+  const getLevelLabel = (level: number) => {
+    if (level === 1 || level === 2 || level === 3 || level === 4) {
+      return tLevels(String(level) as "1" | "2" | "3" | "4")
+    }
+    return tLevels("minFallback", { level })
+  }
+
   const [comments, setComments] = React.useState("")
   const [actionError, setActionError] = React.useState<string | null>(null)
   const [cancelReason, setCancelReason] = React.useState("")
@@ -198,13 +213,17 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
     if (isActing) return
     setActionError(null)
 
+    if (action === "reject" && !comments.trim()) {
+      setActionError(tVal("rejectCommentRequired"))
+      return
+    }
+
     const parsed = approvalActionSchema.safeParse({
       action,
       comments,
     })
     if (!parsed.success) {
-      const msg =
-        parsed.error.flatten().fieldErrors.comments?.[0] ?? "Periksa kembali catatan tindakan Anda."
+      const msg = parsed.error.flatten().fieldErrors.comments?.[0] ?? t("actionCheckNotes")
       setActionError(msg)
       return
     }
@@ -215,9 +234,9 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
     } catch (error) {
       const msg =
         extractFirstServerError(error, "comments") ??
-        (error instanceof Error ? error.message : "Gagal memproses keputusan approval.")
+        (error instanceof Error ? error.message : t("actionFailedFallback"))
       setActionError(msg)
-      toast.error("Gagal Memproses Approval", { description: msg })
+      toast.error(t("actionFailedTitle"), { description: msg })
     }
   }
 
@@ -228,9 +247,8 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
       setCancelReason("")
       setCancelOpen(false)
     } catch (error) {
-      toast.error("Gagal Membatalkan Pengajuan", {
-        description:
-          error instanceof Error ? error.message : "Terjadi kesalahan saat membatalkan pengajuan.",
+      toast.error(t("cancelFailedTitle"), {
+        description: error instanceof Error ? error.message : t("cancelFailedFallback"),
       })
     }
   }
@@ -241,7 +259,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
     setReassignError(null)
 
     if (!reassignEmployee) {
-      setReassignError("Pilih karyawan approver pengganti terlebih dahulu.")
+      setReassignError(t("reassignPickError"))
       return
     }
 
@@ -257,7 +275,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
         fieldErrs.approverEmployeeId?.[0] ??
           fieldErrs.stepOrder?.[0] ??
           fieldErrs.reason?.[0] ??
-          "Data reassign tidak valid.",
+          t("reassignInvalidError"),
       )
       return
     }
@@ -271,9 +289,9 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
     } catch (error) {
       const msg =
         extractFirstServerError(error, "approverEmployeeId") ??
-        (error instanceof Error ? error.message : "Gagal mengalihkan approver.")
+        (error instanceof Error ? error.message : t("reassignFailedFallback"))
       setReassignError(msg)
-      toast.error("Gagal Reassign Approver", { description: msg })
+      toast.error(t("reassignFailedTitle"), { description: msg })
     }
   }
 
@@ -281,8 +299,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
 
   return (
     <div className="flex flex-col gap-6" data-testid={`approval-detail-${approval.id}`}>
-      {/* Back Nav */}
-      <nav aria-label="Back navigation">
+      <nav aria-label={tCommon("backNav")}>
         <Link href="/approvals">
           <Button
             variant="ghost"
@@ -290,40 +307,39 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
             className="gap-2 text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>Kembali ke Daftar Approvals</span>
+            <span>{t("back")}</span>
           </Button>
         </Link>
       </nav>
 
-      {/* Hero Header */}
       <header className="rounded-xl border border-border bg-card p-4 shadow-2xs sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                Approval Request #{approval.id}
+                {t("title", { id: approval.id })}
               </h1>
               <ApprovalTypeBadge type={approval.requestType} />
               <ApprovalStatusBadge status={approval.status} />
               {snapshot?.submittedOnBehalf && (
                 <Badge variant="outline" className="text-xs font-normal">
-                  Diajukan Atas Nama
+                  {t("onBehalfBadge")}
                 </Badge>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span>Diajukan: {formatTimestamp(approval.submittedAt)}</span>
+              <span>{t("submittedAt", { date: formatTimestamp(approval.submittedAt) })}</span>
               {approval.completedAt && (
                 <>
                   <span>•</span>
-                  <span>Selesai: {formatTimestamp(approval.completedAt)}</span>
+                  <span>{t("completedAt", { date: formatTimestamp(approval.completedAt) })}</span>
                 </>
               )}
               <span>•</span>
               <span>
-                Langkah aktif:{" "}
+                {t("activeStep")}{" "}
                 <strong className="text-foreground">#{approval.currentStepOrder}</strong>
-                {steps.length > 0 ? ` dari ${steps.length}` : ""}
+                {steps.length > 0 ? ` ${t("activeStepOf", { total: steps.length })}` : ""}
               </span>
             </div>
           </div>
@@ -331,27 +347,22 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
       </header>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Left column: Snapshot + Timeline */}
         <div className="flex flex-col gap-6 lg:col-span-2">
-          {/* Payload Snapshot Card */}
           <Card className="p-4 shadow-2xs sm:p-5" data-testid="approval-payload-snapshot-card">
             <CardHeader className="flex flex-row items-center gap-2 border-b border-border/60 p-0 pb-3">
               <FileText className="size-4 text-primary" aria-hidden="true" />
               <div>
                 <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-                  Snapshot Pengajuan (Immutable)
+                  {t("snapshotTitle")}
                 </CardTitle>
-                <CardDescription className="text-xs">
-                  Data pemohon, target, dan rincian yang direkam saat pengajuan dibuat.
-                </CardDescription>
+                <CardDescription className="text-xs">{t("snapshotDesc")}</CardDescription>
               </div>
             </CardHeader>
 
             <CardContent className="space-y-4 p-0 pt-4 text-sm">
-              {/* Requester & Submitted By */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-                  <p className="text-xs font-medium text-muted-foreground">Pemohon</p>
+                  <p className="text-xs font-medium text-muted-foreground">{t("requester")}</p>
                   <p className="mt-1 font-semibold text-foreground">
                     {requesterSnap?.fullName ?? approval.requester?.fullName ?? "—"}
                   </p>
@@ -375,7 +386,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
 
                 {submittedBySnap && (
                   <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-                    <p className="text-xs font-medium text-muted-foreground">Dikirim Oleh</p>
+                    <p className="text-xs font-medium text-muted-foreground">{t("submittedBy")}</p>
                     <p className="mt-1 font-semibold text-foreground">
                       {submittedBySnap.name ?? "—"}
                     </p>
@@ -386,21 +397,22 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                     )}
                     <p className="mt-1 text-xs text-muted-foreground">
                       {snapshot?.submittedOnBehalf
-                        ? "Diajukan atas nama karyawan lain"
-                        : "Diajukan langsung oleh pemohon"}
+                        ? t("submittedOnBehalfDesc")
+                        : t("submittedSelfDesc")}
                     </p>
                   </div>
                 )}
               </div>
 
-              {/* Asset Target Snapshot */}
               {targetSnap && (
                 <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-xs font-medium text-muted-foreground">Target Aset</p>
+                      <p className="text-xs font-medium text-muted-foreground">
+                        {t("targetAsset")}
+                      </p>
                       <p className="mt-0.5 font-semibold text-foreground">
-                        {targetSnap.name ?? "Aset"}
+                        {targetSnap.name ?? "—"}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         <span className="font-mono font-medium">{targetSnap.assetTag ?? "-"}</span>
@@ -416,7 +428,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                     {approval.targetId && (
                       <Link href={`/assets/${approval.targetId}`}>
                         <Button variant="outline" size="xs">
-                          Lihat Aset
+                          {t("viewAsset")}
                         </Button>
                       </Link>
                     )}
@@ -424,13 +436,12 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                 </div>
               )}
 
-              {/* Details Key-Value */}
               <div>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">Rincian Tambahan</p>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">
+                  {t("additionalDetails")}
+                </p>
                 {detailEntries.length === 0 ? (
-                  <p className="text-xs text-muted-foreground italic">
-                    Tidak ada rincian tambahan yang disertakan.
-                  </p>
+                  <p className="text-xs text-muted-foreground italic">{t("noDetails")}</p>
                 ) : (
                   <dl className="divide-y divide-border/60 rounded-lg border border-border/60">
                     {detailEntries.map(([key, value]) => (
@@ -439,7 +450,23 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                         className="flex flex-col justify-between gap-1 px-3 py-2 text-xs sm:flex-row sm:items-start sm:gap-4"
                       >
                         <dt className="shrink-0 font-medium text-muted-foreground">
-                          {DETAIL_KEY_LABELS[key] ?? key}
+                          {DETAIL_KEYS.has(key)
+                            ? tKeys(
+                                key as
+                                  | "leaveType"
+                                  | "startDate"
+                                  | "endDate"
+                                  | "proposedPosition"
+                                  | "effectiveDate"
+                                  | "itemName"
+                                  | "quantity"
+                                  | "estimatedCost"
+                                  | "category"
+                                  | "reason"
+                                  | "notes"
+                                  | "urgency",
+                              )
+                            : key}
                         </dt>
                         <dd className="text-left wrap-break-word whitespace-pre-wrap text-foreground sm:text-right">
                           {formatDetailValue(key, value)}
@@ -452,25 +479,20 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
             </CardContent>
           </Card>
 
-          {/* Approval Steps Timeline */}
           <Card className="p-4 shadow-2xs sm:p-5" data-testid="approval-steps-timeline">
             <CardHeader className="flex flex-row items-center gap-2 border-b border-border/60 p-0 pb-3">
               <GitBranch className="size-4 text-primary" aria-hidden="true" />
               <div>
                 <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-                  Timeline Approval Steps
+                  {t("timelineTitle")}
                 </CardTitle>
-                <CardDescription className="text-xs">
-                  Urutan persetujuan berjenjang beserta snapshot identitas approver.
-                </CardDescription>
+                <CardDescription className="text-xs">{t("timelineDesc")}</CardDescription>
               </div>
             </CardHeader>
 
             <CardContent className="p-0 pt-4">
               {steps.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Tidak ada langkah approval tercatat.
-                </p>
+                <p className="text-xs text-muted-foreground">{t("noSteps")}</p>
               ) : (
                 <ol className="relative space-y-4">
                   {steps.map((step: ApprovalStep, index) => {
@@ -529,11 +551,11 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-semibold text-foreground">
-                                Langkah #{step.stepOrder}
+                                {t("stepLabel", { order: step.stepOrder })}
                               </span>
                               {isCurrent && (
                                 <Badge variant="default" className="text-[10px]">
-                                  Aktif Sekarang
+                                  {t("activeNow")}
                                 </Badge>
                               )}
                             </div>
@@ -543,7 +565,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                           <div className="mt-2 space-y-1 text-muted-foreground">
                             {step.approver ? (
                               <p>
-                                Approver:{" "}
+                                {t("approver")}{" "}
                                 <strong className="text-foreground">
                                   {step.approver.fullName}
                                 </strong>{" "}
@@ -551,21 +573,24 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                               </p>
                             ) : (
                               <p>
-                                Kriteria Approver:{" "}
+                                {t("approverCriteria")}{" "}
                                 <strong className="text-foreground">
                                   {[
-                                    step.requiredRole ? `Role ${step.requiredRole}` : null,
+                                    step.requiredRole
+                                      ? t("rolePrefix", { role: step.requiredRole })
+                                      : null,
                                     step.requiredPositionLevel
-                                      ? (POSITION_LEVEL_LABELS[step.requiredPositionLevel] ??
-                                        `Level >= ${step.requiredPositionLevel}`)
+                                      ? getLevelLabel(step.requiredPositionLevel)
                                       : null,
                                   ]
                                     .filter(Boolean)
-                                    .join(" & ") || "Sesuai konfigurasi"}
+                                    .join(" & ") || t("asConfigured")}
                                 </strong>
                               </p>
                             )}
-                            {step.actedAt && <p>Diproses: {formatTimestamp(step.actedAt)}</p>}
+                            {step.actedAt && (
+                              <p>{t("actedAt", { date: formatTimestamp(step.actedAt) })}</p>
+                            )}
                           </div>
 
                           {step.approverSnapshot && (
@@ -574,7 +599,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                               className="mt-2.5 rounded-md border border-border/60 bg-muted/30 p-2.5"
                             >
                               <p className="text-[11px] font-medium text-muted-foreground">
-                                Approver Snapshot (Saat Keputusan)
+                                {t("approverSnapshot")}
                               </p>
                               <p className="mt-0.5 font-semibold text-foreground">
                                 {step.approverSnapshot.name ?? "—"}
@@ -584,7 +609,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                                   step.approverSnapshot.position_title,
                                   step.approverSnapshot.department,
                                   step.approverSnapshot.level
-                                    ? `Level ${step.approverSnapshot.level}`
+                                    ? tLevels("fallback", { level: step.approverSnapshot.level })
                                     : null,
                                 ]
                                   .filter(Boolean)
@@ -601,7 +626,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                           {step.comments && (
                             <div className="mt-2.5 rounded-md border border-border/60 bg-background p-2.5 text-foreground">
                               <p className="text-[11px] font-medium text-muted-foreground">
-                                Catatan
+                                {t("notesLabel")}
                               </p>
                               <p className="mt-0.5 whitespace-pre-wrap">{step.comments}</p>
                             </div>
@@ -616,16 +641,13 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
           </Card>
         </div>
 
-        {/* Right column: Actions Panel */}
         <div className="flex flex-col gap-4">
           <Card className="p-4 shadow-2xs sm:p-5" data-testid="approval-actions-panel">
             <CardHeader className="border-b border-border/60 p-0 pb-3">
               <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-                Tindakan Approval
+                {t("actionsTitle")}
               </CardTitle>
-              <CardDescription className="text-xs">
-                Tindakan yang tersedia menyesuaikan status pengajuan dan hak akses Anda.
-              </CardDescription>
+              <CardDescription className="text-xs">{t("actionsDesc")}</CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-4 p-0 pt-4">
@@ -634,9 +656,9 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <Label htmlFor="approval-decision-comments" className="text-xs">
-                        Catatan Keputusan{" "}
+                        {t("decisionNotes")}{" "}
                         <span className="font-normal text-muted-foreground">
-                          (Wajib saat Reject)
+                          {t("requiredOnReject")}
                         </span>
                       </Label>
                       <span className="text-[11px] text-muted-foreground">
@@ -645,7 +667,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                     </div>
                     <Textarea
                       id="approval-decision-comments"
-                      placeholder="Tambahkan catatan persetujuan atau alasan penolakan..."
+                      placeholder={t("decisionPlaceholder")}
                       value={comments}
                       onChange={(e) => {
                         setComments(e.target.value)
@@ -683,7 +705,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                       ) : (
                         <CheckCircle2 className="size-4" aria-hidden="true" />
                       )}
-                      <span>Approve</span>
+                      <span>{t("approve")}</span>
                     </Button>
                     <Button
                       type="button"
@@ -699,7 +721,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                       ) : (
                         <XCircle className="size-4" aria-hidden="true" />
                       )}
-                      <span>Reject</span>
+                      <span>{t("reject")}</span>
                     </Button>
                   </div>
                 </div>
@@ -726,17 +748,14 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                         data-testid="reassign-approval-button"
                       >
                         <UserCog className="size-4" aria-hidden="true" />
-                        <span>Reassign Approver</span>
+                        <span>{t("reassign")}</span>
                       </Button>
                     }
                   />
                   <DialogContent className="sm:max-w-md" data-testid="reassign-approval-dialog">
                     <DialogHeader>
-                      <DialogTitle>Alihkan Approver</DialogTitle>
-                      <DialogDescription>
-                        Pilih karyawan aktif yang memiliki izin approve untuk menggantikan approver
-                        langkah ini.
-                      </DialogDescription>
+                      <DialogTitle>{t("reassignTitle")}</DialogTitle>
+                      <DialogDescription>{t("reassignDesc")}</DialogDescription>
                     </DialogHeader>
 
                     <form onSubmit={handleReassignSubmit} className="space-y-4 pt-1">
@@ -751,7 +770,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
 
                       {pendingSteps.length > 1 && (
                         <div className="space-y-1.5">
-                          <Label htmlFor="reassign-step-order">Langkah Pending</Label>
+                          <Label htmlFor="reassign-step-order">{t("pendingStepLabel")}</Label>
                           <Select
                             value={reassignStepOrder}
                             onValueChange={(value) => {
@@ -759,12 +778,14 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                             }}
                           >
                             <SelectTrigger id="reassign-step-order" className="w-full">
-                              <SelectValue>Langkah #{reassignStepOrder}</SelectValue>
+                              <SelectValue>
+                                {t("stepLabel", { order: reassignStepOrder })}
+                              </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
                               {pendingSteps.map((step) => (
                                 <SelectItem key={step.id} value={String(step.stepOrder)}>
-                                  Langkah #{step.stepOrder}
+                                  {t("stepLabel", { order: step.stepOrder })}
                                   {step.requiredRole ? ` (${step.requiredRole})` : ""}
                                 </SelectItem>
                               ))}
@@ -775,7 +796,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
 
                       <div className="space-y-1.5">
                         <Label htmlFor="reassign-search-input">
-                          Approver Baru <span className="text-destructive">*</span>
+                          {t("newApprover")} <span className="text-destructive">*</span>
                         </Label>
 
                         {reassignEmployee && (
@@ -793,7 +814,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                               variant="ghost"
                               size="icon-xs"
                               onClick={() => setReassignEmployee(null)}
-                              aria-label="Hapus pilihan approver"
+                              aria-label={t("clearApproverAria")}
                             >
                               <X className="size-3.5" />
                             </Button>
@@ -807,7 +828,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                           />
                           <Input
                             id="reassign-search-input"
-                            placeholder="Cari nama karyawan aktif..."
+                            placeholder={t("reassignSearchPlaceholder")}
                             value={reassignSearch}
                             onChange={(e) => setReassignSearch(e.target.value)}
                             className="pl-8"
@@ -818,11 +839,11 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                         <div className="overflow-hidden rounded-lg border border-border bg-popover">
                           {isLoadingCandidates ? (
                             <div className="flex items-center justify-center gap-2 p-3 text-xs text-muted-foreground">
-                              <Loader2 className="size-3.5 animate-spin" /> Mencari karyawan...
+                              <Loader2 className="size-3.5 animate-spin" /> {t("reassignLoading")}
                             </div>
                           ) : candidates.length === 0 ? (
                             <p className="p-3 text-center text-xs text-muted-foreground">
-                              Tidak ada karyawan aktif yang tersedia.
+                              {t("reassignNoCandidates")}
                             </p>
                           ) : (
                             <ul className="max-h-40 overflow-y-auto p-1">
@@ -857,17 +878,13 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                             </ul>
                           )}
                         </div>
-                        <p className="text-[11px] text-muted-foreground">
-                          Backend memvalidasi bahwa approver memiliki akun aktif dan izin{" "}
-                          <code>approvals.approve</code>.
-                        </p>
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="reassign-reason">Alasan Reassign (Opsional)</Label>
+                        <Label htmlFor="reassign-reason">{t("reassignReasonLabel")}</Label>
                         <Textarea
                           id="reassign-reason"
-                          placeholder="misal: Approver sebelumnya sedang cuti."
+                          placeholder={t("reassignReasonPlaceholder")}
                           value={reassignReason}
                           onChange={(e) => setReassignReason(e.target.value)}
                           rows={2}
@@ -883,7 +900,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                           disabled={isReassigning}
                           onClick={() => setReassignOpen(false)}
                         >
-                          Batal
+                          {tCommon("cancel")}
                         </Button>
                         <Button type="submit" disabled={isReassigning} className="gap-1.5">
                           {isReassigning ? (
@@ -891,7 +908,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                           ) : (
                             <UserCheck className="size-4" />
                           )}
-                          <span>Simpan Reassign</span>
+                          <span>{t("reassignSubmit")}</span>
                         </Button>
                       </div>
                     </form>
@@ -910,25 +927,22 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                         data-testid="cancel-approval-button"
                       >
                         <Ban className="size-4" aria-hidden="true" />
-                        <span>Batalkan Pengajuan</span>
+                        <span>{t("cancelRequest")}</span>
                       </Button>
                     }
                   />
                   <AlertDialogContent data-testid="cancel-approval-dialog">
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Batalkan Pengajuan #{approval.id}?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Seluruh langkah approval yang masih menunggu akan dilewati dan status
-                        pengajuan menjadi dibatalkan.
-                      </AlertDialogDescription>
+                      <AlertDialogTitle>{t("cancelTitle")}</AlertDialogTitle>
+                      <AlertDialogDescription>{t("cancelDesc")}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="space-y-1.5">
                       <Label htmlFor="cancel-reason-input" className="text-xs">
-                        Alasan Pembatalan (Opsional)
+                        {t("cancelReasonLabel")}
                       </Label>
                       <Textarea
                         id="cancel-reason-input"
-                        placeholder="misal: Pengajuan tidak lagi diperlukan."
+                        placeholder={t("cancelReasonPlaceholder")}
                         value={cancelReason}
                         onChange={(e) => setCancelReason(e.target.value)}
                         rows={3}
@@ -937,7 +951,9 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                       />
                     </div>
                     <AlertDialogFooter>
-                      <AlertDialogCancel disabled={isCancelling}>Kembali</AlertDialogCancel>
+                      <AlertDialogCancel disabled={isCancelling}>
+                        {tCommon("cancel")}
+                      </AlertDialogCancel>
                       <AlertDialogAction
                         disabled={isCancelling}
                         onClick={(event) => {
@@ -947,7 +963,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                         className="text-destructive-foreground bg-destructive hover:bg-destructive/90"
                         data-testid="confirm-cancel-approval-button"
                       >
-                        {isCancelling ? "Membatalkan..." : "Ya, Batalkan"}
+                        {isCancelling ? tCommon("processing") : t("cancelRequest")}
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
@@ -959,9 +975,7 @@ export function ApprovalDetailView({ approval }: ApprovalDetailViewProps) {
                   data-testid="approval-no-actions-notice"
                   className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground"
                 >
-                  {approval.status === "pending" || approval.status === "in_progress"
-                    ? "Pengajuan ini sedang menunggu keputusan dari approver langkah aktif."
-                    : "Pengajuan ini sudah selesai diproses dan bersifat read-only."}
+                  {t("noActionsAvailable")}
                 </div>
               )}
             </CardContent>

@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AssetMobileCard } from "./asset-mobile-card"
 import type { Asset } from "../types"
 
@@ -20,14 +20,14 @@ describe("AssetMobileCard (EMPTRACK-87)", () => {
   }
 
   it("renders asset basic information correctly", () => {
-    const html = renderToStaticMarkup(<AssetMobileCard asset={mockAsset} />)
+    const html = renderWithIntl(<AssetMobileCard asset={mockAsset} />)
 
     expect(html).toContain("MacBook Pro 16")
     expect(html).toContain("AST-00001")
     expect(html).toContain("Laptop")
     expect(html).toContain("M3 Max, 36GB RAM")
-    expect(html).toContain("Available")
-    expect(html).toContain("Unassigned")
+    expect(html).toContain("Tersedia")
+    expect(html).toContain("Belum Ditugaskan")
   })
 
   it("renders assigned employee name when assignedTo is present", () => {
@@ -44,13 +44,13 @@ describe("AssetMobileCard (EMPTRACK-87)", () => {
       },
     }
 
-    const html = renderToStaticMarkup(<AssetMobileCard asset={assignedAsset} />)
+    const html = renderWithIntl(<AssetMobileCard asset={assignedAsset} />)
     expect(html).toContain("Ahmad Dahlan")
-    expect(html).toContain("Assigned")
+    expect(html).toContain("Ditugaskan")
   })
 
   it("creates selected mobile card element with data-selected attribute", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AssetMobileCard asset={mockAsset} isSelected={true} onSelectChange={() => {}} />,
     )
     expect(html).toContain('data-selected="true"')

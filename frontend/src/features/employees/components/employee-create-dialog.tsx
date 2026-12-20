@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Plus } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -20,34 +21,19 @@ import type { EmployeeFormValues } from "../schema/employee-form.schema"
 import { useControllableState } from "@/hooks/use-controllable-state"
 
 export interface EmployeeCreateDialogProps {
-  /**
-   * Kustomisasi elemen tombol trigger pemanggil dialog.
-   */
   trigger?: React.ReactNode
-  /**
-   * State controlled untuk membuka dialog.
-   */
   open?: boolean
-  /**
-   * Callback ketika state buka/tutup berubah.
-   */
   onOpenChange?: (open: boolean) => void
-  /**
-   * CSS class tambahan untuk dialog content.
-   */
   className?: string
 }
 
-/**
- * Komponen modal Dialog untuk membuat karyawan baru.
- * Terintegrasi langsung dengan hook useCreateEmployee (POST /api/employees).
- */
 export function EmployeeCreateDialog({
   trigger,
   open: controlledOpen,
   onOpenChange: setControlledOpen,
   className,
 }: EmployeeCreateDialogProps) {
+  const t = useTranslations("employees.form")
   const [isOpen, setIsOpen] = useControllableState({
     value: controlledOpen,
     defaultValue: false,
@@ -84,7 +70,7 @@ export function EmployeeCreateDialog({
           ) : (
             <Button size="sm" className="gap-2">
               <Plus className="size-4" aria-hidden="true" />
-              <span>Tambah Karyawan</span>
+              <span>{t("createTrigger")}</span>
             </Button>
           )
         }
@@ -96,11 +82,8 @@ export function EmployeeCreateDialog({
       >
         <div className="flex max-h-[90vh] flex-col">
           <DialogHeader className="border-b px-6 py-4">
-            <DialogTitle className="text-lg font-semibold">Tambah Karyawan Baru</DialogTitle>
-            <DialogDescription>
-              Isi data lengkap di bawah ini untuk mendaftarkan karyawan baru ke dalam sistem
-              EmpTrack.
-            </DialogDescription>
+            <DialogTitle className="text-lg font-semibold">{t("createTitle")}</DialogTitle>
+            <DialogDescription>{t("createDescription")}</DialogDescription>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto px-6 py-4">

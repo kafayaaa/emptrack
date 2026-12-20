@@ -1,5 +1,9 @@
+"use client"
+
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
+import { useFormatters } from "@/i18n"
 import type { EmployeeDashboardMetrics } from "../types"
 
 export interface DepartmentDistributionProps {
@@ -7,7 +11,8 @@ export interface DepartmentDistributionProps {
 }
 
 export function DepartmentDistribution({ metrics }: DepartmentDistributionProps) {
-  const numberFormatter = React.useMemo(() => new Intl.NumberFormat("id-ID"), [])
+  const t = useTranslations("dashboard.departmentDistribution")
+  const { formatNumber } = useFormatters()
 
   const sortedDepartments = React.useMemo(() => {
     return [...metrics.departments].sort((a, b) => b.count - a.count)
@@ -16,12 +21,8 @@ export function DepartmentDistribution({ metrics }: DepartmentDistributionProps)
   return (
     <Card data-testid="department-distribution" className="flex flex-col justify-between">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base font-semibold text-foreground">
-          Distribusi Departemen
-        </CardTitle>
-        <CardDescription className="text-xs">
-          Komposisi tenaga kerja pada tiap divisi dan departemen perusahaan.
-        </CardDescription>
+        <CardTitle className="text-base font-semibold text-foreground">{t("title")}</CardTitle>
+        <CardDescription className="text-xs">{t("description")}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-3">
@@ -34,9 +35,7 @@ export function DepartmentDistribution({ metrics }: DepartmentDistributionProps)
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-foreground">{dept.department}</span>
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-foreground">
-                  {numberFormatter.format(dept.count)}
-                </span>
+                <span className="font-semibold text-foreground">{formatNumber(dept.count)}</span>
                 <span className="w-8 text-right text-[11px] text-muted-foreground">
                   {dept.percentage}%
                 </span>

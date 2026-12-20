@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
 import { AssetDetailView } from "./asset-detail-view"
@@ -74,7 +74,7 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
   }
 
   it("merender informasi detail aset lengkap dan semantik", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetDetailView asset={dummyAsset} />
       </AuthProvider>,
@@ -85,16 +85,16 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
     expect(html).toContain("MacBook Pro 16 M3 Max</h1>")
 
     // Navigasi Kembali
-    expect(html).toContain('<nav aria-label="Back navigation"')
+    expect(html).toContain('<nav aria-label="Navigasi kembali"')
     expect(html).toContain("Kembali ke Daftar Aset")
 
     // Badges & Tag
     expect(html).toContain("AST-00001")
     expect(html).toContain("Laptop")
-    expect(html).toContain("Assigned")
+    expect(html).toContain("Ditugaskan")
 
     // Spesifikasi Hardware
-    expect(html).toContain("Hardware &amp; Identitas Teknis")
+    expect(html).toContain("Perangkat Keras &amp; Identitas Teknis")
     expect(html).toContain("M3 Max / 36GB RAM")
     expect(html).toContain("SN123456")
 
@@ -111,7 +111,7 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
   })
 
   it("merender kartu informasi karyawan penerima jika aset ditugaskan (assigned)", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetDetailView asset={dummyAsset} />
       </AuthProvider>,
@@ -134,14 +134,14 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
       assignedTo: null,
     }
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetDetailView asset={unassignedAsset} />
       </AuthProvider>,
     )
 
     expect(html).toContain('data-testid="asset-unassigned-info"')
-    expect(html).toContain("Aset Belum Ditugaskan (Available)")
+    expect(html).toContain("Aset Belum Ditugaskan (Tersedia)")
     expect(html).toContain('data-testid="asset-assign-button"')
     expect(html).toContain("Tugaskan Aset Ini")
     expect(html).not.toContain('data-testid="asset-return-button"')
@@ -152,7 +152,7 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
     const inventoryUser = createTestUser(ROLE_NAMES.InventoryStaff)
     const hrUser = createTestUser(ROLE_NAMES.HrStaff)
 
-    const inventoryHtml = renderToStaticMarkup(
+    const inventoryHtml = renderWithIntl(
       <AuthProvider user={inventoryUser}>
         <AssetDetailView asset={dummyAsset} />
       </AuthProvider>,
@@ -161,7 +161,7 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
     expect(inventoryHtml).toContain("Kembalikan Aset")
     expect(inventoryHtml).toContain('data-testid="asset-assignment-history-mock"')
 
-    const hrHtml = renderToStaticMarkup(
+    const hrHtml = renderWithIntl(
       <AuthProvider user={hrUser}>
         <AssetDetailView asset={dummyAsset} />
       </AuthProvider>,
@@ -177,7 +177,7 @@ describe("AssetDetailView component (EMPTRACK-92)", () => {
       assignedTo: null,
     }
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetDetailView asset={maintenanceAsset} />
       </AuthProvider>,

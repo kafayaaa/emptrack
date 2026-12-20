@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { deleteEmployee, employeeKeys, type DeleteEmployeeResponse } from "../api/employees.api"
 import { assetKeys } from "@/features/assets/api/asset-keys"
@@ -59,6 +60,7 @@ export interface UseDeleteEmployeeOptions {
 export function useDeleteEmployee(options?: UseDeleteEmployeeOptions) {
   const queryClient = useQueryClient()
   const router = useRouter()
+  const t = useTranslations("employees.form")
 
   return useMutation<DeleteEmployeeResponse, Error, string, DeleteEmployeeMutationContext>({
     mutationFn: (id: string) => deleteEmployee(id),
@@ -94,11 +96,11 @@ export function useDeleteEmployee(options?: UseDeleteEmployeeOptions) {
       // Rollback cache lists (paginated & infinite)
       rollbackEmployeeLists(queryClient, context)
 
-      toast.error("Gagal Menghapus Karyawan", {
+      toast.error(t("deleteErrorTitle"), {
         description:
           error instanceof Error
-            ? `${error.message}. Tindakan dibatalkan dan data dipulihkan.`
-            : "Terjadi kesalahan pada sistem saat menghapus data. Tindakan dibatalkan dan data dipulihkan.",
+            ? t("deleteRollbackError", { message: error.message })
+            : t("deleteRollbackFallback"),
       })
 
       options?.onError?.(error instanceof Error ? error : new Error(String(error)), id, context)
@@ -108,9 +110,10 @@ export function useDeleteEmployee(options?: UseDeleteEmployeeOptions) {
       queryClient.removeQueries({ queryKey: employeeKeys.detail(id) })
 
       // Notifikasi toast sukses
-      const nameText = options?.employeeName ? `${options.employeeName} ` : ""
-      toast.success("Karyawan Berhasil Dihapus", {
-        description: `Data karyawan ${nameText}telah berhasil dihapus dari sistem.`.trim(),
+      toast.success(t("deleteSuccessTitle"), {
+        description: options?.employeeName
+          ? t("deleteSuccessDescNamed", { name: options.employeeName })
+          : t("deleteSuccessDesc"),
       })
 
       // Redirect otomatis jika diminta (misal dari halaman detail)

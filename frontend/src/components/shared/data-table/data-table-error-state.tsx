@@ -1,5 +1,8 @@
+"use client"
+
 import * as React from "react"
 import { AlertCircle, RefreshCw } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { TableRow, TableCell } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 
@@ -13,14 +16,19 @@ export interface DataTableErrorContentProps {
 }
 
 export function DataTableErrorContent({
-  title = "Gagal memuat data",
-  description = "Terjadi kesalahan saat memuat atau memproses data tabel.",
+  title,
+  description,
   errorMessage,
-  retryLabel = "Coba lagi",
+  retryLabel,
   onRetry,
   headingLevel = "h2",
 }: DataTableErrorContentProps) {
+  const tErrors = useTranslations("errors.table")
+  const tCommon = useTranslations("common")
   const Heading = headingLevel
+  const resolvedTitle = title ?? tErrors("loadFailedTitle")
+  const resolvedDescription = description ?? tErrors("loadFailedDescription")
+  const resolvedRetryLabel = retryLabel ?? tCommon("retry")
 
   return (
     <div
@@ -33,10 +41,10 @@ export function DataTableErrorContent({
       </div>
       <div className="max-w-md space-y-1">
         <Heading className="text-base font-semibold tracking-tight text-foreground">
-          {title}
+          {resolvedTitle}
         </Heading>
-        {description ? (
-          <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+        {resolvedDescription ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">{resolvedDescription}</p>
         ) : null}
         {errorMessage ? (
           <p className="mt-1.5 rounded-md border border-destructive/20 bg-destructive/5 px-3 py-1 font-mono text-[11px] font-medium break-all text-destructive">
@@ -48,7 +56,7 @@ export function DataTableErrorContent({
         <div className="mt-2 flex items-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={onRetry} className="gap-2">
             <RefreshCw className="size-3.5" />
-            {retryLabel}
+            {resolvedRetryLabel}
           </Button>
         </div>
       ) : null}

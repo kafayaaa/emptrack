@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import AssetDetailPage, { generateMetadata } from "./page"
 import * as serverApiModule from "@/features/assets/api/assets.server"
 import type { Asset } from "@/features/assets/schema/asset.schema"
@@ -61,7 +61,7 @@ describe("AssetDetailPage (/assets/[id]) (EMPTRACK-92)", () => {
       expect(metadata.title).toBe("MacBook Pro 16 (AST-00001)")
       expect(metadata.description).toContain("MacBook Pro 16")
       expect(metadata.description).toContain("AST-00001")
-      expect(metadata.description).toContain("available")
+      expect(metadata.description).toContain("Tersedia")
     })
 
     it("menghasilkan fallback metadata robot noindex jika aset tidak ditemukan", async () => {
@@ -71,7 +71,7 @@ describe("AssetDetailPage (/assets/[id]) (EMPTRACK-92)", () => {
         params: Promise.resolve({ id: "unknown" }),
       })
 
-      expect(metadata.title).toBe("Asset Not Found")
+      expect(metadata.title).toBe("Aset Tidak Ditemukan")
       expect(metadata.robots).toEqual({ index: false, follow: false })
     })
   })
@@ -84,7 +84,7 @@ describe("AssetDetailPage (/assets/[id]) (EMPTRACK-92)", () => {
         params: Promise.resolve({ id: "ast-1" }),
       })
 
-      const html = renderToStaticMarkup(jsx)
+      const html = renderWithIntl(jsx)
       expect(html).toContain("Asset Container ID: ast-1")
       expect(html).toContain("Initial: MacBook Pro 16")
     })
@@ -144,7 +144,7 @@ describe("AssetDetailPage (/assets/[id]) (EMPTRACK-92)", () => {
       const jsx = await AssetDetailPage({
         params: Promise.resolve({ id: "ast-99" }),
       })
-      const html = renderToStaticMarkup(jsx)
+      const html = renderWithIntl(jsx)
 
       expect(html).toContain('data-testid="asset-detail-forbidden"')
       expect(html).toContain('href="/assets"')

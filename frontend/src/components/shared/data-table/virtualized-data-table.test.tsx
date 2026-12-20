@@ -1,5 +1,5 @@
 import React from "react"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { describe, expect, it, vi } from "vitest"
 import { createColumnHelper } from "@tanstack/react-table"
 import { Users } from "lucide-react"
@@ -165,7 +165,7 @@ describe("virtualized-data-table.tsx (VirtualizedDataTable Component)", () => {
 
   it("renders accessible table aria-label and TableHead aria-sort", () => {
     const data = generateUsers(5)
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <VirtualizedDataTable
         ariaLabel="Tabel Data Karyawan (Scroll Tak Hingga)"
         columns={testColumns}

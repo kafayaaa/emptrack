@@ -9,6 +9,12 @@ import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { Employee } from "../types"
 import type { EmployeeListResponse } from "../schema/employee.schema"
 
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
+
 const mockPush = vi.fn()
 
 vi.mock("next/navigation", () => ({

@@ -1,10 +1,11 @@
 import React from "react"
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
-import EmployeePage, { metadata } from "./page"
+import EmployeePage, { generateMetadata } from "./page"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import * as authServerModule from "@/features/auth/api/auth.server"
 import { createTestUser } from "@/test/auth-test-utils"
+import { withIntl } from "@/test/i18n-test-utils"
 
 const mockRedirect = vi.fn()
 vi.mock("next/navigation", () => ({
@@ -42,8 +43,9 @@ describe("EmployeePage", () => {
     vi.unstubAllEnvs()
   })
 
-  it("has correct page title metadata", () => {
-    expect(metadata.title).toBe("Employees")
+  it("has correct page title metadata", async () => {
+    const metadata = await generateMetadata()
+    expect(metadata.title).toBe("Karyawan")
   })
 
   it("renders heading, description, create dialog button, and benchmark link in non-production", async () => {
@@ -52,12 +54,12 @@ describe("EmployeePage", () => {
     vi.mocked(authServerModule.getCurrentUserServer).mockResolvedValue(user)
 
     const pageJsx = await EmployeePage()
-    const html = renderToStaticMarkup(<AuthProvider user={user}>{pageJsx}</AuthProvider>)
+    const html = renderToStaticMarkup(withIntl(<AuthProvider user={user}>{pageJsx}</AuthProvider>))
 
-    expect(html).toContain("Employees</h1>")
-    expect(html).toContain("Manage and monitor all organization members")
+    expect(html).toContain("Karyawan</h1>")
+    expect(html).toContain("Kelola direktori karyawan organisasi dan pantau status kepegawaian.")
     expect(html).toContain("Tambah Karyawan")
-    expect(html).toContain("Virtualization Benchmark (10k)")
+    expect(html).toContain("Tolok Ukur Virtualisasi (10k)")
     expect(html).toContain("/employees/benchmark")
   })
 
@@ -67,10 +69,10 @@ describe("EmployeePage", () => {
     vi.mocked(authServerModule.getCurrentUserServer).mockResolvedValue(user)
 
     const pageJsx = await EmployeePage()
-    const html = renderToStaticMarkup(<AuthProvider user={user}>{pageJsx}</AuthProvider>)
+    const html = renderToStaticMarkup(withIntl(<AuthProvider user={user}>{pageJsx}</AuthProvider>))
 
-    expect(html).toContain("Employees</h1>")
-    expect(html).not.toContain("Virtualization Benchmark (10k)")
+    expect(html).toContain("Karyawan</h1>")
+    expect(html).not.toContain("Tolok Ukur Virtualisasi (10k)")
     expect(html).not.toContain("/employees/benchmark")
   })
 
@@ -80,9 +82,11 @@ describe("EmployeePage", () => {
       vi.mocked(authServerModule.getCurrentUserServer).mockResolvedValue(user)
 
       const pageJsx = await EmployeePage()
-      const html = renderToStaticMarkup(<AuthProvider user={user}>{pageJsx}</AuthProvider>)
+      const html = renderToStaticMarkup(
+        withIntl(<AuthProvider user={user}>{pageJsx}</AuthProvider>),
+      )
 
-      expect(html).toContain("Employees</h1>")
+      expect(html).toContain("Karyawan</h1>")
       expect(html).not.toContain("Tambah Karyawan")
     }
   })
@@ -101,7 +105,7 @@ describe("EmployeePage", () => {
     vi.mocked(authServerModule.getCurrentUserServer).mockResolvedValue(user)
 
     const pageJsx = await EmployeePage()
-    const html = renderToStaticMarkup(<AuthProvider user={user}>{pageJsx}</AuthProvider>)
+    const html = renderToStaticMarkup(withIntl(<AuthProvider user={user}>{pageJsx}</AuthProvider>))
 
     expect(html).toContain('data-testid="employee-unlinked-profile"')
     expect(html).not.toContain("Tambah Karyawan")

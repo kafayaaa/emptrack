@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import * as nuqsModule from "nuqs"
 import { AssetSearchInput } from "./asset-search-input"
 
@@ -30,21 +30,19 @@ describe("AssetSearchInput component (EMPTRACK-89)", () => {
   })
 
   it("merender dengan placeholder default pencarian aset", () => {
-    const html = renderToStaticMarkup(<AssetSearchInput />)
+    const html = renderWithIntl(<AssetSearchInput />)
     expect(html).toContain('placeholder="Cari nama aset, tag, model, atau nomor seri..."')
     expect(html).toContain('aria-label="Cari aset"')
   })
 
   it("merender nilai controlled search saat diberikan melalui prop", () => {
-    const html = renderToStaticMarkup(
-      <AssetSearchInput search="MacBook" placeholder="Filter aset..." />,
-    )
+    const html = renderWithIntl(<AssetSearchInput search="MacBook" placeholder="Filter aset..." />)
     expect(html).toContain('value="MacBook"')
     expect(html).toContain('placeholder="Filter aset..."')
   })
 
   it("memanggil useQueryState dari nuqs dengan konfigurasi yang tepat", () => {
-    renderToStaticMarkup(<AssetSearchInput />)
+    renderWithIntl(<AssetSearchInput />)
 
     expect(nuqsModule.useQueryState).toHaveBeenCalledWith(
       "search",

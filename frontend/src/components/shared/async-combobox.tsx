@@ -2,9 +2,11 @@
 
 import * as React from "react"
 import { Check, Loader2, RefreshCw, Search, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { useFormatters } from "@/i18n"
 
 export interface AsyncComboboxOption {
   value: string
@@ -13,98 +15,28 @@ export interface AsyncComboboxOption {
 }
 
 export interface AsyncComboboxProps {
-  /**
-   * Currently selected option value (empty string / null means unselected).
-   */
   value?: string | null
-  /**
-   * Pre-resolved option label metadata for displaying the selected item.
-   */
   selectedOption?: AsyncComboboxOption | null
-  /**
-   * Fetched options to display in the dropdown listbox.
-   */
   options: AsyncComboboxOption[]
-  /**
-   * Controlled search text.
-   */
   searchValue: string
-  /**
-   * Callback fired when the search input changes.
-   */
   onSearchChange: (value: string) => void
-  /**
-   * Callback fired when an option is selected or cleared.
-   */
   onValueChange: (value: string | null, option: AsyncComboboxOption | null) => void
-  /**
-   * Optional callback when dropdown open state changes (useful to lazy-enable queries).
-   */
   onOpenChange?: (open: boolean) => void
-  /**
-   * Whether options are currently loading / fetching.
-   */
   isLoading?: boolean
-  /**
-   * Whether an error occurred while fetching options.
-   */
   isError?: boolean
-  /**
-   * Error message shown when isError is true.
-   */
   errorMessage?: string
-  /**
-   * Callback to retry loading options after an error.
-   */
   onRetry?: () => void
-  /**
-   * Total matching records (for displaying "Showing X of Y" hint).
-   */
   totalCount?: number
-  /**
-   * Placeholder for the search input.
-   */
   placeholder?: string
-  /**
-   * Text shown when options are empty.
-   */
   emptyText?: string
-  /**
-   * Accessible label for the combobox input.
-   */
   ariaLabel?: string
-  /**
-   * Accessible label for the listbox.
-   */
   listboxLabel?: string
-  /**
-   * Text shown in the clear button aria-label.
-   */
   clearAriaLabel?: string
-  /**
-   * Disables interactions.
-   */
   disabled?: boolean
-  /**
-   * Visual variant: "field" renders a full-width form control with a selected card;
-   * "filter" renders a compact filter-bar trigger that opens a floating dropdown panel.
-   */
   variant?: "field" | "filter"
-  /**
-   * Optional prefix label for the filter variant (e.g., "Proyek").
-   */
   filterTitle?: string
-  /**
-   * Default label shown in filter variant when nothing is selected.
-   */
   filterAllLabel?: string
-  /**
-   * Optional test id prefix.
-   */
   "data-testid"?: string
-  /**
-   * Additional wrapper classes.
-   */
   className?: string
 }
 
@@ -125,18 +57,27 @@ export function AsyncCombobox({
   errorMessage,
   onRetry,
   totalCount,
-  placeholder = "Cari...",
-  emptyText = "Tidak ada hasil ditemukan.",
+  placeholder,
+  emptyText,
   ariaLabel,
-  listboxLabel = "Daftar pilihan",
-  clearAriaLabel = "Hapus pilihan",
+  listboxLabel,
+  clearAriaLabel,
   disabled = false,
   variant = "field",
   filterTitle,
-  filterAllLabel = "Semua",
+  filterAllLabel,
   "data-testid": testId,
   className,
 }: AsyncComboboxProps) {
+  const t = useTranslations("common")
+  const { formatNumber } = useFormatters()
+
+  const resolvedPlaceholder = placeholder ?? t("searchPlaceholder")
+  const resolvedEmptyText = emptyText ?? t("noResults")
+  const resolvedListboxLabel = listboxLabel ?? t("optionsList")
+  const resolvedClearAriaLabel = clearAriaLabel ?? t("clearSelection")
+  const resolvedFilterAllLabel = filterAllLabel ?? t("all")
+
   const [isOpen, setIsOpenState] = React.useState(false)
   const [activeIndex, setActiveIndex] = React.useState(0)
   const listboxId = React.useId()
@@ -226,7 +167,7 @@ export function AsyncCombobox({
               aria-expanded={isOpen}
               aria-controls={listboxId}
               aria-autocomplete="list"
-              aria-label={ariaLabel ?? placeholder}
+              aria-label={ariaLabel ?? resolvedPlaceholder}
               aria-activedescendant={
                 isOpen && clampedActiveIndex >= 0 && options[clampedActiveIndex]
                   ? `${listboxId}-option-${options[clampedActiveIndex].value}`
@@ -238,7 +179,7 @@ export function AsyncCombobox({
                 setActiveIndex(0)
               }}
               onKeyDown={handleKeyDown}
-              placeholder={placeholder}
+              placeholder={resolvedPlaceholder}
               className="h-8 pr-7 pl-8 text-xs"
               autoFocus
               data-testid={testId ? `${testId}-search` : undefined}
@@ -258,27 +199,27 @@ export function AsyncCombobox({
           role="alert"
           className="flex flex-col items-center gap-2 p-4 text-center text-xs text-muted-foreground"
         >
-          <p className="text-destructive">{errorMessage || "Gagal memuat data pilihan."}</p>
+          <p className="text-destructive">{errorMessage || t("loadOptionsFailed")}</p>
           {onRetry && (
             <Button type="button" variant="outline" size="xs" className="gap-1" onClick={onRetry}>
               <RefreshCw className="size-3" aria-hidden="true" />
-              <span>Coba Lagi</span>
+              <span>{t("retry")}</span>
             </Button>
           )}
         </div>
       ) : isLoading && options.length === 0 ? (
         <div className="flex items-center justify-center gap-2 p-4 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-          <span>Memuat data...</span>
+          <span>{t("loading")}</span>
         </div>
       ) : options.length === 0 ? (
-        <p className="p-4 text-center text-xs text-muted-foreground">{emptyText}</p>
+        <p className="p-4 text-center text-xs text-muted-foreground">{resolvedEmptyText}</p>
       ) : (
         <>
           <ul
             id={listboxId}
             role="listbox"
-            aria-label={listboxLabel}
+            aria-label={resolvedListboxLabel}
             className="max-h-56 overflow-y-auto p-1"
             data-testid={testId ? `${testId}-listbox` : undefined}
           >
@@ -294,7 +235,7 @@ export function AsyncCombobox({
                 }}
               >
                 <X className="size-3.5" aria-hidden="true" />
-                <span>{filterAllLabel}</span>
+                <span>{resolvedFilterAllLabel}</span>
               </li>
             )}
             {options.map((option, index) => {
@@ -335,8 +276,10 @@ export function AsyncCombobox({
           </ul>
           {typeof totalCount === "number" && totalCount > options.length && (
             <div className="border-t border-border/60 bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
-              Menampilkan {options.length} dari {totalCount.toLocaleString("id-ID")} hasil. Ketik
-              untuk mempersempit pencarian.
+              {t("showingOfTotal", {
+                shown: formatNumber(options.length),
+                total: formatNumber(totalCount),
+              })}
             </div>
           )}
         </>
@@ -345,6 +288,7 @@ export function AsyncCombobox({
   )
 
   if (variant === "filter") {
+    const selectedText = value ? displaySelectedLabel : resolvedFilterAllLabel
     return (
       <div ref={containerRef} className={cn("relative inline-block", className)}>
         <button
@@ -355,19 +299,19 @@ export function AsyncCombobox({
           aria-haspopup="listbox"
           aria-label={
             ariaLabel
-              ? `${ariaLabel}, nilai terpilih: ${value ? displaySelectedLabel : filterAllLabel}`
-              : `${filterTitle ?? "Filter"}: ${value ? displaySelectedLabel : filterAllLabel}`
+              ? t("filterValueAria", { label: ariaLabel, value: selectedText })
+              : `${filterTitle ?? t("filterLabel")}: ${selectedText}`
           }
           data-testid={testId}
           className="inline-flex h-8 max-w-64 items-center gap-1 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         >
           {filterTitle && <span className="shrink-0 text-muted-foreground">{filterTitle}:</span>}
-          <span className="truncate">{value ? displaySelectedLabel : filterAllLabel}</span>
+          <span className="truncate">{selectedText}</span>
           {value && !disabled ? (
             <span
               role="button"
               tabIndex={-1}
-              aria-label={clearAriaLabel}
+              aria-label={resolvedClearAriaLabel}
               className="ml-0.5 rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
               onClick={(event) => {
                 event.stopPropagation()
@@ -408,7 +352,7 @@ export function AsyncCombobox({
               setIsOpen(true)
               inputRef.current?.focus()
             }}
-            aria-label={clearAriaLabel}
+            aria-label={resolvedClearAriaLabel}
             data-testid={testId ? `${testId}-clear` : undefined}
           >
             <X className="size-3.5" aria-hidden="true" />
@@ -434,7 +378,7 @@ export function AsyncCombobox({
               ? `${listboxId}-option-${options[clampedActiveIndex].value}`
               : undefined
           }
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           value={searchValue}
           onChange={(event) => {
             onSearchChange(event.target.value)

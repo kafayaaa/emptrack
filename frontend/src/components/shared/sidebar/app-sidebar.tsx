@@ -13,6 +13,7 @@ import {
   TerminalIcon,
   UserCog,
 } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { NavMain } from "@/components/shared/sidebar/nav-main"
 import { NavUser } from "@/components/shared/sidebar/nav-user"
@@ -29,6 +30,7 @@ import { useApprovalCounts } from "@/features/approvals/hooks/use-approval-count
 import { PERMISSIONS, useAuth } from "@/features/auth"
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const t = useTranslations("nav")
   const { user, hasPermission, isEmployeeSelfScoped } = useAuth()
   const canViewApprovals = hasPermission(PERMISSIONS.approvalsView)
   const canApproveApprovals = hasPermission(PERMISSIONS.approvalsApprove)
@@ -44,6 +46,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const navMain = React.useMemo(() => {
     const items: {
+      id: string
       title: string
       url: string
       icon: React.ReactNode
@@ -53,7 +56,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
     if (hasPermission(PERMISSIONS.dashboardView)) {
       items.push({
-        title: "Dashboard",
+        id: "dashboard",
+        title: t("items.dashboard"),
         url: "/dashboard",
         icon: <Home />,
       })
@@ -61,7 +65,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
     if (hasPermission(PERMISSIONS.employeesView)) {
       items.push({
-        title: isEmployeeSelfScoped ? "Data Saya" : "Employees",
+        id: "employees",
+        title: isEmployeeSelfScoped ? t("items.myData") : t("items.employees"),
         url:
           isEmployeeSelfScoped && user.employeeId ? `/employees/${user.employeeId}` : "/employees",
         icon: <BookUser />,
@@ -70,7 +75,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
     if (hasPermission(PERMISSIONS.assetsView)) {
       items.push({
-        title: isEmployeeSelfScoped ? "Aset Saya" : "Assets",
+        id: "assets",
+        title: isEmployeeSelfScoped ? t("items.myAssets") : t("items.assets"),
         url: "/assets",
         icon: <Box />,
       })
@@ -78,15 +84,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
     if (canViewApprovals) {
       items.push({
-        title: "Approvals",
+        id: "approvals",
+        title: t("items.approvals"),
         url: "/approvals",
         icon: <ClipboardCheck />,
         badge: canApproveApprovals ? (approvalCounts?.pendingMyApproval ?? 0) : undefined,
         ...(canManageApprovals
           ? {
               items: [
-                { title: "Inbox", url: "/approvals" },
-                { title: "Approval Chains", url: "/approvals/chains" },
+                { title: t("items.approvalsInbox"), url: "/approvals" },
+                { title: t("items.approvalChains"), url: "/approvals/chains" },
               ],
             }
           : {}),
@@ -101,15 +108,17 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     canViewApprovals,
     hasPermission,
     isEmployeeSelfScoped,
+    t,
     user.employeeId,
   ])
 
   const navMasterData = React.useMemo(() => {
-    const items: { title: string; url: string; icon: React.ReactNode }[] = []
+    const items: { id: string; title: string; url: string; icon: React.ReactNode }[] = []
 
     if (canViewDepartments) {
       items.push({
-        title: "Departments",
+        id: "departments",
+        title: t("items.departments"),
         url: "/departments",
         icon: <Building2 />,
       })
@@ -117,7 +126,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
     if (canViewPositions) {
       items.push({
-        title: "Positions",
+        id: "positions",
+        title: t("items.positions"),
         url: "/positions",
         icon: <Briefcase />,
       })
@@ -125,14 +135,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
     if (canViewProjects) {
       items.push({
-        title: "Projects",
+        id: "projects",
+        title: t("items.projects"),
         url: "/projects",
         icon: <FolderKanban />,
       })
     }
 
     return items
-  }, [canViewDepartments, canViewPositions, canViewProjects])
+  }, [canViewDepartments, canViewPositions, canViewProjects, t])
 
   const navAdmin = React.useMemo(() => {
     if (!canViewUsers) {
@@ -140,12 +151,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     }
     return [
       {
-        title: "Users",
+        id: "users",
+        title: t("items.users"),
         url: "/users",
         icon: <UserCog />,
       },
     ]
-  }, [canViewUsers])
+  }, [canViewUsers, t])
 
   return (
     <Sidebar variant="inset" collapsible="icon" {...props}>
@@ -159,7 +171,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">EmpTrack</span>
                 <span className="truncate text-xs">
-                  {isEmployeeSelfScoped ? "Portal Karyawan" : "Manage your employees"}
+                  {isEmployeeSelfScoped ? t("employeePortal") : t("tagline")}
                 </span>
               </div>
             </SidebarMenuButton>
@@ -167,9 +179,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain label="Platform" items={navMain} />
-        <NavMain label="Master Data" items={navMasterData} />
-        <NavMain label="Admin" items={navAdmin} />
+        <NavMain label={t("groups.platform")} items={navMain} />
+        <NavMain label={t("groups.masterData")} items={navMasterData} />
+        <NavMain label={t("groups.admin")} items={navAdmin} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

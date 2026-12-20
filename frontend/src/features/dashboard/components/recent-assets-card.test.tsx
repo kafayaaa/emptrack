@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { RecentAssetsCard } from "./recent-assets-card"
 import type { DashboardRecentAsset } from "../types"
 
@@ -25,7 +25,7 @@ describe("RecentAssetsCard component (EMPTRACK-94)", () => {
   ]
 
   it("merender daftar aset terkini dengan tag, nama, kategori, dan tautan detail", () => {
-    const html = renderToStaticMarkup(<RecentAssetsCard assets={dummyAssets} />)
+    const html = renderWithIntl(<RecentAssetsCard assets={dummyAssets} />)
 
     expect(html).toContain('data-testid="recent-assets-card"')
     expect(html).toContain("Aset Baru &amp; Terkini")
@@ -38,7 +38,7 @@ describe("RecentAssetsCard component (EMPTRACK-94)", () => {
   })
 
   it("merender pesan kosong saat tidak ada data aset", () => {
-    const html = renderToStaticMarkup(<RecentAssetsCard assets={[]} />)
+    const html = renderWithIntl(<RecentAssetsCard assets={[]} />)
 
     expect(html).toContain("Belum ada data aset tercatat.")
   })

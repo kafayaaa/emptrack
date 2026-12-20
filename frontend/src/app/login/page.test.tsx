@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import LoginPage from "./page"
 
 vi.mock("@/features/auth", () => ({
@@ -16,7 +16,7 @@ describe("LoginPage (EMPTRACK-188)", () => {
     const jsx = await LoginPage({
       searchParams: Promise.resolve({ redirect: "/employees/42", reason: "idle" }),
     })
-    const html = renderToStaticMarkup(jsx)
+    const html = renderWithIntl(jsx)
 
     expect(html).toContain("redirect=/employees/42")
     expect(html).toContain("reason=idle")
@@ -26,7 +26,7 @@ describe("LoginPage (EMPTRACK-188)", () => {
     const jsx = await LoginPage({
       searchParams: Promise.resolve({ redirect: "//evil.com", reason: "arbitrary" }),
     })
-    const html = renderToStaticMarkup(jsx)
+    const html = renderWithIntl(jsx)
 
     expect(html).toContain("redirect=/dashboard")
     expect(html).toContain("reason=none")

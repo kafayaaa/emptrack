@@ -1,9 +1,13 @@
+"use client"
+
 import * as React from "react"
 import Link from "next/link"
 import { ArrowUpRight, Laptop, Calendar } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { AssetStatusBadge } from "@/features/assets/components/asset-status-badge"
+import { useFormatters } from "@/i18n"
 import type { DashboardRecentAsset } from "../types"
 
 export interface RecentAssetsCardProps {
@@ -17,18 +21,23 @@ export interface RecentAssetsCardProps {
 
 export function RecentAssetsCard({
   assets,
-  title = "Aset Baru & Terkini",
-  description = "Inventaris perangkat keras yang tercatat dalam sistem.",
-  viewAllLabel = "Semua Aset",
-  emptyTitle = "Belum ada data aset tercatat.",
-  emptyDescription = "Aset atau perangkat baru yang ditambahkan ke sistem akan tampil di sini.",
+  title,
+  description,
+  viewAllLabel,
+  emptyTitle,
+  emptyDescription,
 }: RecentAssetsCardProps) {
+  const t = useTranslations("dashboard.recentAssets")
+  const { formatDate } = useFormatters()
+
   return (
     <Card data-testid="recent-assets-card" className="flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <div>
-          <CardTitle className="text-base font-semibold text-foreground">{title}</CardTitle>
-          <CardDescription className="text-xs">{description}</CardDescription>
+          <CardTitle className="text-base font-semibold text-foreground">
+            {title ?? t("title")}
+          </CardTitle>
+          <CardDescription className="text-xs">{description ?? t("description")}</CardDescription>
         </div>
         <Link href="/assets">
           <Button
@@ -36,7 +45,7 @@ export function RecentAssetsCard({
             size="sm"
             className="h-8 gap-1 text-xs text-muted-foreground hover:text-foreground"
           >
-            <span>{viewAllLabel}</span>
+            <span>{viewAllLabel ?? t("viewAll")}</span>
             <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </Button>
         </Link>
@@ -49,8 +58,12 @@ export function RecentAssetsCard({
               <Laptop className="size-5.5 stroke-[1.75]" aria-hidden="true" />
             </div>
             <div className="flex flex-col gap-0.5">
-              <p className="text-xs font-semibold text-foreground">{emptyTitle}</p>
-              <p className="text-[11px] text-muted-foreground">{emptyDescription}</p>
+              <p className="text-xs font-semibold text-foreground">
+                {emptyTitle ?? t("emptyTitle")}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {emptyDescription ?? t("emptyDescription")}
+              </p>
             </div>
           </div>
         ) : (
@@ -81,7 +94,7 @@ export function RecentAssetsCard({
                           <span>•</span>
                           <span className="flex items-center gap-1">
                             <Calendar className="size-3" aria-hidden="true" />
-                            {asset.purchaseDate}
+                            {formatDate(asset.purchaseDate)}
                           </span>
                         </>
                       )}

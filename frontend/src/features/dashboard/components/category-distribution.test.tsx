@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { CategoryDistribution } from "./category-distribution"
 import type { AssetDashboardMetrics } from "../types"
 
@@ -21,7 +21,7 @@ describe("CategoryDistribution component (EMPTRACK-94)", () => {
   }
 
   it("merender daftar kategori yang terurut berdasarkan jumlah", () => {
-    const html = renderToStaticMarkup(<CategoryDistribution metrics={dummyMetrics} />)
+    const html = renderWithIntl(<CategoryDistribution metrics={dummyMetrics} />)
 
     expect(html).toContain('data-testid="category-distribution"')
     expect(html).toContain("Kategori Perangkat")

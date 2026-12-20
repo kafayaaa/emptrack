@@ -31,6 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { LucideIcon } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { DataTablePagination } from "./data-table-pagination"
 import { DataTableSkeleton } from "./data-table-skeleton"
 import { DataTableEmptyState, DataTableEmptyContent } from "./data-table-empty-state"
@@ -152,6 +153,7 @@ export function DataTable<TData extends RowData>({
   ariaLabel,
   renderMobileCard,
 }: DataTableProps<TData>) {
+  const tCommon = useTranslations("common")
   // State lokal jika tabel beroperasi un-controlled / client-side
   const [internalSorting, setInternalSorting] = React.useState<SortingState>([])
   const [internalPagination, setInternalPagination] = React.useState<PaginationState>({
@@ -285,7 +287,7 @@ export function DataTable<TData extends RowData>({
 
           {/* Desktop Table View (always available on >= md, or on all viewports if renderMobileCard is omitted) */}
           <div className={renderMobileCard ? "hidden md:block" : "block"}>
-            <Table aria-label={ariaLabel ?? "Tabel Data"}>
+            <Table aria-label={ariaLabel ?? tCommon("tableAria")}>
               <TableHeader>
                 {table.getHeaderGroups().map((headerGroup) => (
                   <TableRow key={headerGroup.id}>

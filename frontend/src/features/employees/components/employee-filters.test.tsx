@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
 import { EmployeeFilters } from "./employee-filters"
@@ -46,7 +46,7 @@ vi.mock("@/features/master-data/hooks/use-master-data", () => ({
 
 describe("EmployeeFilters component", () => {
   it("renders all five filters (Departemen, Posisi, Status, Proyek, Peran) without Reset Filter when empty", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={createTestUser(ROLE_NAMES.HrStaff)}>
         <EmployeeFilters
           filters={{ department: "", position: "", status: "", projectId: "", isManager: "" }}
@@ -69,7 +69,7 @@ describe("EmployeeFilters component", () => {
   })
 
   it("renders active filter values and Reset Filter button when any filter is active", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={createTestUser(ROLE_NAMES.HrStaff)}>
         <EmployeeFilters
           filters={{
@@ -90,7 +90,7 @@ describe("EmployeeFilters component", () => {
   })
 
   it("hides Posisi filter for Inventory Staff lacking positions.view", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={createTestUser(ROLE_NAMES.InventoryStaff)}>
         <EmployeeFilters filters={{}} onFiltersChange={vi.fn()} />
       </AuthProvider>,

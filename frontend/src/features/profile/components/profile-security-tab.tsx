@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslations } from "next-intl"
 import {
   CircleAlert,
   Eye,
@@ -40,6 +41,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useFormatters } from "@/i18n"
 import { applyServerValidationErrors } from "@/lib/form"
 import {
   useActiveSessions,
@@ -48,24 +50,27 @@ import {
   useRevokeSession,
 } from "../hooks/use-profile"
 import {
-  changePasswordSchema,
+  createChangePasswordSchema,
   type ChangePasswordInput,
   type SessionToken,
 } from "../schema/profile.schema"
 
-function formatTimestamp(value?: string | null): string {
-  if (!value) return "-"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date)
-}
-
 export function ProfileSecurityTab() {
   const router = useRouter()
   const queryClient = useQueryClient()
+  const t = useTranslations("profile.security")
+  const tCommon = useTranslations("common")
+  const tVal = useTranslations("validation")
+  const { formatDateTime } = useFormatters()
+
+  const formatTimestamp = React.useCallback(
+    (value?: string | null) =>
+      formatDateTime(value, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }),
+    [formatDateTime],
+  )
 
   const [showCurrent, setShowCurrent] = React.useState(false)
   const [showNext, setShowNext] = React.useState(false)
@@ -88,8 +93,26 @@ export function ProfileSecurityTab() {
 
   const sessions = sessionsData?.data ?? []
 
+  const schema = React.useMemo(
+    () =>
+      createChangePasswordSchema({
+        currentPasswordRequired: tVal("currentPasswordRequired"),
+        newPasswordRequired: tVal("newPasswordRequired"),
+        newPasswordMin: tVal("newPasswordMin"),
+        newPasswordMax: tVal("newPasswordMax"),
+        newPasswordLower: tVal("newPasswordLower"),
+        newPasswordUpper: tVal("newPasswordUpper"),
+        newPasswordDigit: tVal("newPasswordDigit"),
+        newPasswordSymbol: tVal("newPasswordSymbol"),
+        newPasswordDiff: tVal("newPasswordDiff"),
+        confirmPasswordRequired: tVal("confirmPasswordRequired"),
+        confirmPasswordMismatch: tVal("confirmPasswordMismatch"),
+      }),
+    [tVal],
+  )
+
   const form = useForm<ChangePasswordInput>({
-    resolver: zodResolver(changePasswordSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       currentPassword: "",
       newPassword: "",
@@ -109,17 +132,17 @@ export function ProfileSecurityTab() {
     try {
       const result = await changePasswordMutation.mutateAsync(values)
       reset()
-      const suffix =
-        result.revokedSessionsCount > 0
-          ? ` ${result.revokedSessionsCount} sesi perangkat lain telah dicabut.`
-          : ""
-      toast.success(`Password berhasil diperbarui.${suffix}`)
+      if (result.revokedSessionsCount > 0) {
+        toast.success(t("passwordUpdatedRevoked", { count: result.revokedSessionsCount }))
+      } else {
+        toast.success(t("passwordUpdated"))
+      }
     } catch (error) {
       const mapped = applyServerValidationErrors(error, setError, {
         allowedFields: ["currentPassword", "newPassword", "newPasswordConfirmation"],
       })
       if (mapped.mappedCount === 0) {
-        toast.error(mapped.unmappedMessages[0] ?? "Gagal mengganti password. Silakan coba lagi.")
+        toast.error(mapped.unmappedMessages[0] ?? t("passwordUpdateFailed"))
       }
     }
   }
@@ -135,15 +158,15 @@ export function ProfileSecurityTab() {
       if (result.revokedCurrent) {
         await queryClient.cancelQueries()
         queryClient.clear()
-        toast.success("Sesi saat ini berhasil diakhiri.")
+        toast.success(t("revokeCurrentSuccess"))
         router.replace("/login")
         router.refresh()
         return
       }
 
-      toast.success("Sesi perangkat berhasil dicabut.")
+      toast.success(t("revokeOtherSuccess"))
     } catch {
-      toast.error("Gagal mencabut sesi perangkat. Silakan coba lagi.")
+      toast.error(t("revokeError"))
     }
   }
 
@@ -154,11 +177,11 @@ export function ProfileSecurityTab() {
       setConfirmLogoutAllOpen(false)
       await queryClient.cancelQueries()
       queryClient.clear()
-      toast.success("Berhasil keluar dari semua perangkat.")
+      toast.success(t("logoutAllSuccess"))
       router.replace("/login")
       router.refresh()
     } catch {
-      toast.error("Gagal logout dari semua perangkat. Silakan coba lagi.")
+      toast.error(t("logoutAllError"))
     }
   }
 
@@ -172,24 +195,22 @@ export function ProfileSecurityTab() {
             </div>
             <div>
               <CardTitle as="h2" className="text-base">
-                Ganti Password
+                {t("changePasswordTitle")}
               </CardTitle>
-              <CardDescription>
-                Setelah password diubah, seluruh sesi di perangkat lain akan otomatis dicabut.
-              </CardDescription>
+              <CardDescription>{t("changePasswordDesc")}</CardDescription>
             </div>
           </div>
         </CardHeader>
         <form onSubmit={handleSubmit(onSubmitPassword)} noValidate>
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="current-password">Password Saat Ini</Label>
+              <Label htmlFor="current-password">{t("currentPassword")}</Label>
               <div className="relative">
                 <Input
                   id="current-password"
                   type={showCurrent ? "text" : "password"}
                   autoComplete="current-password"
-                  placeholder="Masukkan password saat ini"
+                  placeholder={t("currentPasswordPlaceholder")}
                   className="pr-10"
                   aria-invalid={Boolean(errors.currentPassword)}
                   {...register("currentPassword")}
@@ -199,9 +220,7 @@ export function ProfileSecurityTab() {
                   variant="ghost"
                   size="icon-xs"
                   onClick={() => setShowCurrent((prev) => !prev)}
-                  aria-label={
-                    showCurrent ? "Sembunyikan password saat ini" : "Lihat password saat ini"
-                  }
+                  aria-label={showCurrent ? t("hideCurrent") : t("showCurrent")}
                   className="absolute top-1/2 right-2 -translate-y-1/2"
                 >
                   {showCurrent ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
@@ -216,13 +235,13 @@ export function ProfileSecurityTab() {
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="flex flex-col gap-2">
-                <Label htmlFor="new-password">Password Baru</Label>
+                <Label htmlFor="new-password">{t("newPassword")}</Label>
                 <div className="relative">
                   <Input
                     id="new-password"
                     type={showNext ? "text" : "password"}
                     autoComplete="new-password"
-                    placeholder="Minimal 8 karakter"
+                    placeholder={t("newPasswordPlaceholder")}
                     className="pr-10"
                     aria-invalid={Boolean(errors.newPassword)}
                     {...register("newPassword")}
@@ -232,7 +251,7 @@ export function ProfileSecurityTab() {
                     variant="ghost"
                     size="icon-xs"
                     onClick={() => setShowNext((prev) => !prev)}
-                    aria-label={showNext ? "Sembunyikan password baru" : "Lihat password baru"}
+                    aria-label={showNext ? t("hideNext") : t("showNext")}
                     className="absolute top-1/2 right-2 -translate-y-1/2"
                   >
                     {showNext ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
@@ -246,13 +265,13 @@ export function ProfileSecurityTab() {
               </div>
 
               <div className="flex flex-col gap-2">
-                <Label htmlFor="confirm-new-password">Konfirmasi Password Baru</Label>
+                <Label htmlFor="confirm-new-password">{t("confirmNewPassword")}</Label>
                 <div className="relative">
                   <Input
                     id="confirm-new-password"
                     type={showConfirm ? "text" : "password"}
                     autoComplete="new-password"
-                    placeholder="Ulangi password baru"
+                    placeholder={t("confirmNewPasswordPlaceholder")}
                     className="pr-10"
                     aria-invalid={Boolean(errors.newPasswordConfirmation)}
                     {...register("newPasswordConfirmation")}
@@ -262,11 +281,7 @@ export function ProfileSecurityTab() {
                     variant="ghost"
                     size="icon-xs"
                     onClick={() => setShowConfirm((prev) => !prev)}
-                    aria-label={
-                      showConfirm
-                        ? "Sembunyikan konfirmasi password baru"
-                        : "Lihat konfirmasi password baru"
-                    }
+                    aria-label={showConfirm ? t("hideConfirm") : t("showConfirm")}
                     className="absolute top-1/2 right-2 -translate-y-1/2"
                   >
                     {showConfirm ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
@@ -281,8 +296,7 @@ export function ProfileSecurityTab() {
             </div>
 
             <p className="rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              Syarat password: minimal 8 karakter, mencakup huruf besar, huruf kecil, angka, dan
-              simbol, serta berbeda dari password saat ini.
+              {t("passwordRules")}
             </p>
           </CardContent>
           <CardFooter className="flex justify-end border-t border-border/60 pt-4">
@@ -294,8 +308,8 @@ export function ProfileSecurityTab() {
             >
               <ShieldCheck className="size-4" aria-hidden="true" />
               {isSubmitting || changePasswordMutation.isPending
-                ? "Memperbarui..."
-                : "Perbarui Password"}
+                ? t("updating")
+                : t("updatePassword")}
             </Button>
           </CardFooter>
         </form>
@@ -309,11 +323,9 @@ export function ProfileSecurityTab() {
             </div>
             <div>
               <CardTitle as="h2" className="text-base">
-                Sesi Aktif & Perangkat
+                {t("sessionsTitle")}
               </CardTitle>
-              <CardDescription>
-                Pantau dan cabut akses dari browser atau perangkat yang sedang login.
-              </CardDescription>
+              <CardDescription>{t("sessionsDesc")}</CardDescription>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -329,7 +341,7 @@ export function ProfileSecurityTab() {
                 className={`size-3.5 ${isFetchingSessions ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
-              Muat Ulang
+              {tCommon("refresh")}
             </Button>
             <Button
               type="button"
@@ -340,7 +352,7 @@ export function ProfileSecurityTab() {
               className="gap-1.5"
             >
               <LogOut className="size-3.5" aria-hidden="true" />
-              Logout Semua Perangkat
+              {t("logoutAllDevices")}
             </Button>
           </div>
         </CardHeader>
@@ -360,9 +372,9 @@ export function ProfileSecurityTab() {
               className="flex flex-col items-center justify-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-6 text-center text-xs"
             >
               <CircleAlert className="size-5 text-destructive" aria-hidden="true" />
-              <p className="font-medium text-destructive">Gagal memuat daftar sesi aktif</p>
+              <p className="font-medium text-destructive">{t("sessionsLoadError")}</p>
               <p className="text-muted-foreground">
-                {sessionsError?.message ?? "Terjadi kesalahan sistem."}
+                {sessionsError?.message ?? tCommon("systemError")}
               </p>
               <Button
                 type="button"
@@ -372,13 +384,11 @@ export function ProfileSecurityTab() {
                 className="mt-1 gap-1.5"
               >
                 <RefreshCw className="size-3.5" aria-hidden="true" />
-                Coba Lagi
+                {tCommon("retry")}
               </Button>
             </div>
           ) : sessions.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Tidak ada sesi aktif yang ditemukan.
-            </p>
+            <p className="py-6 text-center text-sm text-muted-foreground">{t("noSessions")}</p>
           ) : (
             <div className="flex flex-col gap-3" data-testid="sessions-list">
               {sessions.map((session) => (
@@ -398,19 +408,23 @@ export function ProfileSecurityTab() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate text-sm font-medium text-foreground">
-                          {session.name || "Sesi Web"}
+                          {session.name || t("webSession")}
                         </p>
                         {session.isCurrent && (
                           <Badge variant="default" className="text-[10px]">
-                            Sesi Saat Ini
+                            {t("currentSession")}
                           </Badge>
                         )}
                       </div>
                       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                        <span>Terakhir aktif: {formatTimestamp(session.lastUsedAt)}</span>
-                        <span>Dibuat: {formatTimestamp(session.createdAt)}</span>
+                        <span>
+                          {t("lastActive", { date: formatTimestamp(session.lastUsedAt) })}
+                        </span>
+                        <span>{t("createdAt", { date: formatTimestamp(session.createdAt) })}</span>
                         {session.expiresAt && (
-                          <span>Berakhir: {formatTimestamp(session.expiresAt)}</span>
+                          <span>
+                            {t("expiresAt", { date: formatTimestamp(session.expiresAt) })}
+                          </span>
                         )}
                       </div>
                     </div>
@@ -426,12 +440,12 @@ export function ProfileSecurityTab() {
                     {session.isCurrent ? (
                       <>
                         <LogOut className="size-3.5" aria-hidden="true" />
-                        Keluar Sesi Ini
+                        {t("leaveCurrentSession")}
                       </>
                     ) : (
                       <>
                         <Trash2 className="size-3.5" aria-hidden="true" />
-                        Cabut Sesi
+                        {t("revokeSession")}
                       </>
                     )}
                   </Button>
@@ -451,16 +465,18 @@ export function ProfileSecurityTab() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {sessionToRevoke?.isCurrent ? "Keluar dari sesi saat ini?" : "Cabut sesi perangkat?"}
+              {sessionToRevoke?.isCurrent ? t("revokeCurrentTitle") : t("revokeOtherTitle")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {sessionToRevoke?.isCurrent
-                ? "Anda akan langsung keluar dari sesi browser ini dan diarahkan ke halaman login."
-                : `Sesi "${sessionToRevoke?.name ?? "Sesi Web"}" akan langsung dihentikan dan perangkat tersebut harus login ulang.`}
+                ? t("revokeCurrentDesc")
+                : t("revokeOtherDesc", { name: sessionToRevoke?.name ?? t("webSession") })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={revokeSessionMutation.isPending}>Batal</AlertDialogCancel>
+            <AlertDialogCancel disabled={revokeSessionMutation.isPending}>
+              {tCommon("cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant={sessionToRevoke?.isCurrent ? "default" : "destructive"}
               disabled={revokeSessionMutation.isPending}
@@ -468,10 +484,10 @@ export function ProfileSecurityTab() {
               data-testid="btn-confirm-revoke-session"
             >
               {revokeSessionMutation.isPending
-                ? "Memproses..."
+                ? tCommon("processing")
                 : sessionToRevoke?.isCurrent
-                  ? "Keluar"
-                  : "Cabut Sesi"}
+                  ? t("leaveCurrentSession")
+                  : t("revokeSession")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -480,21 +496,20 @@ export function ProfileSecurityTab() {
       <AlertDialog open={confirmLogoutAllOpen} onOpenChange={setConfirmLogoutAllOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Logout dari semua perangkat?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Seluruh sesi aktif termasuk sesi browser saat ini akan dicabut. Anda harus login
-              kembali untuk mengakses EmpTrack.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("logoutAllTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("logoutAllDesc")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={logoutAllMutation.isPending}>Batal</AlertDialogCancel>
+            <AlertDialogCancel disabled={logoutAllMutation.isPending}>
+              {tCommon("cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={logoutAllMutation.isPending}
               onClick={() => void handleConfirmLogoutAll()}
               data-testid="btn-confirm-logout-all"
             >
-              {logoutAllMutation.isPending ? "Memproses..." : "Logout Semua"}
+              {logoutAllMutation.isPending ? tCommon("processing") : t("logoutAllConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

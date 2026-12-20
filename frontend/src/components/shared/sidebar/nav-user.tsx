@@ -4,6 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -26,11 +27,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { ChevronsUpDownIcon, BellIcon, LogOutIcon, Sun, Moon, UserRound } from "lucide-react"
+import { ChevronsUpDownIcon, BellIcon, Globe, LogOutIcon, Sun, Moon, UserRound } from "lucide-react"
 import { useTheme } from "next-themes"
 import { toast } from "sonner"
 import { getPrimaryRoleLabel, getUserInitials, logoutSession } from "@/features/auth"
 import { NotificationsSheet, useUnreadNotificationsCount } from "@/features/notifications"
+import { LOCALE_OPTIONS, isLocale, useAppLocale } from "@/i18n"
 
 export interface NavUserProps {
   user: {
@@ -46,6 +48,10 @@ export function NavUser({ user }: NavUserProps) {
   const queryClient = useQueryClient()
   const { isMobile } = useSidebar()
   const { theme, setTheme } = useTheme()
+  const { locale, setLocale } = useAppLocale()
+  const t = useTranslations("nav.userMenu")
+  const tTheme = useTranslations("common.theme")
+  const tLang = useTranslations("common.language")
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
 
@@ -64,13 +70,23 @@ export function NavUser({ user }: NavUserProps) {
       // Batalkan query yang masih berjalan & bersihkan seluruh cache sebelum keluar sesi.
       await queryClient.cancelQueries()
       queryClient.clear()
-      toast.success("Berhasil keluar dari sesi.")
+      toast.success(t("logoutSuccess"))
       router.replace("/login")
       router.refresh()
     } catch {
-      toast.error("Gagal logout. Silakan coba lagi.")
+      toast.error(t("logoutError"))
     } finally {
       setIsLoggingOut(false)
+    }
+  }
+
+  async function handleLocaleChange(value: string) {
+    if (!isLocale(value)) return
+    try {
+      await setLocale(value)
+      toast.success(value === "id" ? tLang("savedId") : tLang("savedEn"))
+    } catch {
+      toast.error(tLang("saveFailed"))
     }
   }
 
@@ -87,9 +103,9 @@ export function NavUser({ user }: NavUserProps) {
                 />
               }
             >
-              <Avatar aria-label={`Foto profil ${user.name}`}>
+              <Avatar aria-label={t("avatarAlt", { name: user.name })}>
                 {user.avatar ? (
-                  <AvatarImage src={user.avatar} alt={`Foto profil ${user.name}`} />
+                  <AvatarImage src={user.avatar} alt={t("avatarAlt", { name: user.name })} />
                 ) : null}
                 <AvatarFallback data-testid="nav-user-initials">{initials}</AvatarFallback>
               </Avatar>
@@ -108,7 +124,7 @@ export function NavUser({ user }: NavUserProps) {
                 <Badge
                   variant="default"
                   data-testid="nav-user-notifications-badge"
-                  aria-label={`${unreadCount} notifikasi belum dibaca`}
+                  aria-label={t("unreadAria", { count: unreadCount })}
                   className="shrink-0 px-1.5 py-0 text-[10px] leading-4"
                 >
                   {unreadLabel}
@@ -125,9 +141,9 @@ export function NavUser({ user }: NavUserProps) {
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="p-0 font-normal">
                   <div className="flex items-start gap-2 px-1 py-1.5 text-left text-sm">
-                    <Avatar aria-label={`Foto profil ${user.name}`}>
+                    <Avatar aria-label={t("avatarAlt", { name: user.name })}>
                       {user.avatar ? (
-                        <AvatarImage src={user.avatar} alt={`Foto profil ${user.name}`} />
+                        <AvatarImage src={user.avatar} alt={t("avatarAlt", { name: user.name })} />
                       ) : null}
                       <AvatarFallback>{initials}</AvatarFallback>
                     </Avatar>
@@ -156,14 +172,14 @@ export function NavUser({ user }: NavUserProps) {
                   data-testid="nav-user-profile-link"
                 >
                   <UserRound />
-                  Profile
+                  {t("profile")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setNotificationsOpen(true)}
                   data-testid="nav-user-notifications-trigger"
                 >
                   <BellIcon />
-                  <span className="flex-1">Notifications</span>
+                  <span className="flex-1">{t("notifications")}</span>
                   {unreadCount > 0 && (
                     <Badge variant="default" className="ml-auto px-1.5 py-0 text-[10px] leading-4">
                       {unreadLabel}
@@ -174,13 +190,37 @@ export function NavUser({ user }: NavUserProps) {
                   <DropdownMenuSubTrigger>
                     <Sun className="scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
                     <Moon className="absolute scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
-                    <span className="ml-2">Tema</span>
+                    <span className="ml-2">{t("theme")}</span>
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent>
                     <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
-                      <DropdownMenuRadioItem value="light">Terang</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="dark">Gelap</DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem value="system">Sistem</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="light">{tTheme("light")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="dark">{tTheme("dark")}</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="system">
+                        {tTheme("system")}
+                      </DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger data-testid="nav-user-language-trigger">
+                    <Globe />
+                    <span className="ml-2">{t("language")}</span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuRadioGroup
+                      value={locale}
+                      onValueChange={(value) => void handleLocaleChange(value)}
+                    >
+                      {LOCALE_OPTIONS.map((option) => (
+                        <DropdownMenuRadioItem
+                          key={option.value}
+                          value={option.value}
+                          data-testid={`nav-user-language-${option.value}`}
+                        >
+                          {option.label}
+                        </DropdownMenuRadioItem>
+                      ))}
                     </DropdownMenuRadioGroup>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -188,7 +228,7 @@ export function NavUser({ user }: NavUserProps) {
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled={isLoggingOut} onClick={handleLogout}>
                 <LogOutIcon />
-                {isLoggingOut ? "Keluar..." : "Log out"}
+                {isLoggingOut ? t("loggingOut") : t("logout")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

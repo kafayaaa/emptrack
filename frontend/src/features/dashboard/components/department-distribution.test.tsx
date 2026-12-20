@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { DepartmentDistribution } from "./department-distribution"
 import type { EmployeeDashboardMetrics } from "../types"
 
@@ -18,7 +18,7 @@ describe("DepartmentDistribution component (EMPTRACK-94)", () => {
   }
 
   it("merender daftar departemen terurut dengan nilai persentase", () => {
-    const html = renderToStaticMarkup(<DepartmentDistribution metrics={dummyMetrics} />)
+    const html = renderWithIntl(<DepartmentDistribution metrics={dummyMetrics} />)
 
     expect(html).toContain('data-testid="department-distribution"')
     expect(html).toContain("Distribusi Departemen")

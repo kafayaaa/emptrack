@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Settings2, ShieldCheck, UserRound } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -21,6 +22,8 @@ export interface ProfileViewProps {
 }
 
 export function ProfileView({ initialData, initialTab = "account" }: ProfileViewProps) {
+  const t = useTranslations("profile.tabs")
+  const tCommon = useTranslations("common")
   const { data } = useProfile(initialData)
   const profile = data ?? initialData
   const { user, employee } = profile
@@ -47,7 +50,7 @@ export function ProfileView({ initialData, initialTab = "account" }: ProfileView
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <Badge variant="secondary">{primaryRole}</Badge>
                 <Badge variant={user.isActive ? "outline" : "destructive"}>
-                  {user.isActive ? "Aktif" : "Nonaktif"}
+                  {user.isActive ? tCommon("active") : tCommon("inactive")}
                 </Badge>
                 {employee && (
                   <Badge variant="outline" className="font-mono text-xs">
@@ -71,15 +74,15 @@ export function ProfileView({ initialData, initialTab = "account" }: ProfileView
         <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
           <TabsTrigger value="account" data-testid="tab-profile-account">
             <UserRound className="size-4" aria-hidden="true" />
-            <span>Informasi Akun</span>
+            <span>{t("account")}</span>
           </TabsTrigger>
           <TabsTrigger value="security" data-testid="tab-profile-security">
             <ShieldCheck className="size-4" aria-hidden="true" />
-            <span>Keamanan</span>
+            <span>{t("security")}</span>
           </TabsTrigger>
           <TabsTrigger value="preferences" data-testid="tab-profile-preferences">
             <Settings2 className="size-4" aria-hidden="true" />
-            <span>Preferensi</span>
+            <span>{t("preferences")}</span>
           </TabsTrigger>
         </TabsList>
 

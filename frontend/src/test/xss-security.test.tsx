@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
 import { EmployeeDetailView } from "@/features/employees/components/employee-detail-view"
@@ -77,7 +77,7 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     }
 
     it("meng-escape payload script berbahaya pada nama karyawan dan tidak merender tag script mentah", () => {
-      const html = renderToStaticMarkup(
+      const html = renderWithIntl(
         <AuthProvider user={adminUser}>
           <EmployeeDetailView employee={maliciousEmployee} />
         </AuthProvider>,
@@ -90,7 +90,7 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     })
 
     it("meng-escape payload img onerror pada department dan tidak mengeksekusi atribut event handler", () => {
-      const html = renderToStaticMarkup(
+      const html = renderWithIntl(
         <AuthProvider user={adminUser}>
           <EmployeeDetailView employee={maliciousEmployee} />
         </AuthProvider>,
@@ -103,7 +103,7 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     })
 
     it("meng-escape payload svg onload pada position", () => {
-      const html = renderToStaticMarkup(
+      const html = renderWithIntl(
         <AuthProvider user={adminUser}>
           <EmployeeDetailView employee={maliciousEmployee} />
         </AuthProvider>,
@@ -130,7 +130,7 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     }
 
     it("meng-escape payload script berbahaya pada nama aset", () => {
-      const html = renderToStaticMarkup(
+      const html = renderWithIntl(
         <AuthProvider user={adminUser}>
           <AssetDetailView asset={maliciousAsset} />
         </AuthProvider>,
@@ -143,7 +143,7 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     })
 
     it("meng-escape tag iframe dan model berbahaya", () => {
-      const html = renderToStaticMarkup(
+      const html = renderWithIntl(
         <AuthProvider user={adminUser}>
           <AssetDetailView asset={maliciousAsset} />
         </AuthProvider>,
@@ -154,7 +154,7 @@ describe("XSS Prevention and Output Escaping Security Tests (EMPTRACK-111)", () 
     })
 
     it("meng-escape serial number dan catatan tanpa mengeksekusi tag b atau event handler onmouseover", () => {
-      const html = renderToStaticMarkup(
+      const html = renderWithIntl(
         <AuthProvider user={adminUser}>
           <AssetDetailView asset={maliciousAsset} />
         </AuthProvider>,

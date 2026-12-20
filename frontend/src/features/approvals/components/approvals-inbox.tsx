@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs"
 import {
   ArrowRight,
@@ -28,13 +29,11 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DataTableSelectFilter } from "@/components/shared/data-table"
 import { Can, PERMISSIONS, useAuth } from "@/features/auth"
-import { formatDate } from "@/lib/date"
+import { useFormatters } from "@/i18n"
 import { useApprovalCounts, useApprovals } from "../hooks"
 import {
   APPROVAL_REQUEST_STATUSES,
-  APPROVAL_REQUEST_STATUS_LABELS,
   APPROVAL_REQUEST_TYPES,
-  APPROVAL_REQUEST_TYPE_LABELS,
   APPROVAL_TABS,
 } from "../schema/approval.schema"
 import type {
@@ -46,43 +45,10 @@ import type {
 import { ApprovalRequestDialog } from "./approval-request-dialog"
 import { ApprovalStatusBadge, ApprovalTypeBadge } from "./approval-status-badge"
 
-const REQUEST_TYPE_FILTER_OPTIONS = APPROVAL_REQUEST_TYPES.map((value) => ({
-  value,
-  label: APPROVAL_REQUEST_TYPE_LABELS[value],
-}))
-
-const STATUS_FILTER_OPTIONS = APPROVAL_REQUEST_STATUSES.map((value) => ({
-  value,
-  label: APPROVAL_REQUEST_STATUS_LABELS[value],
-}))
-
-function getRequestSummary(item: ApprovalRequest): string {
-  const target = item.payloadSnapshot?.target
-  if (target?.assetTag || target?.name) {
-    return [target.assetTag, target.name].filter(Boolean).join(" — ")
-  }
-
-  const details = item.payloadSnapshot?.details
-  if (details && typeof details === "object") {
-    if (typeof details.itemName === "string" && details.itemName.trim()) {
-      const qty = details.quantity ? ` (${String(details.quantity)} unit)` : ""
-      return `${details.itemName}${qty}`
-    }
-    if (typeof details.proposedPosition === "string" && details.proposedPosition.trim()) {
-      return `Usulan: ${details.proposedPosition}`
-    }
-    if (typeof details.startDate === "string" || typeof details.endDate === "string") {
-      return [details.startDate, details.endDate].filter(Boolean).join(" s/d ")
-    }
-    if (typeof details.reason === "string" && details.reason.trim()) {
-      return details.reason
-    }
-  }
-
-  return item.targetId ? `Target ID #${item.targetId}` : "—"
-}
-
 export function ApprovalsInbox() {
+  const t = useTranslations("approvals")
+  const tCommon = useTranslations("common")
+  const { formatDate, formatNumber } = useFormatters()
   const { hasPermission } = useAuth()
   const canApprove = hasPermission(PERMISSIONS.approvalsApprove)
   const canManage = hasPermission(PERMISSIONS.approvalsManage)
@@ -113,6 +79,57 @@ export function ApprovalsInbox() {
     ? (statusParam as ApprovalRequestStatus)
     : undefined
 
+  const requestTypeFilterOptions = React.useMemo(
+    () =>
+      APPROVAL_REQUEST_TYPES.map((value) => ({
+        value,
+        label: t(`types.${value}`),
+      })),
+    [t],
+  )
+
+  const statusFilterOptions = React.useMemo(
+    () =>
+      APPROVAL_REQUEST_STATUSES.map((value) => ({
+        value,
+        label: t(`statuses.${value}`),
+      })),
+    [t],
+  )
+
+  const getRequestSummary = React.useCallback(
+    (item: ApprovalRequest): string => {
+      const target = item.payloadSnapshot?.target
+      if (target?.assetTag || target?.name) {
+        return [target.assetTag, target.name].filter(Boolean).join(" — ")
+      }
+
+      const details = item.payloadSnapshot?.details
+      if (details && typeof details === "object") {
+        if (typeof details.itemName === "string" && details.itemName.trim()) {
+          const qty = details.quantity
+            ? ` ${t("table.unitSuffix", { qty: String(details.quantity) })}`
+            : ""
+          return `${details.itemName}${qty}`
+        }
+        if (typeof details.proposedPosition === "string" && details.proposedPosition.trim()) {
+          return t("table.proposalPrefix", { position: details.proposedPosition })
+        }
+        if (typeof details.startDate === "string" || typeof details.endDate === "string") {
+          return [details.startDate, details.endDate]
+            .filter(Boolean)
+            .join(t("table.dateRangeSeparator"))
+        }
+        if (typeof details.reason === "string" && details.reason.trim()) {
+          return details.reason
+        }
+      }
+
+      return item.targetId ? t("table.targetFallback", { id: item.targetId }) : "—"
+    },
+    [t],
+  )
+
   const { data: counts } = useApprovalCounts()
 
   const { data, isLoading, isFetching, isError, error, refetch } = useApprovals({
@@ -140,13 +157,10 @@ export function ApprovalsInbox() {
 
   return (
     <div className="flex flex-col gap-4" data-testid="approvals-inbox">
-      {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Approvals</h1>
-          <p className="text-sm text-muted-foreground">
-            Kelola antrean persetujuan, pantau status pengajuan Anda, dan tinjau riwayat keputusan.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -159,7 +173,7 @@ export function ApprovalsInbox() {
                 data-testid="open-approval-chains-link"
               >
                 <Settings2 className="size-4" aria-hidden="true" />
-                <span>Approval Chains</span>
+                <span>{t("chainsLink")}</span>
               </Button>
             </Link>
           </Can>
@@ -169,7 +183,6 @@ export function ApprovalsInbox() {
         </div>
       </div>
 
-      {/* Tabs + Filters */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <Tabs value={activeTab} onValueChange={handleTabChange}>
           <TabsList className="flex h-auto w-full flex-wrap gap-1 p-1 sm:w-auto">
@@ -179,7 +192,7 @@ export function ApprovalsInbox() {
                 className="gap-1.5 px-3 py-1.5 text-xs sm:text-sm"
                 data-testid="approvals-tab-pending-my-approval"
               >
-                <span>Pending My Approval</span>
+                <span>{t("tabs.pendingMyApproval")}</span>
                 {typeof counts?.pendingMyApproval === "number" && (
                   <Badge
                     variant={counts.pendingMyApproval > 0 ? "default" : "secondary"}
@@ -196,7 +209,7 @@ export function ApprovalsInbox() {
               className="gap-1.5 px-3 py-1.5 text-xs sm:text-sm"
               data-testid="approvals-tab-my-requests"
             >
-              <span>My Requests</span>
+              <span>{t("tabs.myRequests")}</span>
               {typeof counts?.myRequestsPending === "number" && counts.myRequestsPending > 0 && (
                 <Badge variant="secondary" className="h-5 min-w-5 px-1.5 text-[11px] tabular-nums">
                   {counts.myRequestsPending}
@@ -210,7 +223,7 @@ export function ApprovalsInbox() {
                 className="gap-1.5 px-3 py-1.5 text-xs sm:text-sm"
                 data-testid="approvals-tab-all"
               >
-                <span>All Requests</span>
+                <span>{t("tabs.all")}</span>
                 {typeof counts?.allPending === "number" && (
                   <Badge
                     variant="secondary"
@@ -226,22 +239,22 @@ export function ApprovalsInbox() {
 
         <div className="flex flex-wrap items-center gap-2">
           <DataTableSelectFilter
-            title="Tipe"
-            options={REQUEST_TYPE_FILTER_OPTIONS}
+            title={t("filters.type")}
+            options={requestTypeFilterOptions}
             value={requestType ?? ""}
-            allLabel="Semua Tipe"
-            ariaLabel="Filter tipe pengajuan"
+            allLabel={t("filters.allTypes")}
+            ariaLabel={t("filters.typeAria")}
             onValueChange={(value) => {
               void setRequestTypeParam(value)
               void setPage(1)
             }}
           />
           <DataTableSelectFilter
-            title="Status"
-            options={STATUS_FILTER_OPTIONS}
+            title={t("filters.status")}
+            options={statusFilterOptions}
             value={status ?? ""}
-            allLabel="Semua Status"
-            ariaLabel="Filter status pengajuan"
+            allLabel={t("filters.allStatuses")}
+            ariaLabel={t("filters.statusAria")}
             onValueChange={(value) => {
               void setStatusParam(value)
               void setPage(1)
@@ -255,7 +268,7 @@ export function ApprovalsInbox() {
               className="gap-1 text-xs"
             >
               <RotateCcw className="size-3.5" aria-hidden="true" />
-              <span>Reset</span>
+              <span>{tCommon("reset")}</span>
             </Button>
           )}
           <Button
@@ -264,15 +277,14 @@ export function ApprovalsInbox() {
             onClick={() => void refetch()}
             disabled={isFetching}
             className="gap-1 text-xs"
-            aria-label="Muat ulang daftar approval"
+            aria-label={t("filters.refreshAria")}
           >
             <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Refresh</span>
+            <span className="hidden sm:inline">{tCommon("refresh")}</span>
           </Button>
         </div>
       </div>
 
-      {/* Content */}
       <Card className="overflow-hidden py-0 shadow-2xs">
         <CardContent className="p-0">
           {isLoading ? (
@@ -294,7 +306,7 @@ export function ApprovalsInbox() {
               className="flex flex-col items-center justify-center gap-3 p-10 text-center"
             >
               <p className="text-sm font-medium text-destructive">
-                {error?.message || "Gagal memuat daftar pengajuan approval."}
+                {error?.message || t("error.loadFailed")}
               </p>
               <Button
                 variant="outline"
@@ -303,7 +315,7 @@ export function ApprovalsInbox() {
                 className="gap-1.5"
               >
                 <RefreshCw className="size-4" aria-hidden="true" />
-                <span>Coba Lagi</span>
+                <span>{tCommon("retry")}</span>
               </Button>
             </div>
           ) : items.length === 0 ? (
@@ -316,17 +328,17 @@ export function ApprovalsInbox() {
               </div>
               <p className="mt-1 text-sm font-semibold text-foreground">
                 {activeTab === "pending-my-approval"
-                  ? "Tidak ada antrean approval yang menunggu tindakan Anda"
+                  ? t("empty.pendingTitle")
                   : hasFilters
-                    ? "Tidak ada pengajuan yang cocok dengan filter"
-                    : "Belum ada pengajuan approval"}
+                    ? t("empty.filteredTitle")
+                    : t("empty.defaultTitle")}
               </p>
               <p className="max-w-md text-xs text-muted-foreground">
                 {activeTab === "pending-my-approval"
-                  ? "Semua tugas persetujuan Anda saat ini sudah selesai ditinjau."
+                  ? t("empty.pendingDesc")
                   : hasFilters
-                    ? "Coba ubah atau reset filter tipe dan status untuk melihat data lainnya."
-                    : "Mulai ajukan permintaan penugasan aset, pengembalian aset, cuti, promosi, atau pembelian perangkat."}
+                    ? t("empty.filteredDesc")
+                    : t("empty.defaultDesc")}
               </p>
             </div>
           ) : (
@@ -334,13 +346,13 @@ export function ApprovalsInbox() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-20">ID</TableHead>
-                    <TableHead>Tipe &amp; Ringkasan</TableHead>
-                    <TableHead>Pemohon</TableHead>
-                    <TableHead className="w-32">Progres</TableHead>
-                    <TableHead className="w-32">Status</TableHead>
-                    <TableHead className="w-32">Diajukan</TableHead>
-                    <TableHead className="w-24 text-right">Aksi</TableHead>
+                    <TableHead className="w-20">{t("table.id")}</TableHead>
+                    <TableHead>{t("table.typeSummary")}</TableHead>
+                    <TableHead>{t("table.requester")}</TableHead>
+                    <TableHead className="w-32">{t("table.progress")}</TableHead>
+                    <TableHead className="w-32">{t("table.status")}</TableHead>
+                    <TableHead className="w-32">{t("table.submitted")}</TableHead>
+                    <TableHead className="w-24 text-right">{t("table.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -358,7 +370,7 @@ export function ApprovalsInbox() {
                               <ApprovalTypeBadge type={item.requestType} />
                               {submittedOnBehalf && (
                                 <Badge variant="outline" className="text-[10px] font-normal">
-                                  Atas Nama
+                                  {t("table.onBehalf")}
                                 </Badge>
                               )}
                             </div>
@@ -372,7 +384,7 @@ export function ApprovalsInbox() {
                             <span className="text-sm font-medium text-foreground">
                               {item.requester?.fullName ??
                                 item.payloadSnapshot?.requester?.fullName ??
-                                `Karyawan #${item.requesterEmployeeId}`}
+                                t("table.employeeFallback", { id: item.requesterEmployeeId })}
                             </span>
                             <span className="text-xs text-muted-foreground">
                               {item.requester?.department ??
@@ -384,8 +396,12 @@ export function ApprovalsInbox() {
                         <TableCell className="text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1 font-medium text-foreground">
                             <GitBranch className="size-3.5 text-muted-foreground" />
-                            Step {item.currentStepOrder}
-                            {totalSteps > 0 ? ` / ${totalSteps}` : ""}
+                            {totalSteps > 0
+                              ? t("table.stepProgressTotal", {
+                                  current: item.currentStepOrder,
+                                  total: totalSteps,
+                                })
+                              : t("table.stepProgress", { current: item.currentStepOrder })}
                           </span>
                         </TableCell>
                         <TableCell>
@@ -402,7 +418,7 @@ export function ApprovalsInbox() {
                               className="gap-1"
                               data-testid={`approval-detail-link-${item.id}`}
                             >
-                              <span>Detail</span>
+                              <span>{tCommon("detail")}</span>
                               <ArrowRight className="size-3" aria-hidden="true" />
                             </Button>
                           </Link>
@@ -417,12 +433,14 @@ export function ApprovalsInbox() {
         </CardContent>
       </Card>
 
-      {/* Pagination */}
       {meta && meta.totalPages > 1 && (
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>
-            Halaman <strong className="text-foreground">{meta.page}</strong> dari{" "}
-            <strong className="text-foreground">{meta.totalPages}</strong> ({meta.total} pengajuan)
+            {t("pagination", {
+              page: formatNumber(meta.page),
+              totalPages: formatNumber(meta.totalPages),
+              total: formatNumber(meta.total),
+            })}
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -433,7 +451,7 @@ export function ApprovalsInbox() {
               className="gap-1"
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
-              <span>Sebelumnya</span>
+              <span>{tCommon("previous")}</span>
             </Button>
             <Button
               variant="outline"
@@ -442,7 +460,7 @@ export function ApprovalsInbox() {
               onClick={() => void setPage(meta.page + 1)}
               className="gap-1"
             >
-              <span>Berikutnya</span>
+              <span>{tCommon("next")}</span>
               <ChevronRight className="size-4" aria-hidden="true" />
             </Button>
           </div>

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Search, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -11,37 +12,13 @@ export interface DataTableSearchInputProps extends Omit<
   React.ComponentProps<"input">,
   "onChange" | "value"
 > {
-  /**
-   * The current search value (can be controlled externally, e.g. from nuqs or parent state).
-   */
   value?: string
-  /**
-   * Default value for uncontrolled usage.
-   */
   defaultValue?: string
-  /**
-   * Callback fired immediately when local input changes (before debounce).
-   */
   onChange?: (value: string) => void
-  /**
-   * Callback fired with the debounced value after user pauses typing.
-   */
   onDebouncedChange?: (value: string) => void
-  /**
-   * Debounce delay in milliseconds. Defaults to 300ms.
-   */
   debounceMs?: number
-  /**
-   * Placeholder text for the search input. Defaults to "Cari karyawan...".
-   */
   placeholder?: string
-  /**
-   * Accessible label for search input and clear button.
-   */
   ariaLabel?: string
-  /**
-   * Optional container className.
-   */
   containerClassName?: string
 }
 
@@ -55,19 +32,22 @@ export function DataTableSearchInput({
   onChange,
   onDebouncedChange,
   debounceMs = 300,
-  placeholder = "Cari karyawan...",
-  ariaLabel = "Cari data",
+  placeholder,
+  ariaLabel,
   containerClassName,
   className,
   onKeyDown,
   ...inputProps
 }: DataTableSearchInputProps) {
+  const t = useTranslations("common")
+  const resolvedPlaceholder = placeholder ?? t("searchPlaceholder")
+  const resolvedAriaLabel = ariaLabel ?? t("searchAria")
+
   const [prevControlledValue, setPrevControlledValue] = React.useState(value)
   const [localValue, setLocalValue] = React.useState<string>(value ?? defaultValue)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const isFirstRender = React.useRef(true)
 
-  // Adjust state directly during rendering when controlled value prop changes
   if (value !== undefined && value !== prevControlledValue) {
     setPrevControlledValue(value)
     setLocalValue(value)
@@ -75,7 +55,6 @@ export function DataTableSearchInput({
 
   const debouncedValue = useDebounce(localValue, debounceMs)
 
-  // Trigger onDebouncedChange whenever the debounced value changes (skipping initial mount)
   React.useEffect(() => {
     if (isFirstRender.current) {
       isFirstRender.current = false
@@ -126,8 +105,8 @@ export function DataTableSearchInput({
         value={localValue}
         onChange={handleInputChange}
         onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        aria-label={ariaLabel}
+        placeholder={resolvedPlaceholder}
+        aria-label={resolvedAriaLabel}
         className={cn(
           "h-9 pr-9 pl-9 text-sm transition-all duration-150 placeholder:text-muted-foreground/70",
           className,
@@ -140,8 +119,8 @@ export function DataTableSearchInput({
           variant="ghost"
           size="icon-xs"
           onClick={handleClear}
-          aria-label="Hapus kata kunci pencarian"
-          title="Hapus pencarian (Esc)"
+          aria-label={t("clearSearch")}
+          title={t("clearSearchTitle")}
           className="absolute right-2 animate-in text-muted-foreground transition-all duration-150 fade-in-0 zoom-in-75 hover:text-foreground motion-reduce:animate-none"
         >
           <X className="size-3.5" />

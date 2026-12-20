@@ -1,7 +1,8 @@
 import React from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
-import HomePage, { metadata } from "./page"
+import HomePage, { generateMetadata } from "./page"
+import { resetTestServerLocale, setTestServerLocale } from "@/test/next-intl-server"
 
 const mockIsLandingAuthenticated = vi.fn<() => Promise<boolean>>()
 
@@ -26,14 +27,21 @@ vi.mock("@/features/landing", () => ({
 describe("HomePage (EMPTRACK-198)", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetTestServerLocale()
   })
 
-  it("mengekspor metadata SEO lengkap untuk landing page publik", () => {
-    expect(metadata.title).toBeDefined()
-    expect(metadata.description).toBeTruthy()
-    expect(metadata.alternates?.canonical).toBe("/")
-    expect(metadata.openGraph?.locale).toBe("id_ID")
-    expect(metadata.robots).toEqual({ index: true, follow: true })
+  it("mengekspor metadata SEO lengkap untuk landing page publik (ID & EN)", async () => {
+    const idMeta = await generateMetadata()
+    expect(idMeta.title).toBeDefined()
+    expect(idMeta.description).toBeTruthy()
+    expect(idMeta.alternates?.canonical).toBe("/")
+    expect(idMeta.openGraph?.locale).toBe("id_ID")
+    expect(idMeta.robots).toEqual({ index: true, follow: true })
+
+    setTestServerLocale("en")
+    const enMeta = await generateMetadata()
+    expect(enMeta.openGraph?.locale).toBe("en_US")
+    expect(enMeta.description).not.toBe(idMeta.description)
   })
 
   it("meneruskan isAuthenticated=false untuk pengunjung belum login", async () => {

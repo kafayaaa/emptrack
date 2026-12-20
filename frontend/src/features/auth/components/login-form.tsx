@@ -1,10 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslations } from "next-intl"
 import { LockIcon, MailIcon, Loader2Icon, AlertCircleIcon, ClockAlertIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -14,14 +15,7 @@ import { Label } from "@/components/ui/label"
 import { ApiError } from "@/lib/api-client"
 import { sanitizeRedirectPath, type AuthExpiryReason } from "@/lib/auth-cookie"
 import { loginWithCredentials } from "../api/auth.api"
-import { loginCredentialsSchema, type LoginCredentials } from "../schema/auth.schema"
-
-const AUTH_EXPIRY_MESSAGES: Record<AuthExpiryReason, string> = {
-  expired: "Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.",
-  idle: "Sesi Anda telah berakhir karena tidak ada aktivitas (idle timeout). Silakan masuk kembali untuk melanjutkan.",
-  inactive:
-    "Akun Anda sudah tidak aktif. Silakan hubungi administrator untuk informasi lebih lanjut.",
-}
+import { createLoginCredentialsSchema, type LoginCredentials } from "../schema/auth.schema"
 
 interface LoginFormProps {
   redirectPath?: string
@@ -31,14 +25,26 @@ interface LoginFormProps {
 export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
+  const t = useTranslations("auth")
+  const tVal = useTranslations("validation")
   const [serverError, setServerError] = useState<string | null>(null)
+
+  const schema = useMemo(
+    () =>
+      createLoginCredentialsSchema({
+        emailRequired: tVal("emailRequired"),
+        emailInvalid: tVal("emailInvalid"),
+        passwordRequired: tVal("passwordRequired"),
+      }),
+    [tVal],
+  )
 
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginCredentials>({
-    resolver: zodResolver(loginCredentialsSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       email: "",
       password: "",
@@ -53,14 +59,14 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
       // Batalkan request aktif & hapus cache akun sebelumnya sebelum berpindah halaman.
       await queryClient.cancelQueries()
       queryClient.clear()
-      toast.success(`Selamat datang, ${session.user.name}`)
+      toast.success(t("welcomeToast", { name: session.user.name }))
       router.replace(sanitizeRedirectPath(redirectPath, "/dashboard"))
       router.refresh()
     } catch (error) {
       if (error instanceof ApiError) {
         setServerError(error.message)
       } else {
-        setServerError("Gagal melakukan login. Silakan coba lagi.")
+        setServerError(t("loginFailed"))
       }
     }
   }
@@ -68,10 +74,8 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
   return (
     <Card className="w-full max-w-md border-border/80 shadow-sm">
       <CardHeader className="space-y-1">
-        <CardTitle className="text-2xl font-semibold tracking-tight">Masuk ke EmpTrack</CardTitle>
-        <CardDescription>
-          Gunakan email dan password akun perusahaan Anda untuk melanjutkan.
-        </CardDescription>
+        <CardTitle className="text-2xl font-semibold tracking-tight">{t("title")}</CardTitle>
+        <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
@@ -82,7 +86,7 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
               className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning-foreground dark:text-warning"
             >
               <ClockAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>{AUTH_EXPIRY_MESSAGES[reason]}</span>
+              <span>{t(`expiry.${reason}`)}</span>
             </div>
           ) : null}
 
@@ -97,7 +101,7 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
           ) : null}
 
           <div className="space-y-2">
-            <Label htmlFor="login-email">Email</Label>
+            <Label htmlFor="login-email">{t("emailLabel")}</Label>
             <div className="relative">
               <MailIcon
                 className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
@@ -107,7 +111,7 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
                 id="login-email"
                 type="email"
                 autoComplete="email"
-                placeholder="nama@emptrack.test"
+                placeholder={t("emailPlaceholder")}
                 className="pl-9"
                 disabled={isSubmitting}
                 aria-invalid={Boolean(errors.email)}
@@ -120,7 +124,7 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="login-password">Password</Label>
+            <Label htmlFor="login-password">{t("passwordLabel")}</Label>
             <div className="relative">
               <LockIcon
                 className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
@@ -146,10 +150,10 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
             {isSubmitting ? (
               <>
                 <Loader2Icon className="mr-2 size-4 animate-spin" aria-hidden="true" />
-                Memproses...
+                {t("submitting")}
               </>
             ) : (
-              "Masuk"
+              t("submit")
             )}
           </Button>
         </form>

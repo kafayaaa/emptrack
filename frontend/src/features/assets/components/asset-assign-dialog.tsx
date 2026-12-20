@@ -3,6 +3,7 @@
 import * as React from "react"
 import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslations } from "next-intl"
 import { AlertCircle, Check, Loader2, RefreshCw, Search, UserCheck, X } from "lucide-react"
 import { cn } from "cn"
 import { toast } from "sonner"
@@ -32,6 +33,7 @@ import { useEmployees } from "@/features/employees/hooks/use-employees"
 import type { Employee } from "@/features/employees/types"
 import { useControllableState } from "@/hooks/use-controllable-state"
 import { useDebounce } from "@/hooks/use-debounce"
+import { useFormatters } from "@/i18n"
 import { applyServerValidationErrors } from "@/lib/form"
 import { useAssignAsset } from "../hooks/use-assign-asset"
 import {
@@ -51,16 +53,15 @@ export interface AssetAssignFormProps {
   onCancel?: () => void
 }
 
-/**
- * Formulir penugasan aset dengan pencarian karyawan aktif server-side (pg_trgm full_name)
- * sehingga tetap dapat menemukan karyawan di luar 100 data pertama (EMPTRACK-194).
- */
 export function AssetAssignForm({
   enabled,
   isSubmitting = false,
   onSubmit,
   onCancel,
 }: AssetAssignFormProps) {
+  const t = useTranslations("assets.assign")
+  const tCommon = useTranslations("common")
+  const { formatNumber } = useFormatters()
   const [searchTerm, setSearchTerm] = React.useState("")
   const [isListOpen, setIsListOpen] = React.useState(true)
   const [activeIndex, setActiveIndex] = React.useState(0)
@@ -165,9 +166,9 @@ export function AssetAssignForm({
             ? mapping.unmappedMessages.join(" ")
             : err instanceof Error
               ? err.message
-              : "Terjadi kesalahan sistem saat menugaskan aset."
+              : t("errorFallback")
         setFormError(description)
-        toast.error("Gagal Menugaskan Aset", { description })
+        toast.error(t("errorTitle"), { description })
       }
     }
   }
@@ -200,7 +201,7 @@ export function AssetAssignForm({
           render={({ field }) => (
             <FormItem>
               <FormLabel>
-                Karyawan Penerima <span className="text-destructive">*</span>
+                {t("recipientLabel")} <span className="text-destructive">*</span>
               </FormLabel>
 
               {selectedEmployee && (
@@ -226,7 +227,7 @@ export function AssetAssignForm({
                     size="icon-xs"
                     disabled={isSubmitting}
                     onClick={handleClearSelection}
-                    aria-label="Hapus pilihan karyawan penerima"
+                    aria-label={t("clearRecipientAria")}
                     data-testid="clear-assignee-button"
                   >
                     <X className="size-3.5" aria-hidden="true" />
@@ -251,7 +252,7 @@ export function AssetAssignForm({
                         ? `${listboxId}-option-${employees[clampedActiveIndex].id}`
                         : undefined
                     }
-                    placeholder="Cari nama karyawan aktif..."
+                    placeholder={t("searchPlaceholder")}
                     value={searchTerm}
                     onChange={(event) => {
                       setSearchTerm(event.target.value)
@@ -281,7 +282,7 @@ export function AssetAssignForm({
                       className="flex flex-col items-center gap-2 p-4 text-center text-xs text-muted-foreground"
                     >
                       <p className="text-destructive">
-                        {employeesError?.message || "Gagal memuat daftar karyawan aktif."}
+                        {employeesError?.message || t("loadError")}
                       </p>
                       <Button
                         type="button"
@@ -291,26 +292,26 @@ export function AssetAssignForm({
                         onClick={() => void refetchEmployees()}
                       >
                         <RefreshCw className="size-3" aria-hidden="true" />
-                        <span>Coba Lagi</span>
+                        <span>{tCommon("retry")}</span>
                       </Button>
                     </div>
                   ) : isLoadingEmployees ? (
                     <div className="flex items-center justify-center gap-2 p-4 text-xs text-muted-foreground">
                       <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-                      <span>Mencari karyawan aktif...</span>
+                      <span>{t("loadingEmployees")}</span>
                     </div>
                   ) : employees.length === 0 ? (
                     <p className="p-4 text-center text-xs text-muted-foreground">
                       {trimmedSearch
-                        ? `Tidak ada karyawan aktif dengan nama "${trimmedSearch}".`
-                        : "Belum ada karyawan aktif yang tersedia."}
+                        ? t("emptySearch", { search: trimmedSearch })
+                        : t("emptyDefault")}
                     </p>
                   ) : (
                     <>
                       <ul
                         id={listboxId}
                         role="listbox"
-                        aria-label="Daftar karyawan aktif"
+                        aria-label={t("listboxAria")}
                         className="max-h-52 overflow-y-auto p-1"
                         data-testid="assignee-options-list"
                       >
@@ -359,8 +360,10 @@ export function AssetAssignForm({
                       </ul>
                       {totalMatches > employees.length && (
                         <div className="border-t border-border/60 bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
-                          Menampilkan {employees.length} dari {totalMatches.toLocaleString("id-ID")}{" "}
-                          karyawan aktif. Ketik nama untuk mempersempit hasil.
+                          {t("showingMatches", {
+                            shown: formatNumber(employees.length),
+                            total: formatNumber(totalMatches),
+                          })}
                         </div>
                       )}
                     </>
@@ -368,9 +371,7 @@ export function AssetAssignForm({
                 </div>
               )}
 
-              <FormDescription>
-                Hanya karyawan berstatus aktif yang dapat menerima penugasan aset.
-              </FormDescription>
+              <FormDescription>{t("helper")}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -382,12 +383,12 @@ export function AssetAssignForm({
           render={({ field }) => (
             <FormItem>
               <div className="flex items-center justify-between">
-                <FormLabel>Catatan Serah Terima (Opsional)</FormLabel>
+                <FormLabel>{t("notesLabel")}</FormLabel>
                 <span className="text-[11px] text-muted-foreground">{watchedNotes.length}/500</span>
               </div>
               <FormControl>
                 <Textarea
-                  placeholder="misal: Diberikan lengkap dengan charger dan tas laptop untuk onboarding."
+                  placeholder={t("notesPlaceholder")}
                   disabled={isSubmitting}
                   value={field.value ?? ""}
                   onChange={(event) => field.onChange(event.target.value)}
@@ -404,7 +405,7 @@ export function AssetAssignForm({
         <div className="flex items-center justify-end gap-2 border-t pt-4">
           {onCancel && (
             <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
-              Batal
+              {tCommon("cancel")}
             </Button>
           )}
           <Button
@@ -419,7 +420,7 @@ export function AssetAssignForm({
             ) : (
               <UserCheck className="size-4" aria-hidden="true" />
             )}
-            <span>{isSubmitting ? "Menugaskan..." : "Tugaskan Aset"}</span>
+            <span>{isSubmitting ? t("submitting") : t("submit")}</span>
           </Button>
         </div>
       </form>
@@ -435,10 +436,6 @@ export interface AssetAssignDialogProps {
   className?: string
 }
 
-/**
- * Dialog transaksional untuk menugaskan aset tersedia ke karyawan aktif
- * melalui POST /api/assets/[id]/assign (EMPTRACK-194).
- */
 export function AssetAssignDialog({
   asset,
   trigger,
@@ -446,6 +443,7 @@ export function AssetAssignDialog({
   onOpenChange: setControlledOpen,
   className,
 }: AssetAssignDialogProps) {
+  const t = useTranslations("assets.assign")
   const { hasPermission } = useAuth()
   const canAssign = hasPermission(PERMISSIONS.assetsAssign)
 
@@ -489,7 +487,7 @@ export function AssetAssignDialog({
           render={
             <Button size="sm" className="gap-1.5 text-xs" data-testid="asset-assign-button">
               <UserCheck className="size-3.5" aria-hidden="true" />
-              <span>Tugaskan Aset Ini</span>
+              <span>{t("trigger")}</span>
             </Button>
           }
         />
@@ -501,11 +499,9 @@ export function AssetAssignDialog({
         className={cn("max-h-[90vh] overflow-y-auto sm:max-w-lg", className)}
       >
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Tugaskan Aset</DialogTitle>
+          <DialogTitle className="text-lg font-semibold">{t("title")}</DialogTitle>
           <DialogDescription>
-            Pilih karyawan aktif yang akan menerima{" "}
-            <span className="font-medium text-foreground">{asset.name}</span> (
-            <span className="font-mono text-foreground">{asset.assetTag}</span>).
+            {t("description", { name: asset.name, tag: asset.assetTag })}
           </DialogDescription>
         </DialogHeader>
 

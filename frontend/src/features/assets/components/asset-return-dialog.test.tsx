@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
 import { AssetReturnDialog, AssetReturnForm } from "./asset-return-dialog"
@@ -10,6 +10,12 @@ const mockUseReturnAsset = vi.fn()
 const mockMutateAsync = vi.fn()
 const mockSetIsOpen = vi.fn()
 let mockAuthOverride: { hasPermission: (permission: string) => boolean } | null = null
+
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
 
 vi.mock("@/features/auth", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/auth")>()
@@ -70,7 +76,7 @@ describe("AssetReturnDialog & AssetReturnForm (EMPTRACK-194)", () => {
     "tidak merender trigger maupun dialog untuk role tanpa permission assets.return (%s)",
     (role) => {
       const user = createTestUser(role)
-      const html = renderToStaticMarkup(
+      const html = renderWithIntl(
         <AuthProvider user={user}>
           <AssetReturnDialog asset={assignedAsset} />
         </AuthProvider>,
@@ -83,7 +89,7 @@ describe("AssetReturnDialog & AssetReturnForm (EMPTRACK-194)", () => {
     "merender trigger Kembalikan Aset untuk role dengan permission assets.return (%s)",
     (role) => {
       const user = createTestUser(role)
-      const html = renderToStaticMarkup(
+      const html = renderWithIntl(
         <AuthProvider user={user}>
           <AssetReturnDialog asset={assignedAsset} />
         </AuthProvider>,
@@ -94,7 +100,7 @@ describe("AssetReturnDialog & AssetReturnForm (EMPTRACK-194)", () => {
   )
 
   it("merender ringkasan aset, pemegang saat ini, dan input catatan pengembalian", () => {
-    const html = renderToStaticMarkup(<AssetReturnForm asset={assignedAsset} onSubmit={vi.fn()} />)
+    const html = renderWithIntl(<AssetReturnForm asset={assignedAsset} onSubmit={vi.fn()} />)
 
     expect(html).toContain("MacBook Pro 16")
     expect(html).toContain("AST-00022")

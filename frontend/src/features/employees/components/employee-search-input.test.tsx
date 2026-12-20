@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import * as nuqsModule from "nuqs"
 import { EmployeeSearchInput } from "./employee-search-input"
 
@@ -30,13 +30,13 @@ describe("EmployeeSearchInput component", () => {
   })
 
   it("renders with default employee search placeholder", () => {
-    const html = renderToStaticMarkup(<EmployeeSearchInput />)
+    const html = renderWithIntl(<EmployeeSearchInput />)
     expect(html).toContain('placeholder="Cari nama karyawan..."')
     expect(html).toContain('aria-label="Cari nama karyawan"')
   })
 
   it("renders controlled search value when passed as prop", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <EmployeeSearchInput search="Prabowo" placeholder="Filter nama..." />,
     )
     expect(html).toContain('value="Prabowo"')
@@ -44,7 +44,7 @@ describe("EmployeeSearchInput component", () => {
   })
 
   it("queries nuqs with correct configuration", () => {
-    renderToStaticMarkup(<EmployeeSearchInput />)
+    renderWithIntl(<EmployeeSearchInput />)
 
     expect(nuqsModule.useQueryState).toHaveBeenCalledWith(
       "search",

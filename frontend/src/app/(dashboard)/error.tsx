@@ -2,6 +2,7 @@
 
 import { startTransition, useEffect } from "react"
 import { AlertTriangle, RefreshCw } from "lucide-react"
+import { useTranslations } from "next-intl"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
@@ -15,6 +16,9 @@ export default function DashboardError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const t = useTranslations("errors.dashboard")
+  const tCommon = useTranslations("common")
+
   useEffect(() => {
     // Log internal error untuk monitoring tanpa membocorkan detail sensitif ke UI
     console.error(error)
@@ -37,17 +41,14 @@ export default function DashboardError({
         id="dashboard-error-title"
         className="text-xl font-semibold tracking-tight text-foreground"
       >
-        Gagal Memuat Halaman Dashboard
+        {t("title")}
       </h1>
 
-      <p className="max-w-md text-sm text-muted-foreground">
-        Terjadi kesalahan saat memuat data atau komponen dashboard. Silakan coba muat ulang atau
-        kembali ke halaman utama.
-      </p>
+      <p className="max-w-md text-sm text-muted-foreground">{t("description")}</p>
 
       {error.digest && (
         <p className="rounded bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground">
-          Kode Error: {error.digest}
+          {tCommon("errorCode", { code: error.digest })}
         </p>
       )}
 
@@ -62,10 +63,10 @@ export default function DashboardError({
           className="gap-2"
         >
           <RefreshCw className="size-4" />
-          Coba Lagi
+          {tCommon("retry")}
         </Button>
         <Link href="/dashboard" className={cn(buttonVariants({ variant: "outline" }))}>
-          Kembali ke Dashboard
+          {tCommon("backToDashboard")}
         </Link>
       </div>
     </section>

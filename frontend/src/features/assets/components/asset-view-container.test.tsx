@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import * as nuqsModule from "nuqs"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
@@ -34,7 +34,7 @@ vi.mock("./asset-bulk-delete-dialog", () => ({
 describe("AssetViewContainer component (EMPTRACK-89)", () => {
   const adminUser = createTestUser(ROLE_NAMES.SuperAdmin)
   const renderView = (props?: React.ComponentProps<typeof AssetViewContainer>) =>
-    renderToStaticMarkup(
+    renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetViewContainer {...props} />
       </AuthProvider>,

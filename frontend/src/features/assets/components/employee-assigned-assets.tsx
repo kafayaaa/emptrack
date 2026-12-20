@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import {
   Laptop,
   Monitor,
@@ -47,6 +48,8 @@ function getCategoryIcon(category: AssetCategory) {
 }
 
 export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAssignedAssetsProps) {
+  const t = useTranslations("assets.employeeAssets")
+  const tCommon = useTranslations("common")
   const { isEmployeeSelfScoped } = useAuth()
   const { prefetchAsset } = usePrefetchAsset()
   const { data, isLoading, isError, error, refetch, isFetching } = useAssets({
@@ -66,16 +69,16 @@ export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAss
           <Laptop className="size-4 text-primary" aria-hidden="true" />
           <div>
             <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-              Assigned Assets & Hardware
+              {t("title")}
             </CardTitle>
             <CardDescription className="text-xs">
-              Daftar perangkat dan fasilitas inventaris yang ditugaskan ke {employeeName}
+              {t("description", { name: employeeName })}
             </CardDescription>
           </div>
         </div>
         {assets.length > 0 && (
           <Badge variant="secondary" className="w-fit text-xs font-normal">
-            {assets.length} Aset Terhubung
+            {t("countBadge", { count: assets.length })}
           </Badge>
         )}
       </CardHeader>
@@ -106,8 +109,8 @@ export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAss
             className="flex flex-col items-center justify-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-6 text-center text-xs"
           >
             <AlertCircle className="size-6 text-destructive" />
-            <p className="font-medium text-destructive">Gagal memuat data aset karyawan</p>
-            <p className="text-muted-foreground">{error?.message ?? "Terjadi kesalahan sistem."}</p>
+            <p className="font-medium text-destructive">{t("errorTitle")}</p>
+            <p className="text-muted-foreground">{error?.message ?? tCommon("systemError")}</p>
             <Button
               variant="outline"
               size="xs"
@@ -116,7 +119,7 @@ export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAss
               className="mt-2 gap-1.5"
             >
               <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
-              Coba Lagi
+              {tCommon("retry")}
             </Button>
           </div>
         ) : assets.length === 0 ? (
@@ -128,10 +131,8 @@ export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAss
               <PackageOpen className="size-5" />
             </div>
             <div className="flex flex-col gap-1">
-              <p className="text-sm font-medium text-foreground">Belum ada aset yang ditugaskan</p>
-              <p className="text-xs text-muted-foreground">
-                Karyawan ini saat ini tidak memiliki perangkat atau hardware yang tercatat.
-              </p>
+              <p className="text-sm font-medium text-foreground">{t("emptyTitle")}</p>
+              <p className="text-xs text-muted-foreground">{t("emptyDescription")}</p>
             </div>
           </div>
         ) : (
@@ -178,16 +179,14 @@ export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAss
 
       <CardFooter className="flex flex-col items-stretch justify-between gap-2 border-t border-border/60 p-0 pt-3 sm:flex-row sm:items-center">
         <span className="text-xs text-muted-foreground">
-          {isEmployeeSelfScoped
-            ? "Lihat daftar lengkap perangkat inventaris yang ditugaskan kepada Anda"
-            : "Kelola penugasan dan pelacakan unit di modul inventaris aset"}
+          {isEmployeeSelfScoped ? t("footerSelf") : t("footerAdmin")}
         </span>
         <Link
           href={isEmployeeSelfScoped ? "/assets" : `/assets?assignedToId=${employeeId}`}
           className="w-full sm:w-auto"
         >
           <Button variant="outline" size="sm" className="w-full gap-1.5 text-xs sm:w-auto">
-            <span>{isEmployeeSelfScoped ? "Lihat Aset Saya" : "Filter Aset Karyawan Ini"}</span>
+            <span>{isEmployeeSelfScoped ? t("ctaSelf") : t("ctaAdmin")}</span>
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </Button>
         </Link>

@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
 import { AssetDetailContainer } from "./asset-detail-container"
@@ -66,7 +66,7 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useAsset>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetDetailContainer id="ast-1" />
       </AuthProvider>,
@@ -84,7 +84,7 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useAsset>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetDetailContainer id="unknown-id" />
       </AuthProvider>,
@@ -104,7 +104,7 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useAsset>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetDetailContainer id="ast-1" />
       </AuthProvider>,
@@ -125,7 +125,7 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useAsset>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetDetailContainer id="ast-1" />
       </AuthProvider>,
@@ -145,7 +145,7 @@ describe("AssetDetailContainer component (EMPTRACK-92)", () => {
       isFetching: false,
     } as unknown as ReturnType<typeof hooksModule.useAsset>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetDetailContainer id="ast-1" initialData={sampleAsset} />
       </AuthProvider>,

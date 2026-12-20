@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AssetDeleteDialog } from "./asset-delete-dialog"
 import {
   AlertDialog,
@@ -27,16 +27,17 @@ describe("AssetDeleteDialog component (EMPTRACK-93)", () => {
     name: "MacBook Pro 16",
   }
 
-  it("renders default trigger button with Hapus Data label", () => {
-    const html = renderToStaticMarkup(<AssetDeleteDialog asset={dummyAsset} />)
+  it("renders default trigger button with Hapus label", () => {
+    const html = renderWithIntl(<AssetDeleteDialog asset={dummyAsset} />)
 
-    expect(html).toContain("Hapus Data")
+    expect(html).toContain("Hapus")
+    expect(html).toContain('aria-label="Hapus MacBook Pro 16"')
     expect(html).toContain('data-slot="alert-dialog-trigger"')
     expect(html).toContain('data-testid="open-delete-asset-dialog-button-ast-101"')
   })
 
   it("renders custom trigger element when provided", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AssetDeleteDialog
         asset={dummyAsset}
         trigger={
@@ -52,7 +53,7 @@ describe("AssetDeleteDialog component (EMPTRACK-93)", () => {
   })
 
   it("renders confirmation alert dialog header, asset details, and action buttons", () => {
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AlertDialog>
         <AlertDialogHeader>
           <AlertDialogMedia>

@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AssetStatusChart } from "./asset-status-chart"
 import type { AssetDashboardMetrics } from "../types"
 
@@ -17,7 +17,7 @@ describe("AssetStatusChart component (EMPTRACK-94)", () => {
   }
 
   it("merender visual progress bar dan grid segmen status", () => {
-    const html = renderToStaticMarkup(<AssetStatusChart metrics={dummyMetrics} />)
+    const html = renderWithIntl(<AssetStatusChart metrics={dummyMetrics} />)
 
     expect(html).toContain('data-testid="asset-status-chart"')
     expect(html).toContain('role="progressbar"')

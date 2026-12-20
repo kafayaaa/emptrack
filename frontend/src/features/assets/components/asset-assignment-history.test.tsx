@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
 import { AssetAssignmentHistory } from "./asset-assignment-history"
@@ -85,7 +85,7 @@ describe("AssetAssignmentHistory component (EMPTRACK-194)", () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof historyHook.useAssetHistory>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetAssignmentHistory assetId="101" />
       </AuthProvider>,
@@ -103,7 +103,7 @@ describe("AssetAssignmentHistory component (EMPTRACK-194)", () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof historyHook.useAssetHistory>)
 
-    const errorHtml = renderToStaticMarkup(
+    const errorHtml = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetAssignmentHistory assetId="101" />
       </AuthProvider>,
@@ -120,7 +120,7 @@ describe("AssetAssignmentHistory component (EMPTRACK-194)", () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof historyHook.useAssetHistory>)
 
-    const emptyHtml = renderToStaticMarkup(
+    const emptyHtml = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetAssignmentHistory assetId="101" />
       </AuthProvider>,
@@ -142,7 +142,7 @@ describe("AssetAssignmentHistory component (EMPTRACK-194)", () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof historyHook.useAssetHistory>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={adminUser}>
         <AssetAssignmentHistory assetId="101" />
       </AuthProvider>,
@@ -188,7 +188,7 @@ describe("AssetAssignmentHistory component (EMPTRACK-194)", () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof historyHook.useAssetHistory>)
 
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <AuthProvider user={selfUser}>
         <AssetAssignmentHistory assetId="101" />
       </AuthProvider>,

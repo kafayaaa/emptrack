@@ -10,6 +10,12 @@ import type { Employee } from "../types"
 import type { EmployeeListResponse } from "../schema/employee.schema"
 import type { EmployeeFormValues } from "../schema/employee-form.schema"
 
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
+
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>()
   return {

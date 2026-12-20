@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import * as nuqsModule from "nuqs"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
@@ -91,7 +91,7 @@ describe("ApprovalsInbox (EMPTRACK-196)", () => {
 
   function renderInbox(role: (typeof ROLE_NAMES)[keyof typeof ROLE_NAMES]) {
     const queryClient = new QueryClient()
-    return renderToStaticMarkup(
+    return renderWithIntl(
       <QueryClientProvider client={queryClient}>
         <AuthProvider user={createTestUser(role)}>
           <ApprovalsInbox />
@@ -125,7 +125,7 @@ describe("ApprovalsInbox (EMPTRACK-196)", () => {
       expect(html).toContain('data-testid="approvals-tab-all"')
       expect(html).toContain('data-testid="open-approval-chains-link"')
       expect(html).toContain("AST-00101 — MacBook Pro 14")
-      expect(html).toContain("Step 1 / 2")
+      expect(html).toContain("Langkah 1 / 2")
       expect(html).toContain('href="/approvals/77"')
     }
   })

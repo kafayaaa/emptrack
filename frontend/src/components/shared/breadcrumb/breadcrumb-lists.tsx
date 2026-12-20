@@ -8,11 +8,38 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { formatTitle, toSingular } from "@/lib/string"
+import { useTranslations } from "next-intl"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
+const SEGMENT_KEYS = new Set([
+  "dashboard",
+  "employees",
+  "assets",
+  "approvals",
+  "chains",
+  "departments",
+  "positions",
+  "projects",
+  "users",
+  "profile",
+  "notifications",
+  "benchmark",
+])
+
+const ENTITY_KEYS = new Set([
+  "employees",
+  "assets",
+  "approvals",
+  "departments",
+  "positions",
+  "projects",
+  "users",
+])
+
 export default function BreadcrumbLists() {
   const pathname = usePathname()
+  const t = useTranslations("nav.breadcrumbs")
   const segments = pathname.split("/").filter(Boolean)
 
   if (segments.length === 0 || segments[0] === "dashboard") {
@@ -30,7 +57,16 @@ export default function BreadcrumbLists() {
 
         let label: string
         if (isId && prevSegment) {
-          label = `Detail ${formatTitle(toSingular(prevSegment))}`
+          const entity = ENTITY_KEYS.has(prevSegment)
+            ? t(
+                `entities.${prevSegment as "employees" | "assets" | "approvals" | "departments" | "positions" | "projects" | "users"}`,
+              )
+            : formatTitle(toSingular(prevSegment))
+          label = t("detailPrefix", { entity })
+        } else if (SEGMENT_KEYS.has(segment)) {
+          label = t(
+            `segments.${segment as "dashboard" | "employees" | "assets" | "approvals" | "chains" | "departments" | "positions" | "projects" | "users" | "profile" | "notifications" | "benchmark"}`,
+          )
         } else {
           label = formatTitle(segment)
         }

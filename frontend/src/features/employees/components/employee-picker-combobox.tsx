@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import { AsyncCombobox, type AsyncComboboxOption } from "@/components/shared/async-combobox"
 import { useDebounce } from "@/hooks/use-debounce"
 import { useEmployee } from "../hooks/use-employee"
@@ -47,9 +48,6 @@ function toOption(employee: {
   }
 }
 
-/**
- * Searchable server-side combobox for selecting an Employee or Manager (reused in EmployeeForm & User dialogs).
- */
 export function EmployeePickerCombobox({
   value,
   onValueChange,
@@ -60,12 +58,13 @@ export function EmployeePickerCombobox({
   placeholder,
   emptyText,
   ariaLabel,
-  clearAriaLabel = "Hapus pilihan karyawan",
+  clearAriaLabel,
   disabled = false,
   enabled = true,
   "data-testid": testId = "employee-picker-combobox",
   className,
 }: EmployeePickerComboboxProps) {
+  const t = useTranslations("employees.picker")
   const [searchTerm, setSearchTerm] = React.useState("")
   const [isOpen, setIsOpen] = React.useState(false)
   const [selectedCache, setSelectedCache] = React.useState<AsyncComboboxOption | null>(() =>
@@ -129,10 +128,8 @@ export function EmployeePickerCombobox({
     [employees, onValueChange],
   )
 
-  const defaultPlaceholder = onlyManagers ? "Cari nama manajer aktif..." : "Cari nama karyawan..."
-  const defaultEmptyText = onlyManagers
-    ? "Tidak ada manajer aktif yang cocok."
-    : "Tidak ada karyawan yang cocok."
+  const defaultPlaceholder = onlyManagers ? t("managerPlaceholder") : t("employeePlaceholder")
+  const defaultEmptyText = onlyManagers ? t("managerEmpty") : t("employeeEmpty")
 
   return (
     <AsyncCombobox
@@ -145,18 +142,20 @@ export function EmployeePickerCombobox({
       onOpenChange={setIsOpen}
       isLoading={isLoading || isFetching || trimmedSearch !== debouncedSearch}
       isError={isError}
-      errorMessage={error?.message ?? "Gagal memuat daftar karyawan."}
+      errorMessage={error?.message ?? t("loadError")}
       onRetry={() => void refetch()}
       totalCount={employeesData?.meta.total}
       placeholder={placeholder ?? defaultPlaceholder}
       emptyText={
         trimmedSearch
-          ? `Tidak ada ${onlyManagers ? "manajer" : "karyawan"} dengan nama "${trimmedSearch}".`
+          ? onlyManagers
+            ? t("managerEmptySearch", { search: trimmedSearch })
+            : t("employeeEmptySearch", { search: trimmedSearch })
           : (emptyText ?? defaultEmptyText)
       }
-      ariaLabel={ariaLabel ?? (onlyManagers ? "Pilih manajer" : "Pilih karyawan")}
-      listboxLabel={onlyManagers ? "Daftar manajer aktif" : "Daftar karyawan"}
-      clearAriaLabel={clearAriaLabel}
+      ariaLabel={ariaLabel ?? (onlyManagers ? t("managerAria") : t("employeeAria"))}
+      listboxLabel={onlyManagers ? t("managerListbox") : t("employeeListbox")}
+      clearAriaLabel={clearAriaLabel ?? t("clearAria")}
       disabled={disabled}
       variant="field"
       data-testid={testId}

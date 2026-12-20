@@ -1,17 +1,49 @@
+import { DEFAULT_LOCALE, getIntlLocaleTag, type Locale } from "@/i18n/config"
+
+const DEFAULT_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+}
+
+const DEFAULT_DATETIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+}
+
 /**
- * Format string tanggal ISO (YYYY-MM-DD atau ISO 8601) ke tampilan lokal yang mudah dibaca.
- * @example formatDate("2023-05-15") => "May 15, 2023"
+ * Format string tanggal ISO (YYYY-MM-DD atau ISO 8601) ke tampilan lokal sesuai locale aktif.
+ * @example formatDate("2023-05-15", "en") => "May 15, 2023"
+ * @example formatDate("2023-05-15", "id") => "15 Mei 2023"
  */
-export function formatDate(dateString: string): string {
+export function formatDate(
+  dateString: string,
+  locale: Locale = DEFAULT_LOCALE,
+  options: Intl.DateTimeFormatOptions = DEFAULT_DATE_OPTIONS,
+): string {
   if (!dateString) return "-"
   const date = new Date(dateString)
-  if (isNaN(date.getTime())) return dateString
+  if (Number.isNaN(date.getTime())) return dateString
 
-  return new Intl.DateTimeFormat("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  }).format(date)
+  return new Intl.DateTimeFormat(getIntlLocaleTag(locale), options).format(date)
+}
+
+/**
+ * Format timestamp tanggal & waktu ISO ke tampilan lokal sesuai locale aktif.
+ */
+export function formatDateTime(
+  dateString?: string | null,
+  locale: Locale = DEFAULT_LOCALE,
+  options: Intl.DateTimeFormatOptions = DEFAULT_DATETIME_OPTIONS,
+): string {
+  if (!dateString) return "-"
+  const date = new Date(dateString)
+  if (Number.isNaN(date.getTime())) return dateString
+
+  return new Intl.DateTimeFormat(getIntlLocaleTag(locale), options).format(date)
 }
 
 /**

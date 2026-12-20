@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AuthProvider, ROLE_NAMES } from "@/features/auth"
 import { createTestUser } from "@/test/auth-test-utils"
@@ -54,7 +54,7 @@ const linkedProfile: ProfileResponse = {
 
 function renderProfile(data: ProfileResponse, initialTab: "account" | "security" | "preferences") {
   const queryClient = new QueryClient()
-  return renderToStaticMarkup(
+  return renderWithIntl(
     <QueryClientProvider client={queryClient}>
       <AuthProvider user={data.user}>
         <ProfileView initialData={data} initialTab={initialTab} />

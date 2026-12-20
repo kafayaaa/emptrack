@@ -7,6 +7,12 @@ import { assetKeys } from "../api/asset-keys"
 import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
 import type { Asset } from "../types"
 
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>()
+  const { createTestNextIntlMockFromActual } = await import("@/test/next-intl-hook-mock")
+  return createTestNextIntlMockFromActual(actual)
+})
+
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>()
   return {

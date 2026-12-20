@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import EmployeeDetailPage, { generateMetadata } from "./page"
 import * as serverApiModule from "@/features/employees/api/employees.server"
 import * as authServerModule from "@/features/auth/api/auth.server"
@@ -99,8 +99,8 @@ describe("EmployeeDetailPage (/employees/[id]) - Page & SEO (EMPTRACK-54)", () =
         params: Promise.resolve({ id: "999999" }),
       })
 
-      expect(metadata.title).toBe("Employee Not Found")
-      expect(metadata.description).toContain('Employee record with ID "999999" could not be found.')
+      expect(metadata.title).toBe("Karyawan Tidak Ditemukan")
+      expect(metadata.description).toContain('Data karyawan dengan ID "999999" tidak ditemukan.')
       expect(metadata.robots).toEqual({
         index: false,
         follow: false,
@@ -116,7 +116,7 @@ describe("EmployeeDetailPage (/employees/[id]) - Page & SEO (EMPTRACK-54)", () =
         params: Promise.resolve({ id: "1" }),
       })
 
-      const html = renderToStaticMarkup(pageJsx)
+      const html = renderWithIntl(pageJsx)
       expect(html).toContain("Container ID: 1")
       expect(html).toContain("Initial: Daruna Daruna Oktovian")
       expect(html).toContain('data-testid="mock-employee-detail-container"')
@@ -180,7 +180,7 @@ describe("EmployeeDetailPage (/employees/[id]) - Page & SEO (EMPTRACK-54)", () =
       const jsx = await EmployeeDetailPage({
         params: Promise.resolve({ id: "99" }),
       })
-      const html = renderToStaticMarkup(jsx)
+      const html = renderWithIntl(jsx)
 
       expect(html).toContain('data-testid="employee-detail-forbidden"')
       expect(html).toContain('href="/employees/42"')

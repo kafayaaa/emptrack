@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { useAppLocale } from "@/i18n"
 import { LANDING_CONTENT, type LandingLocale } from "../content"
 import { LandingArchitecture } from "./landing-architecture"
 import { LandingCtaBanner } from "./landing-cta-banner"
@@ -21,17 +22,32 @@ export interface LandingPageClientProps {
 export function LandingPageClient({
   isAuthenticated,
   currentYear,
-  defaultLocale = "id",
+  defaultLocale,
 }: LandingPageClientProps) {
-  const [locale, setLocale] = React.useState<LandingLocale>(defaultLocale)
+  const { locale: appLocale, setLocale: setAppLocale } = useAppLocale()
+  const [overrideLocale, setOverrideLocale] = React.useState<LandingLocale | null>(
+    defaultLocale ?? null,
+  )
+
+  const locale = overrideLocale ?? appLocale
   const content = LANDING_CONTENT[locale]
+
+  const handleLocaleChange = React.useCallback(
+    (nextLocale: LandingLocale) => {
+      if (defaultLocale !== undefined) {
+        setOverrideLocale(nextLocale)
+      }
+      void setAppLocale(nextLocale)
+    },
+    [defaultLocale, setAppLocale],
+  )
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <LandingNavbar
         content={content}
         locale={locale}
-        onLocaleChange={setLocale}
+        onLocaleChange={handleLocaleChange}
         isAuthenticated={isAuthenticated}
       />
 

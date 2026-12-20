@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi } from "vitest"
-import { renderToStaticMarkup } from "react-dom/server"
+import { renderWithIntl } from "@/test/i18n-test-utils"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import * as hooksModule from "../hooks"
 import { ApprovalChainsManager } from "./approval-chains-manager"
@@ -37,7 +37,7 @@ describe("ApprovalChainsManager (EMPTRACK-196)", () => {
     } as unknown as ReturnType<typeof hooksModule.useApprovalChains>)
 
     const queryClient = new QueryClient()
-    const html = renderToStaticMarkup(
+    const html = renderWithIntl(
       <QueryClientProvider client={queryClient}>
         <ApprovalChainsManager />
       </QueryClientProvider>,

@@ -3,6 +3,7 @@
 import * as React from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useTranslations } from "next-intl"
 import {
   ArrowDown,
   ArrowUp,
@@ -65,6 +66,7 @@ import {
 import { DataTableSelectFilter } from "@/components/shared/data-table"
 import { PERMISSIONS, usePermission } from "@/features/auth"
 import { useDebounce } from "@/hooks/use-debounce"
+import { useFormatters } from "@/i18n"
 import { applyServerValidationErrors } from "@/lib/form"
 import {
   useCreateProject,
@@ -74,9 +76,8 @@ import {
   useUpdateProject,
 } from "../hooks/use-master-data"
 import {
-  PROJECT_STATUS_LABELS,
-  PROJECT_STATUS_OPTIONS,
-  projectFormSchema,
+  PROJECT_STATUSES,
+  createProjectFormSchema,
   type Department,
   type Project,
   type ProjectFormInput,
@@ -103,10 +104,30 @@ interface ProjectDialogProps {
 }
 
 function ProjectFormDialog({ open, onOpenChange, project, departments }: ProjectDialogProps) {
+  const t = useTranslations("masterData.projects")
+  const tStatus = useTranslations("masterData.projectStatus")
+  const tCommon = useTranslations("common")
+  const tValidation = useTranslations("validation")
   const isEdit = Boolean(project)
   const createMutation = useCreateProject({ suppressErrorToast: true })
   const updateMutation = useUpdateProject({ suppressErrorToast: true })
   const isSubmitting = createMutation.isPending || updateMutation.isPending
+
+  const projectFormSchema = React.useMemo(
+    () =>
+      createProjectFormSchema({
+        projectCodeRequired: tValidation("projectCodeRequired"),
+        projectCodeMax: tValidation("projectCodeMax"),
+        projectNameRequired: tValidation("projectNameRequired"),
+        projectNameMax: tValidation("projectNameMax"),
+        positiveId: tValidation("positiveId"),
+        projectStatusRequired: tValidation("projectStatusRequired"),
+        startDateRequired: tValidation("startDateRequired"),
+        dateFormat: tValidation("dateFormat"),
+        startDateInvalid: tValidation("startDateInvalid"),
+      }),
+    [tValidation],
+  )
 
   const today = React.useMemo(() => new Date().toISOString().split("T")[0]!, [])
 
@@ -147,10 +168,10 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
         allowedFields: PROJECT_FIELDS,
       })
       if (mapping.mappedCount === 0 || mapping.unmappedMessages.length > 0) {
-        toast.error(isEdit ? "Gagal Memperbarui Proyek" : "Gagal Menambahkan Proyek", {
+        toast.error(isEdit ? t("toastUpdateError") : t("toastCreateError"), {
           description:
             mapping.unmappedMessages.join(" ") ||
-            (err instanceof Error ? err.message : "Terjadi kesalahan pada server."),
+            (err instanceof Error ? err.message : tCommon("serverError")),
         })
       }
     }
@@ -165,11 +186,9 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
     >
       <DialogContent showCloseButton={!isSubmitting} className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit Proyek" : "Tambah Proyek"}</DialogTitle>
+          <DialogTitle>{isEdit ? t("editTitle") : t("createTitle")}</DialogTitle>
           <DialogDescription>
-            {isEdit
-              ? `Perbarui rincian proyek ${project?.projectCode}.`
-              : "Proyek baru akan langsung tersedia pada form dan filter karyawan."}
+            {isEdit ? t("editDesc", { code: project?.projectCode ?? "" }) : t("createDesc")}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -180,10 +199,10 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
                 name="projectCode"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Kode Proyek</FormLabel>
+                    <FormLabel>{t("colCode")}</FormLabel>
                     <FormControl>
                       <Input
-                        placeholder="misal: PRJ-3001"
+                        placeholder={t("codePlaceholder")}
                         maxLength={30}
                         disabled={isSubmitting}
                         className="font-mono uppercase"
@@ -199,7 +218,7 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
                 name="startDate"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Tanggal Mulai</FormLabel>
+                    <FormLabel>{t("colStartDate")}</FormLabel>
                     <FormControl>
                       <Input type="date" disabled={isSubmitting} {...field} />
                     </FormControl>
@@ -214,13 +233,9 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nama Proyek</FormLabel>
+                  <FormLabel>{t("colName")}</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="misal: Modernisasi HRIS 2027"
-                      disabled={isSubmitting}
-                      {...field}
-                    />
+                    <Input placeholder={t("namePlaceholder")} disabled={isSubmitting} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -233,7 +248,7 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
                 name="departmentId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Departemen</FormLabel>
+                    <FormLabel>{t("colDepartment")}</FormLabel>
                     <Select
                       value={field.value != null ? String(field.value) : ""}
                       onValueChange={(val) => field.onChange(val ?? "")}
@@ -241,10 +256,10 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
                     >
                       <FormControl>
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Pilih Departemen">
+                          <SelectValue placeholder={t("selectDepartment")}>
                             {(val) => {
                               const matched = departments.find((d) => d.id === val)
-                              return matched ? matched.name : "Pilih Departemen"
+                              return matched ? matched.name : t("selectDepartment")
                             }}
                           </SelectValue>
                         </SelectTrigger>
@@ -266,7 +281,7 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
                 name="status"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Status Proyek</FormLabel>
+                    <FormLabel>{t("statusLabel")}</FormLabel>
                     <Select
                       value={field.value ?? "planning"}
                       onValueChange={(val) => field.onChange(val ?? "planning")}
@@ -274,15 +289,19 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
                     >
                       <FormControl>
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Pilih Status">
-                            {(val) => PROJECT_STATUS_LABELS[val as ProjectStatus] ?? "Pilih Status"}
+                          <SelectValue placeholder={t("selectStatus")}>
+                            {(val) =>
+                              val && (PROJECT_STATUSES as readonly string[]).includes(val)
+                                ? tStatus(val as ProjectStatus)
+                                : t("selectStatus")
+                            }
                           </SelectValue>
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {PROJECT_STATUS_OPTIONS.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
+                        {PROJECT_STATUSES.map((st) => (
+                          <SelectItem key={st} value={st}>
+                            {tStatus(st)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -300,13 +319,17 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
                 disabled={isSubmitting}
                 onClick={() => onOpenChange(false)}
               >
-                Batal
+                {tCommon("cancel")}
               </Button>
               <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
                 {isSubmitting && (
                   <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
                 )}
-                {isSubmitting ? "Menyimpan..." : isEdit ? "Simpan Perubahan" : "Tambah"}
+                {isSubmitting
+                  ? tCommon("saving")
+                  : isEdit
+                    ? tCommon("saveChanges")
+                    : tCommon("create")}
               </Button>
             </div>
           </form>
@@ -317,6 +340,10 @@ function ProjectFormDialog({ open, onOpenChange, project, departments }: Project
 }
 
 export function ProjectsManager() {
+  const t = useTranslations("masterData.projects")
+  const tStatus = useTranslations("masterData.projectStatus")
+  const tCommon = useTranslations("common")
+  const { formatDate } = useFormatters()
   const canCreate = usePermission(PERMISSIONS.projectsCreate)
   const canUpdate = usePermission(PERMISSIONS.projectsUpdate)
   const canDelete = usePermission(PERMISSIONS.projectsDelete)
@@ -361,6 +388,10 @@ export function ProjectsManager() {
     () => departments.map((d) => ({ value: d.id, label: d.name })),
     [departments],
   )
+  const statusFilterOptions = React.useMemo(
+    () => PROJECT_STATUSES.map((st) => ({ value: st, label: tStatus(st) })),
+    [tStatus],
+  )
 
   const hasActiveFilters = Boolean(searchInput.trim() || departmentFilter || statusFilter)
 
@@ -391,9 +422,9 @@ export function ProjectsManager() {
       await deleteMutation.mutateAsync(deletingProject.id)
       setDeletingProject(null)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal menghapus proyek."
+      const msg = err instanceof Error ? err.message : t("deleteError")
       setDeleteError(msg)
-      toast.error("Gagal Menghapus Proyek", { description: msg })
+      toast.error(t("toastDeleteError"), { description: msg })
     }
   }
 
@@ -402,11 +433,9 @@ export function ProjectsManager() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-            Manajemen Proyek
+            {t("title")}
           </h1>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            Kelola portofolio proyek aktif, perencanaan, dan arsip penugasan karyawan.
-          </p>
+          <p className="text-xs text-muted-foreground sm:text-sm">{t("subtitle")}</p>
         </div>
         {canCreate && (
           <Button
@@ -419,7 +448,7 @@ export function ProjectsManager() {
             }}
           >
             <Plus className="size-4" aria-hidden="true" />
-            <span>Tambah Proyek</span>
+            <span>{t("add")}</span>
           </Button>
         )}
       </div>
@@ -437,34 +466,34 @@ export function ProjectsManager() {
               setSearchInput(e.target.value)
               setPage(1)
             }}
-            placeholder="Cari kode atau nama proyek..."
-            aria-label="Cari proyek"
+            placeholder={t("searchPlaceholder")}
+            aria-label={t("searchAria")}
             className="h-8 pl-8 text-xs"
           />
         </div>
 
         {canViewDepartments && (
           <DataTableSelectFilter
-            title="Departemen"
+            title={t("departmentFilter")}
             options={departmentFilterOptions}
             value={departmentFilter}
             onValueChange={(val) => {
               setDepartmentFilter(val)
               setPage(1)
             }}
-            ariaLabel="Filter departemen proyek"
+            ariaLabel={t("departmentFilterAria")}
           />
         )}
 
         <DataTableSelectFilter
-          title="Status"
-          options={PROJECT_STATUS_OPTIONS}
+          title={t("statusFilter")}
+          options={statusFilterOptions}
           value={statusFilter}
           onValueChange={(val) => {
             setStatusFilter(val)
             setPage(1)
           }}
-          ariaLabel="Filter status proyek"
+          ariaLabel={t("statusFilterAria")}
         />
 
         {hasActiveFilters && (
@@ -481,7 +510,7 @@ export function ProjectsManager() {
             className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
           >
             <RotateCcw className="size-3.5" aria-hidden="true" />
-            <span>Reset Filter</span>
+            <span>{tCommon("resetFilter")}</span>
           </Button>
         )}
       </div>
@@ -490,17 +519,17 @@ export function ProjectsManager() {
         {isError ? (
           <div role="alert" className="flex flex-col items-center gap-3 p-10 text-center">
             <p className="text-sm font-medium text-destructive">
-              {error?.message || "Gagal memuat data proyek."}
+              {error?.message || t("loadError")}
             </p>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void refetch()}>
               <RefreshCw className="size-3.5" aria-hidden="true" />
-              <span>Coba Lagi</span>
+              <span>{tCommon("retry")}</span>
             </Button>
           </div>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <Table aria-label="Tabel Proyek">
+              <Table aria-label={t("tableAria")}>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-36">
@@ -509,7 +538,7 @@ export function ProjectsManager() {
                         onClick={() => toggleSort("projectCode")}
                         className="inline-flex items-center font-medium hover:text-foreground"
                       >
-                        Kode Proyek
+                        {t("colCode")}
                         {renderSortIcon("projectCode")}
                       </button>
                     </TableHead>
@@ -519,23 +548,25 @@ export function ProjectsManager() {
                         onClick={() => toggleSort("name")}
                         className="inline-flex items-center font-medium hover:text-foreground"
                       >
-                        Nama Proyek
+                        {t("colName")}
                         {renderSortIcon("name")}
                       </button>
                     </TableHead>
-                    <TableHead>Departemen</TableHead>
-                    <TableHead className="w-36">Status</TableHead>
+                    <TableHead>{t("colDepartment")}</TableHead>
+                    <TableHead className="w-36">{t("colStatus")}</TableHead>
                     <TableHead className="w-36">
                       <button
                         type="button"
                         onClick={() => toggleSort("startDate")}
                         className="inline-flex items-center font-medium hover:text-foreground"
                       >
-                        Tanggal Mulai
+                        {t("colStartDate")}
                         {renderSortIcon("startDate")}
                       </button>
                     </TableHead>
-                    {hasActions && <TableHead className="w-28 text-right">Aksi</TableHead>}
+                    {hasActions && (
+                      <TableHead className="w-28 text-right">{tCommon("actions")}</TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -575,11 +606,7 @@ export function ProjectsManager() {
                             className="size-8 text-muted-foreground/50"
                             aria-hidden="true"
                           />
-                          <span>
-                            {hasActiveFilters
-                              ? "Tidak ada proyek yang cocok dengan filter."
-                              : "Belum ada data proyek."}
-                          </span>
+                          <span>{hasActiveFilters ? t("emptyFilter") : t("emptyDefault")}</span>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -595,18 +622,19 @@ export function ProjectsManager() {
                           {project.name}
                         </TableCell>
                         <TableCell>
-                          {project.department?.name ?? `Dept #${project.departmentId}`}
+                          {project.department?.name ??
+                            t("deptFallback", { id: project.departmentId })}
                         </TableCell>
                         <TableCell>
                           <Badge
                             variant="outline"
                             className={PROJECT_STATUS_BADGE_CLASSES[project.status]}
                           >
-                            {PROJECT_STATUS_LABELS[project.status]}
+                            {tStatus(project.status)}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-muted-foreground tabular-nums">
-                          {project.startDate}
+                          {formatDate(project.startDate)}
                         </TableCell>
                         {hasActions && (
                           <TableCell className="text-right">
@@ -616,7 +644,7 @@ export function ProjectsManager() {
                                   type="button"
                                   variant="ghost"
                                   size="icon-sm"
-                                  aria-label={`Edit proyek ${project.projectCode}`}
+                                  aria-label={t("editAria", { code: project.projectCode })}
                                   onClick={() => {
                                     setEditingProject(project)
                                     setDialogOpen(true)
@@ -631,7 +659,7 @@ export function ProjectsManager() {
                                   variant="ghost"
                                   size="icon-sm"
                                   className="text-destructive hover:text-destructive"
-                                  aria-label={`Hapus proyek ${project.projectCode}`}
+                                  aria-label={t("deleteAria", { code: project.projectCode })}
                                   onClick={() => {
                                     setDeleteError(null)
                                     setDeletingProject(project)
@@ -656,7 +684,7 @@ export function ProjectsManager() {
                 total={meta.total}
                 isFetching={isFetching}
                 onPageChange={setPage}
-                itemLabel="proyek"
+                itemLabel={tCommon("items.projects")}
               />
             )}
           </>
@@ -681,13 +709,12 @@ export function ProjectsManager() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hapus Proyek?</AlertDialogTitle>
+            <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Anda akan menghapus proyek{" "}
-              <strong className="text-foreground">
-                {deletingProject?.projectCode} — {deletingProject?.name}
-              </strong>
-              . Proyek yang masih memiliki karyawan tertugaskan tidak dapat dihapus.
+              {t("deleteDesc", {
+                code: deletingProject?.projectCode ?? "",
+                name: deletingProject?.name ?? "",
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteError && (
@@ -696,7 +723,9 @@ export function ProjectsManager() {
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>Batal</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>
+              {tCommon("cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteMutation.isPending}
               onClick={(event) => {
@@ -705,7 +734,7 @@ export function ProjectsManager() {
               }}
               className="text-destructive-foreground bg-destructive hover:bg-destructive/90"
             >
-              {deleteMutation.isPending ? "Menghapus..." : "Hapus"}
+              {deleteMutation.isPending ? tCommon("deleting") : tCommon("delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

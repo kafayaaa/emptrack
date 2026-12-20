@@ -1,6 +1,7 @@
 "use client"
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import {
   approvalKeys,
@@ -35,18 +36,19 @@ export function useCreateApprovalChain(options?: {
   suppressErrorToast?: boolean
 }) {
   const queryClient = useQueryClient()
+  const t = useTranslations("approvals.toasts")
 
   return useMutation<ApprovalChain, Error, ApprovalChainFormValues>({
     mutationFn: (values) => createApprovalChain(values),
     onError: (error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal menambah langkah approval", {
-          description: error.message || "Terjadi kesalahan saat menyimpan langkah.",
+        toast.error(t("chainCreateError"), {
+          description: error.message || t("chainCreateErrorFallback"),
         })
       }
     },
     onSuccess: (created) => {
-      toast.success(`Langkah "${created.name}" berhasil ditambahkan`)
+      toast.success(t("chainCreateSuccess", { name: created.name }))
       options?.onSuccess?.(created)
     },
     onSettled: () => {
@@ -60,18 +62,19 @@ export function useUpdateApprovalChain(options?: {
   suppressErrorToast?: boolean
 }) {
   const queryClient = useQueryClient()
+  const t = useTranslations("approvals.toasts")
 
   return useMutation<ApprovalChain, Error, { id: string; data: PatchApprovalChainValues }>({
     mutationFn: ({ id, data }) => updateApprovalChain(id, data),
     onError: (error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal memperbarui langkah approval", {
-          description: error.message || "Terjadi kesalahan saat memperbarui langkah.",
+        toast.error(t("chainUpdateError"), {
+          description: error.message || t("chainUpdateErrorFallback"),
         })
       }
     },
     onSuccess: (updated) => {
-      toast.success(`Langkah "${updated.name}" berhasil diperbarui`)
+      toast.success(t("chainUpdateSuccess", { name: updated.name }))
       options?.onSuccess?.(updated)
     },
     onSettled: () => {
@@ -85,18 +88,19 @@ export function useDeleteApprovalChain(options?: {
   suppressErrorToast?: boolean
 }) {
   const queryClient = useQueryClient()
+  const t = useTranslations("approvals.toasts")
 
   return useMutation<void, Error, string>({
     mutationFn: (id) => deleteApprovalChain(id),
     onError: (error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal menghapus langkah approval", {
-          description: error.message || "Terjadi kesalahan saat menghapus langkah.",
+        toast.error(t("chainDeleteError"), {
+          description: error.message || t("chainDeleteErrorFallback"),
         })
       }
     },
     onSuccess: () => {
-      toast.success("Langkah approval berhasil dihapus")
+      toast.success(t("chainDeleteSuccess"))
       options?.onSuccess?.()
     },
     onSettled: () => {
@@ -110,18 +114,19 @@ export function useReorderApprovalChains(options?: {
   suppressErrorToast?: boolean
 }) {
   const queryClient = useQueryClient()
+  const t = useTranslations("approvals.toasts")
 
   return useMutation<{ data: ApprovalChain[] }, Error, ReorderApprovalChainsValues>({
     mutationFn: (values) => reorderApprovalChains(values),
     onError: (error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal mengubah urutan langkah", {
-          description: error.message || "Terjadi kesalahan saat menyusun ulang langkah.",
+        toast.error(t("chainReorderError"), {
+          description: error.message || t("chainReorderErrorFallback"),
         })
       }
     },
     onSuccess: (result) => {
-      toast.success("Urutan langkah approval berhasil diperbarui")
+      toast.success(t("chainReorderSuccess"))
       options?.onSuccess?.(result.data)
     },
     onSettled: () => {

@@ -1,6 +1,7 @@
 "use client"
 
 import { useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { updateEmployee, employeeKeys } from "../api/employees.api"
 import { assetKeys } from "@/features/assets/api/asset-keys"
@@ -43,6 +44,7 @@ export interface UseUpdateEmployeeOptions {
  */
 export function useUpdateEmployee(id: string, options?: UseUpdateEmployeeOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("employees.form")
 
   return useMutation<Employee, Error, EmployeeFormValues, UpdateEmployeeMutationContext>({
     mutationFn: (values: EmployeeFormValues) => updateEmployee(id, values),
@@ -108,11 +110,11 @@ export function useUpdateEmployee(id: string, options?: UseUpdateEmployeeOptions
       rollbackEmployeeLists(queryClient, context)
 
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal Memperbarui Data Karyawan", {
+        toast.error(t("updateErrorTitle"), {
           description:
             error instanceof Error
-              ? `${error.message}. Perubahan telah dibatalkan.`
-              : "Terjadi kesalahan pada sistem saat memperbarui data. Perubahan telah dibatalkan.",
+              ? t("updateRollbackError", { message: error.message })
+              : t("updateRollbackFallback"),
         })
       }
 
@@ -122,8 +124,11 @@ export function useUpdateEmployee(id: string, options?: UseUpdateEmployeeOptions
       // Memastikan cache detail sinkron dengan respon data kanonikal dari server
       queryClient.setQueryData(employeeKeys.detail(id), updatedEmployee)
 
-      toast.success("Data Karyawan Berhasil Diperbarui", {
-        description: `Informasi untuk ${updatedEmployee.fullName} (${updatedEmployee.employeeNumber}) telah berhasil diperbarui.`,
+      toast.success(t("updateSuccessTitle"), {
+        description: t("updateSuccessDesc", {
+          name: updatedEmployee.fullName,
+          employeeNumber: updatedEmployee.employeeNumber,
+        }),
       })
 
       options?.onSuccess?.(updatedEmployee)

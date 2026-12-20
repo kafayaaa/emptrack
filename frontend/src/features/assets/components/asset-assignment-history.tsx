@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import {
   AlertCircle,
   ArrowRightLeft,
@@ -23,6 +24,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton"
 import { useAuth } from "@/features/auth"
 import { usePrefetchEmployee } from "@/features/employees/hooks"
+import { useFormatters } from "@/i18n"
 import { useAssetHistory } from "../hooks/use-asset-history"
 import type { AssetAssignment } from "../types"
 
@@ -31,20 +33,6 @@ const HISTORY_PAGE_SIZE = 10
 export interface AssetAssignmentHistoryProps {
   assetId: string
   className?: string
-}
-
-function formatHistoryDateTime(value?: string | null): string {
-  if (!value) return "-"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-
-  return new Intl.DateTimeFormat("id-ID", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date)
 }
 
 function AssetAssignmentHistorySkeleton() {
@@ -82,6 +70,8 @@ function AssetAssignmentTimelineItem({
   currentEmployeeId,
   onPrefetchEmployee,
 }: TimelineItemProps) {
+  const t = useTranslations("assets.history")
+  const { formatDateTime } = useFormatters()
   const isActive = !entry.returnedAt
   const canLinkEmployee = !isEmployeeSelfScoped || currentEmployeeId === entry.employeeId
   const emp = entry.employeeSnapshot
@@ -146,7 +136,7 @@ function AssetAssignmentTimelineItem({
             variant={isActive ? "default" : "secondary"}
             data-testid={`asset-history-status-${entry.id}`}
           >
-            {isActive ? "Aktif Digunakan" : "Dikembalikan"}
+            {isActive ? t("statusActive") : t("statusReturned")}
           </Badge>
         </div>
 
@@ -154,23 +144,23 @@ function AssetAssignmentTimelineItem({
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>Ditugaskan:</span>
+            <span>{t("assignedAt")}</span>
             <time dateTime={entry.assignedAt} className="font-medium text-foreground">
-              {formatHistoryDateTime(entry.assignedAt)}
+              {formatDateTime(entry.assignedAt)}
             </time>
           </span>
           {entry.returnedAt ? (
             <span className="inline-flex items-center gap-1.5">
               <Clock className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>Dikembalikan:</span>
+              <span>{t("returnedAt")}</span>
               <time dateTime={entry.returnedAt} className="font-medium text-foreground">
-                {formatHistoryDateTime(entry.returnedAt)}
+                {formatDateTime(entry.returnedAt)}
               </time>
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-primary">
               <Clock className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>Masih dalam penguasaan karyawan</span>
+              <span>{t("stillHeld")}</span>
             </span>
           )}
         </div>
@@ -180,7 +170,7 @@ function AssetAssignmentTimelineItem({
           <div className="rounded-md border border-border/50 bg-muted/30 px-2.5 py-2 text-[11px]">
             <div className="flex items-center gap-1.5 font-medium text-foreground">
               <Package className="size-3 text-muted-foreground" aria-hidden="true" />
-              <span>Snapshot Aset</span>
+              <span>{t("assetSnapshot")}</span>
             </div>
             <p className="mt-1 font-medium text-foreground/90">{ast.name}</p>
             <p className="text-muted-foreground">
@@ -196,7 +186,7 @@ function AssetAssignmentTimelineItem({
           <div className="rounded-md border border-border/50 bg-muted/30 px-2.5 py-2 text-[11px]">
             <div className="flex items-center gap-1.5 font-medium text-foreground">
               <ShieldCheck className="size-3 text-muted-foreground" aria-hidden="true" />
-              <span>Dicatat Oleh</span>
+              <span>{t("recordedBy")}</span>
             </div>
             {actor ? (
               <>
@@ -204,7 +194,7 @@ function AssetAssignmentTimelineItem({
                 {actor.email && <p className="break-all text-muted-foreground">{actor.email}</p>}
               </>
             ) : (
-              <p className="mt-1 text-muted-foreground italic">Sistem / data awal</p>
+              <p className="mt-1 text-muted-foreground italic">{t("systemActor")}</p>
             )}
           </div>
         </div>
@@ -222,7 +212,7 @@ function AssetAssignmentTimelineItem({
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <span className="font-medium text-foreground">Catatan Serah Terima: </span>
+                  <span className="font-medium text-foreground">{t("handoverNotes")} </span>
                   <span className="break-words text-muted-foreground">{entry.notes}</span>
                 </div>
               </div>
@@ -237,7 +227,7 @@ function AssetAssignmentTimelineItem({
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <span className="font-medium text-foreground">Catatan Pengembalian: </span>
+                  <span className="font-medium text-foreground">{t("returnNotes")} </span>
                   <span className="break-words text-muted-foreground">{entry.returnNotes}</span>
                 </div>
               </div>
@@ -249,10 +239,9 @@ function AssetAssignmentTimelineItem({
   )
 }
 
-/**
- * Komponen timeline riwayat penugasan aset dengan snapshot JSONB immutable (EMPTRACK-194).
- */
 export function AssetAssignmentHistory({ assetId, className }: AssetAssignmentHistoryProps) {
+  const t = useTranslations("assets.history")
+  const tCommon = useTranslations("common")
   const { user, isEmployeeSelfScoped } = useAuth()
   const { prefetchEmployee } = usePrefetchEmployee()
   const [page, setPage] = React.useState(1)
@@ -275,16 +264,14 @@ export function AssetAssignmentHistory({ assetId, className }: AssetAssignmentHi
           <History className="size-4 text-primary" aria-hidden="true" />
           <div>
             <CardTitle as="h2" className="text-sm font-semibold text-foreground">
-              Riwayat Penugasan (Assignment History)
+              {t("title")}
             </CardTitle>
-            <CardDescription className="text-xs">
-              Jejak audit immutable serah terima dan pengembalian perangkat (snapshot JSONB)
-            </CardDescription>
+            <CardDescription className="text-xs">{t("description")}</CardDescription>
           </div>
         </div>
         {meta && (
           <Badge variant="outline" className="shrink-0 font-mono text-[11px]">
-            {meta.total} entri
+            {t("entriesCount", { count: meta.total })}
           </Badge>
         )}
       </CardHeader>
@@ -299,9 +286,9 @@ export function AssetAssignmentHistory({ assetId, className }: AssetAssignmentHi
             className="flex flex-col items-center justify-center gap-2 rounded-lg border border-destructive/20 bg-destructive/5 p-6 text-center"
           >
             <AlertCircle className="size-5 text-destructive" aria-hidden="true" />
-            <p className="text-sm font-medium text-foreground">Gagal Memuat Riwayat Penugasan</p>
+            <p className="text-sm font-medium text-foreground">{t("errorTitle")}</p>
             <p className="max-w-md text-xs text-muted-foreground">
-              {error?.message || "Terjadi kesalahan saat mengambil riwayat penugasan aset."}
+              {error?.message || t("errorFallback")}
             </p>
             <Button
               type="button"
@@ -315,7 +302,7 @@ export function AssetAssignmentHistory({ assetId, className }: AssetAssignmentHi
                 className={cn("size-3.5", isFetching && "animate-spin")}
                 aria-hidden="true"
               />
-              <span>Coba Lagi</span>
+              <span>{tCommon("retry")}</span>
             </Button>
           </div>
         ) : entries.length === 0 ? (
@@ -326,15 +313,12 @@ export function AssetAssignmentHistory({ assetId, className }: AssetAssignmentHi
             <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <History className="size-5" aria-hidden="true" />
             </div>
-            <p className="text-sm font-medium text-foreground">Belum Ada Riwayat Penugasan</p>
-            <p className="max-w-md text-xs text-muted-foreground">
-              Setiap proses penugasan maupun pengembalian aset akan tercatat permanen di sini
-              beserta snapshot data karyawan, aset, dan pencatat.
-            </p>
+            <p className="text-sm font-medium text-foreground">{t("emptyTitle")}</p>
+            <p className="max-w-md text-xs text-muted-foreground">{t("emptyDescription")}</p>
           </div>
         ) : (
           <div className="space-y-4">
-            <ol aria-label="Timeline riwayat penugasan aset" className="list-none p-0">
+            <ol aria-label={t("timelineAria")} className="list-none p-0">
               {entries.map((entry, index) => (
                 <AssetAssignmentTimelineItem
                   key={entry.id}
@@ -352,10 +336,7 @@ export function AssetAssignmentHistory({ assetId, className }: AssetAssignmentHi
                 data-testid="asset-history-pagination"
                 className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground"
               >
-                <span>
-                  Halaman <span className="font-medium text-foreground">{meta.page}</span> dari{" "}
-                  <span className="font-medium text-foreground">{meta.totalPages}</span>
-                </span>
+                <span>{tCommon("pageOf", { page: meta.page, totalPages: meta.totalPages })}</span>
                 <div className="flex items-center gap-1.5">
                   <Button
                     type="button"
@@ -365,7 +346,7 @@ export function AssetAssignmentHistory({ assetId, className }: AssetAssignmentHi
                     onClick={() => setPage((prev) => Math.max(1, prev - 1))}
                   >
                     <ChevronLeft className="size-3.5" aria-hidden="true" />
-                    <span>Sebelumnya</span>
+                    <span>{tCommon("previous")}</span>
                   </Button>
                   <Button
                     type="button"
@@ -374,7 +355,7 @@ export function AssetAssignmentHistory({ assetId, className }: AssetAssignmentHi
                     disabled={page >= meta.totalPages || isFetching}
                     onClick={() => setPage((prev) => Math.min(meta.totalPages, prev + 1))}
                   >
-                    <span>Berikutnya</span>
+                    <span>{tCommon("next")}</span>
                     <ChevronRight className="size-3.5" aria-hidden="true" />
                   </Button>
                 </div>

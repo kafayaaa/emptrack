@@ -1,6 +1,7 @@
 "use client"
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { assetKeys } from "@/features/assets/api/asset-keys"
 import { dashboardKeys } from "@/features/dashboard/api/dashboard-keys"
@@ -15,13 +16,14 @@ export interface UseApprovalActionOptions {
 
 export function useApprovalAction(id: string, options?: UseApprovalActionOptions) {
   const queryClient = useQueryClient()
+  const t = useTranslations("approvals.toasts")
 
   return useMutation<ApprovalRequest, Error, ApprovalActionValues>({
     mutationFn: (values) => processApprovalAction(id, values),
     onError: (error) => {
       if (!options?.suppressErrorToast) {
-        toast.error("Gagal memproses approval", {
-          description: error.message || "Terjadi kesalahan saat memproses langkah approval.",
+        toast.error(t("actionError"), {
+          description: error.message || t("actionErrorFallback"),
         })
       }
       options?.onError?.(error)
@@ -30,19 +32,17 @@ export function useApprovalAction(id: string, options?: UseApprovalActionOptions
       queryClient.setQueryData(approvalKeys.detail(id), updated)
 
       if (variables.action === "reject") {
-        toast.success(`Pengajuan #${updated.id} berhasil ditolak`)
+        toast.success(t("rejectedSuccess", { id: updated.id }))
       } else if (updated.status === "approved") {
         const hasAssetSideEffect =
           updated.requestType === "asset_assignment" || updated.requestType === "asset_return"
         toast.success(
           hasAssetSideEffect
-            ? `Pengajuan #${updated.id} disetujui penuh — status aset telah diperbarui otomatis`
-            : `Pengajuan #${updated.id} telah disetujui sepenuhnya`,
+            ? t("approvedFinalAsset", { id: updated.id })
+            : t("approvedFinal", { id: updated.id }),
         )
       } else {
-        toast.success(
-          `Langkah disetujui — pengajuan #${updated.id} dilanjutkan ke langkah #${updated.currentStepOrder}`,
-        )
+        toast.success(t("approvedNext", { id: updated.id, step: updated.currentStepOrder }))
       }
 
       options?.onSuccess?.(updated)
