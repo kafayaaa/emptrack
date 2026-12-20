@@ -2,12 +2,12 @@
 
 import * as React from "react"
 import { RotateCcw } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { DataTableSelectFilter } from "@/components/shared/data-table"
 import { PERMISSIONS, usePermission } from "@/features/auth"
 import { ProjectCombobox } from "@/features/master-data/components/project-combobox"
 import { useDepartments, usePositions } from "@/features/master-data/hooks/use-master-data"
-import { EMPLOYEE_IS_MANAGER_OPTIONS, EMPLOYEE_STATUS_OPTIONS } from "../constants"
 
 export interface EmployeeFiltersState {
   department?: string
@@ -18,21 +18,9 @@ export interface EmployeeFiltersState {
 }
 
 export interface EmployeeFiltersProps {
-  /**
-   * Current filter values.
-   */
   filters: EmployeeFiltersState
-  /**
-   * Callback fired when any filter value changes.
-   */
   onFiltersChange: (filters: EmployeeFiltersState) => void
-  /**
-   * Optional callback to reset all filters to default.
-   */
   onResetFilters?: () => void
-  /**
-   * Additional wrapper className.
-   */
   className?: string
 }
 
@@ -46,6 +34,10 @@ export function EmployeeFilters({
   onResetFilters,
   className,
 }: EmployeeFiltersProps) {
+  const t = useTranslations("employees.filters")
+  const tStatus = useTranslations("employees.status")
+  const tRoles = useTranslations("employees.roles")
+  const tCommon = useTranslations("common")
   const { department, position, status, projectId, isManager } = filters
 
   const canViewDepartments = usePermission(PERMISSIONS.departmentsView)
@@ -94,6 +86,23 @@ export function EmployeeFilters({
     }
     return Array.from(uniqueTitles)
   }, [position, positionsData?.data])
+
+  const statusOptions = React.useMemo(
+    () => [
+      { value: "active", label: tStatus("active") },
+      { value: "on_leave", label: tStatus("on_leave") },
+      { value: "inactive", label: tStatus("inactive") },
+    ],
+    [tStatus],
+  )
+
+  const roleOptions = React.useMemo(
+    () => [
+      { value: "true", label: tRoles("manager") },
+      { value: "false", label: tRoles("nonManager") },
+    ],
+    [tRoles],
+  )
 
   const handleDepartmentChange = React.useCallback(
     (nextDept: string) => {
@@ -169,51 +178,51 @@ export function EmployeeFilters({
     >
       {canViewDepartments && (
         <DataTableSelectFilter
-          title="Departemen"
+          title={t("department")}
           options={departmentOptions}
           value={department}
           onValueChange={handleDepartmentChange}
-          ariaLabel="Filter departemen karyawan"
+          ariaLabel={t("departmentAria")}
         />
       )}
 
       {canViewPositions && (
         <DataTableSelectFilter
-          title="Posisi"
+          title={t("position")}
           options={positionOptions}
           value={position}
           onValueChange={handlePositionChange}
-          ariaLabel="Filter posisi karyawan"
+          ariaLabel={t("positionAria")}
         />
       )}
 
       <DataTableSelectFilter
-        title="Status"
-        options={EMPLOYEE_STATUS_OPTIONS}
+        title={t("status")}
+        options={statusOptions}
         value={status}
         onValueChange={handleStatusChange}
-        ariaLabel="Filter status karyawan"
+        ariaLabel={t("statusAria")}
       />
 
       {canViewProjects && (
         <ProjectCombobox
           variant="filter"
-          filterTitle="Proyek"
-          filterAllLabel="Semua Proyek"
+          filterTitle={t("project")}
+          filterAllLabel={t("allProjects")}
           value={projectId ?? null}
           onValueChange={handleProjectChange}
-          placeholder="Cari kode atau nama proyek..."
-          ariaLabel="Filter proyek karyawan"
+          placeholder={t("projectPlaceholder")}
+          ariaLabel={t("projectAria")}
           data-testid="employee-filter-project"
         />
       )}
 
       <DataTableSelectFilter
-        title="Peran"
-        options={EMPLOYEE_IS_MANAGER_OPTIONS}
+        title={t("role")}
+        options={roleOptions}
         value={isManager}
         onValueChange={handleIsManagerChange}
-        ariaLabel="Filter peran manajer karyawan"
+        ariaLabel={t("roleAria")}
       />
 
       {hasActiveFilters && (
@@ -223,10 +232,10 @@ export function EmployeeFilters({
           size="sm"
           onClick={handleReset}
           className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-          aria-label="Reset semua filter karyawan"
+          aria-label={t("resetAria")}
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />
-          <span>Reset Filter</span>
+          <span>{tCommon("resetFilter")}</span>
         </Button>
       )}
     </div>

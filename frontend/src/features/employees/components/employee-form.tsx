@@ -5,6 +5,7 @@ import { useForm, useWatch, type FieldErrors } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { cn } from "cn"
 import { Loader2 } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -147,6 +148,10 @@ export function EmployeeForm({
   isSubmitting = false,
   className,
 }: EmployeeFormProps) {
+  const t = useTranslations("employees.form")
+  const tStatus = useTranslations("employees.status")
+  const tCommon = useTranslations("common")
+  const tValidation = useTranslations("validation")
   const isEditMode = Boolean(initialData?.id)
 
   const defaultValues: EmployeeFormInput = React.useMemo(() => {
@@ -168,8 +173,37 @@ export function EmployeeForm({
   }, [initialData])
 
   const formSchema = React.useMemo(
-    () => createEmployeeFormSchema(initialData?.id),
-    [initialData?.id],
+    () =>
+      createEmployeeFormSchema(initialData?.id, {
+        employeeNumberMin: tValidation("employeeNumberMin"),
+        employeeNumberMax: tValidation("employeeNumberMax"),
+        employeeNumberFormat: tValidation("employeeNumberFormat"),
+        fullNameMin: tValidation("fullNameMin"),
+        fullNameMax: tValidation("fullNameMax"),
+        fullNameFormat: tValidation("fullNameFormat"),
+        employeeEmailRequired: tValidation("employeeEmailRequired"),
+        employeeEmailFormat: tValidation("employeeEmailFormat"),
+        emailMax: tValidation("emailMax"),
+        phoneMin: tValidation("phoneMin"),
+        phoneMax: tValidation("phoneMax"),
+        phoneFormat: tValidation("phoneFormat"),
+        departmentRequired: tValidation("departmentRequired"),
+        departmentMax: tValidation("departmentMax"),
+        positionRequired: tValidation("positionRequired"),
+        positionMax: tValidation("positionMax"),
+        employeeStatusRequired: tValidation("employeeStatusRequired"),
+        hireDateRequired: tValidation("hireDateRequired"),
+        dateFormat: tValidation("dateFormat"),
+        hireDateInvalid: tValidation("hireDateInvalid"),
+        managerIdMax: tValidation("managerIdMax"),
+        managerIdHidden: tValidation("managerIdHidden"),
+        managerIdPositive: tValidation("managerIdPositive"),
+        selfManager: tValidation("selfManager"),
+        projectRequired: tValidation("projectRequired"),
+        projectIdMax: tValidation("projectIdMax"),
+        projectIdPositive: tValidation("projectIdPositive"),
+      }),
+    [initialData?.id, tValidation],
   )
 
   const form = useForm<EmployeeFormInput, unknown, EmployeeFormValues>({
@@ -273,7 +307,7 @@ export function EmployeeForm({
           if (!unique) {
             form.setError("email", {
               type: "manual",
-              message: "Email sudah digunakan oleh karyawan lain",
+              message: t("emailTaken"),
             })
           } else if (form.formState.errors.email?.type === "manual") {
             form.clearErrors("email")
@@ -299,14 +333,14 @@ export function EmployeeForm({
     return () => {
       controller.abort()
     }
-  }, [debouncedEmail, initialData?.id, isSameAsInitialEmail, isDebouncedFormatValid, form])
+  }, [debouncedEmail, initialData?.id, isSameAsInitialEmail, isDebouncedFormatValid, form, t])
 
   const handleValid = async (values: EmployeeFormValues) => {
     // Jika hasil pemeriksaan untuk email aktif saat ini menunjukkan duplikat, cegah submit
     if (isEmailUnique === false) {
       form.setError("email", {
         type: "manual",
-        message: "Email sudah digunakan oleh karyawan lain",
+        message: t("emailTaken"),
       })
       return
     }
@@ -326,17 +360,17 @@ export function EmployeeForm({
             ? mapping.unmappedMessages.join(" ")
             : err instanceof Error
               ? err.message
-              : "Terjadi kesalahan pada sistem saat menyimpan data."
+              : t("saveErrorFallback")
 
-        toast.error("Gagal Menyimpan Data Karyawan", { description })
+        toast.error(t("saveErrorTitle"), { description })
       }
     }
   }
 
   const handleInvalid = (errors: FieldErrors<EmployeeFormInput>) => {
     const errorCount = Object.keys(errors).length
-    toast.error("Validasi Formulir Gagal", {
-      description: `Terdapat ${errorCount} kolom yang belum terisi dengan benar. Mohon periksa kolom bertanda merah.`,
+    toast.error(t("validationFailedTitle"), {
+      description: t("validationFailedDesc", { count: errorCount }),
     })
   }
 
@@ -350,10 +384,8 @@ export function EmployeeForm({
         {/* Seksi 1: Data Identitas & Kontak */}
         <div className="space-y-4">
           <div className="border-b pb-2">
-            <h3 className="text-base font-semibold text-foreground">Informasi Pribadi & Kontak</h3>
-            <p className="text-sm text-muted-foreground">
-              Identitas dasar karyawan dan kontak yang dapat dihubungi.
-            </p>
+            <h3 className="text-base font-semibold text-foreground">{t("sectionPersonalTitle")}</h3>
+            <p className="text-sm text-muted-foreground">{t("sectionPersonalDesc")}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -362,9 +394,13 @@ export function EmployeeForm({
               name="employeeNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nomor Pegawai</FormLabel>
+                  <FormLabel>{t("employeeNumber")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="misal: EMP-00123" disabled={isSubmitting} {...field} />
+                    <Input
+                      placeholder={t("employeeNumberPlaceholder")}
+                      disabled={isSubmitting}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -376,9 +412,13 @@ export function EmployeeForm({
               name="fullName"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nama Lengkap</FormLabel>
+                  <FormLabel>{t("fullName")}</FormLabel>
                   <FormControl>
-                    <Input placeholder="misal: Budi Santoso" disabled={isSubmitting} {...field} />
+                    <Input
+                      placeholder={t("fullNamePlaceholder")}
+                      disabled={isSubmitting}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -391,14 +431,14 @@ export function EmployeeForm({
               render={({ field }) => (
                 <FormItem>
                   <div className="flex items-center justify-between">
-                    <FormLabel>Email Perusahaan</FormLabel>
+                    <FormLabel>{t("email")}</FormLabel>
                     {isCheckingEmail && (
                       <span
                         className="flex items-center gap-1 text-xs text-muted-foreground"
                         data-testid="email-checking-indicator"
                       >
                         <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-                        <span>Memeriksa ketersediaan...</span>
+                        <span>{t("emailChecking")}</span>
                       </span>
                     )}
                     {!isCheckingEmail && isEmailUnique === true && debouncedEmail && (
@@ -406,14 +446,14 @@ export function EmployeeForm({
                         className="text-xs font-medium text-emerald-600 dark:text-emerald-400"
                         data-testid="email-available-indicator"
                       >
-                        ✓ Email tersedia
+                        ✓ {t("emailAvailable")}
                       </span>
                     )}
                   </div>
                   <FormControl>
                     <Input
                       type="email"
-                      placeholder="budi.santoso@perusahaan.com"
+                      placeholder={t("emailPlaceholder")}
                       disabled={isSubmitting}
                       {...field}
                     />
@@ -428,11 +468,11 @@ export function EmployeeForm({
               name="phone"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nomor Telepon</FormLabel>
+                  <FormLabel>{t("phone")}</FormLabel>
                   <FormControl>
                     <Input
                       type="tel"
-                      placeholder="+62 812-3456-7890"
+                      placeholder={t("phonePlaceholder")}
                       disabled={isSubmitting}
                       {...field}
                     />
@@ -447,10 +487,8 @@ export function EmployeeForm({
         {/* Seksi 2: Penempatan & Pekerjaan */}
         <div className="space-y-4">
           <div className="border-b pb-2">
-            <h3 className="text-base font-semibold text-foreground">Pekerjaan & Penempatan</h3>
-            <p className="text-sm text-muted-foreground">
-              Departemen, jabatan, dan status operasional kerja karyawan.
-            </p>
+            <h3 className="text-base font-semibold text-foreground">{t("sectionJobTitle")}</h3>
+            <p className="text-sm text-muted-foreground">{t("sectionJobDesc")}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -459,7 +497,7 @@ export function EmployeeForm({
               name="department"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Departemen</FormLabel>
+                  <FormLabel>{t("department")}</FormLabel>
                   <Select
                     value={field.value}
                     onValueChange={(val) => {
@@ -475,12 +513,16 @@ export function EmployeeForm({
                       <SelectTrigger className="w-full" data-testid="employee-department-select">
                         <SelectValue
                           placeholder={
-                            isLoadingDepartments ? "Memuat departemen..." : "Pilih Departemen"
+                            isLoadingDepartments
+                              ? t("loadingDepartments")
+                              : t("departmentPlaceholder")
                           }
                         >
                           {(val) =>
                             val ||
-                            (isLoadingDepartments ? "Memuat departemen..." : "Pilih Departemen")
+                            (isLoadingDepartments
+                              ? t("loadingDepartments")
+                              : t("departmentPlaceholder"))
                           }
                         </SelectValue>
                       </SelectTrigger>
@@ -498,7 +540,7 @@ export function EmployeeForm({
                   </Select>
                   {isDepartmentsError && (
                     <FormDescription className="text-destructive">
-                      Gagal memuat daftar departemen dari server.
+                      {t("loadDepartmentsError")}
                     </FormDescription>
                   )}
                   <FormMessage />
@@ -511,7 +553,7 @@ export function EmployeeForm({
               name="position"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Posisi / Jabatan</FormLabel>
+                  <FormLabel>{t("position")}</FormLabel>
                   <Select
                     value={field.value}
                     onValueChange={(val) => field.onChange(val ?? "")}
@@ -520,10 +562,13 @@ export function EmployeeForm({
                     <FormControl>
                       <SelectTrigger className="w-full" data-testid="employee-position-select">
                         <SelectValue
-                          placeholder={isLoadingPositions ? "Memuat posisi..." : "Pilih Posisi"}
+                          placeholder={
+                            isLoadingPositions ? t("loadingPositions") : t("positionPlaceholder")
+                          }
                         >
                           {(val) =>
-                            val || (isLoadingPositions ? "Memuat posisi..." : "Pilih Posisi")
+                            val ||
+                            (isLoadingPositions ? t("loadingPositions") : t("positionPlaceholder"))
                           }
                         </SelectValue>
                       </SelectTrigger>
@@ -541,7 +586,7 @@ export function EmployeeForm({
                   </Select>
                   {isPositionsError && (
                     <FormDescription className="text-destructive">
-                      Gagal memuat daftar posisi dari server.
+                      {t("loadPositionsError")}
                     </FormDescription>
                   )}
                   {!isLoadingPositions &&
@@ -549,8 +594,7 @@ export function EmployeeForm({
                     selectedDepartment &&
                     availablePositions.length === 0 && (
                       <FormDescription>
-                        Belum ada posisi untuk departemen {selectedDepartment}. Tambahkan di menu
-                        Master Data → Positions.
+                        {t("noPositionsForDepartment", { department: selectedDepartment })}
                       </FormDescription>
                     )}
                   <FormMessage />
@@ -563,7 +607,7 @@ export function EmployeeForm({
               name="status"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Status Karyawan</FormLabel>
+                  <FormLabel>{t("status")}</FormLabel>
                   <Select
                     value={field.value}
                     onValueChange={(val) => field.onChange(val ?? "active")}
@@ -571,10 +615,10 @@ export function EmployeeForm({
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Pilih Status">
+                        <SelectValue placeholder={t("statusPlaceholder")}>
                           {(val) => {
                             const option = EMPLOYEE_STATUS_OPTIONS.find((opt) => opt.value === val)
-                            return option ? option.label : "Pilih Status"
+                            return option ? tStatus(option.value) : t("statusPlaceholder")
                           }}
                         </SelectValue>
                       </SelectTrigger>
@@ -582,7 +626,7 @@ export function EmployeeForm({
                     <SelectContent>
                       {EMPLOYEE_STATUS_OPTIONS.map((opt) => (
                         <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
+                          {tStatus(opt.value)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -597,7 +641,7 @@ export function EmployeeForm({
               name="hireDate"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Tanggal Mulai Kerja</FormLabel>
+                  <FormLabel>{t("hireDate")}</FormLabel>
                   <FormControl>
                     <Input type="date" disabled={isSubmitting} {...field} />
                   </FormControl>
@@ -611,21 +655,19 @@ export function EmployeeForm({
               name="projectId"
               render={({ field }) => (
                 <FormItem className="md:col-span-2">
-                  <FormLabel>Proyek</FormLabel>
+                  <FormLabel>{t("project")}</FormLabel>
                   <FormControl>
                     <ProjectCombobox
                       value={field.value || null}
                       initialProject={initialData?.project ?? null}
                       onValueChange={(nextId) => field.onChange(nextId ?? "")}
-                      placeholder="Cari kode atau nama proyek..."
-                      ariaLabel="Pilih proyek karyawan"
+                      placeholder={t("projectPlaceholder")}
+                      ariaLabel={t("projectAria")}
                       disabled={isSubmitting}
                       data-testid="employee-project-combobox"
                     />
                   </FormControl>
-                  <FormDescription>
-                    Cari berdasarkan kode proyek atau nama proyek aktif yang ditugaskan.
-                  </FormDescription>
+                  <FormDescription>{t("projectHint")}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -636,10 +678,8 @@ export function EmployeeForm({
         {/* Seksi 3: Struktur Organisasi */}
         <div className="space-y-4">
           <div className="border-b pb-2">
-            <h3 className="text-base font-semibold text-foreground">Struktur Organisasi</h3>
-            <p className="text-sm text-muted-foreground">
-              Pengaturan hierarki dan wewenang manajerial.
-            </p>
+            <h3 className="text-base font-semibold text-foreground">{t("sectionOrgTitle")}</h3>
+            <p className="text-sm text-muted-foreground">{t("sectionOrgDesc")}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -658,10 +698,8 @@ export function EmployeeForm({
                     />
                   </FormControl>
                   <div className="space-y-1 leading-none">
-                    <FormLabel className="cursor-pointer">Tingkat Manajer</FormLabel>
-                    <FormDescription>
-                      Aktifkan jika karyawan ini menjabat sebagai pimpinan tim / manajer
-                    </FormDescription>
+                    <FormLabel className="cursor-pointer">{t("isManager")}</FormLabel>
+                    <FormDescription>{t("isManagerDesc")}</FormDescription>
                   </div>
                 </FormItem>
               )}
@@ -672,7 +710,7 @@ export function EmployeeForm({
               name="managerId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Atasan Langsung / Manajer (Opsional)</FormLabel>
+                  <FormLabel>{t("manager")}</FormLabel>
                   <FormControl>
                     <EmployeePickerCombobox
                       value={field.value ?? null}
@@ -681,16 +719,14 @@ export function EmployeeForm({
                       status="active"
                       excludeId={initialData?.id}
                       onValueChange={(nextId) => field.onChange(nextId)}
-                      placeholder="Cari nama manajer aktif..."
-                      ariaLabel="Pilih manajer karyawan"
-                      clearAriaLabel="Hapus pilihan manajer"
+                      placeholder={t("managerPlaceholder")}
+                      ariaLabel={t("managerAria")}
+                      clearAriaLabel={t("clearManagerAria")}
                       disabled={isSubmitting}
                       data-testid="employee-manager-combobox"
                     />
                   </FormControl>
-                  <FormDescription>
-                    Kosongkan jika karyawan ini adalah pimpinan tertinggi tanpa atasan langsung.
-                  </FormDescription>
+                  <FormDescription>{t("managerHint")}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -702,13 +738,13 @@ export function EmployeeForm({
         <div className="flex items-center justify-end gap-3 pt-4">
           {onCancel && (
             <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
-              Batal
+              {tCommon("cancel")}
             </Button>
           )}
 
           <Button type="submit" disabled={isSubmitting || isCheckingEmail} aria-busy={isSubmitting}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
-            {isSubmitting ? "Menyimpan..." : isEditMode ? "Simpan Perubahan" : "Tambah Karyawan"}
+            {isSubmitting ? tCommon("saving") : isEditMode ? t("submitEdit") : t("createTrigger")}
           </Button>
         </div>
       </form>

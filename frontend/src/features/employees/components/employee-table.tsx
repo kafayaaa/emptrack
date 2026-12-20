@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { SearchX, Users } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { DataTable, TableErrorBoundary } from "@/components/shared/data-table"
 import { useEmployees, type UseEmployeesOptions } from "../hooks"
 import {
@@ -12,58 +13,24 @@ import {
 } from "../../../hooks"
 import type { ColumnVisibilityState, OnChangeFn, RowSelectionState } from "@tanstack/react-table"
 import { EMPLOYEE_SORT_FIELDS, type EmployeeSortField } from "../schema/employee.schema"
-import { getEmployeeColumns, getEmployeeColumnLabel } from "./columns"
+import { getEmployeeColumns, useEmployeeColumnLabel } from "./columns"
 import { EmployeeMobileCard } from "./employee-mobile-card"
 import type { Employee, EmployeeListInputQuery } from "../types"
 import { PERMISSIONS, usePermission } from "@/features/auth"
 
 export interface EmployeeTableProps {
-  /**
-   * Additional filter/sorting parameters (e.g. search, department, status).
-   */
   filters?: Omit<EmployeeListInputQuery, "page" | "pageSize">
-  /**
-   * Pagination options (e.g. defaultPageSize, syncToUrl).
-   */
   paginationOptions?: UseDataTablePaginationOptions
-  /**
-   * Sorting options (e.g. validFields, syncToUrl).
-   */
   sortingOptions?: UseDataTableSortingOptions<EmployeeSortField>
-  /**
-   * TanStack Query options passed to useEmployees hook.
-   */
   queryOptions?: UseEmployeesOptions
-  /**
-   * Page size options shown in the pagination dropdown.
-   */
   pageSizeOptions?: number[]
-  /**
-   * Column visibility state for controlled visibility.
-   */
   columnVisibility?: ColumnVisibilityState
-  /**
-   * Callback fired when column visibility changes.
-   */
   onColumnVisibilityChange?: OnChangeFn<ColumnVisibilityState>
-  /**
-   * Row selection state for controlled selection.
-   */
   rowSelection?: RowSelectionState
-  /**
-   * Callback fired when row selection changes.
-   */
   onRowSelectionChange?: OnChangeFn<RowSelectionState>
-  /**
-   * Whether to display the Column Visibility DropdownMenu above the table. Default: true.
-   */
   showColumnVisibility?: boolean
 }
 
-/**
- * Connected Employee Table with server-side pagination, server-side sorting, skeleton loading,
- * error state handling, and empty state support.
- */
 function BaseEmployeeTable({
   filters,
   paginationOptions,
@@ -76,6 +43,9 @@ function BaseEmployeeTable({
   onRowSelectionChange,
   showColumnVisibility = true,
 }: EmployeeTableProps) {
+  const t = useTranslations("employees")
+  const tCommon = useTranslations("common")
+  const getColumnLabel = useEmployeeColumnLabel()
   const canDeleteEmployees = usePermission(PERMISSIONS.employeesDelete)
   const columns = React.useMemo(
     () => getEmployeeColumns({ canSelect: canDeleteEmployees }),
@@ -100,7 +70,6 @@ function BaseEmployeeTable({
     ...sortingOptions,
   })
 
-  // Combine pagination & sorting params with additional filters
   const requestParams: EmployeeListInputQuery = React.useMemo(
     () => ({
       ...filters,
@@ -137,12 +106,12 @@ function BaseEmployeeTable({
 
   return (
     <TableErrorBoundary
-      title="Gagal memuat data karyawan"
-      description="Terjadi kendala saat merender tabel data karyawan."
+      title={t("error.title")}
+      description={t("error.renderDescription")}
       onReset={handleRetry}
     >
       <DataTable
-        ariaLabel="Tabel Data Karyawan"
+        ariaLabel={t("tableAria")}
         columns={columns}
         data={employees}
         rowCount={totalRows}
@@ -158,7 +127,7 @@ function BaseEmployeeTable({
         enableRowSelection={canDeleteEmployees}
         getRowId={(row) => row.id}
         showColumnVisibility={showColumnVisibility}
-        getColumnLabel={getEmployeeColumnLabel}
+        getColumnLabel={getColumnLabel}
         pageSizeOptions={pageSizeOptions}
         isLoading={isLoading}
         isFetching={isFetching}
@@ -170,17 +139,15 @@ function BaseEmployeeTable({
             : ["w-20", "w-44", "w-32", "w-36", "w-20", "w-28"]
         }
         isError={isError}
-        errorTitle="Gagal memuat data karyawan"
-        errorDescription="Terjadi kendala saat mengambil data karyawan dari server."
+        errorTitle={t("error.title")}
+        errorDescription={t("error.fetchDescription")}
         errorMessage={error?.message}
-        retryLabel="Coba Lagi"
+        retryLabel={tCommon("retry")}
         onRetry={handleRetry}
         emptyIcon={hasActiveFilters ? SearchX : Users}
-        emptyTitle={hasActiveFilters ? "Tidak ada karyawan yang cocok" : "Belum ada data karyawan"}
+        emptyTitle={hasActiveFilters ? t("empty.filteredTitle") : t("empty.defaultTitle")}
         emptyDescription={
-          hasActiveFilters
-            ? "Belum ada data karyawan yang cocok dengan kriteria pencarian atau filter yang dipilih. Silakan sesuaikan kata kunci atau atur ulang filter pencarian Anda."
-            : "Sistem belum memiliki catatan data karyawan. Silakan tambahkan karyawan pertama untuk memulai pengelolaan organisasi."
+          hasActiveFilters ? t("empty.filteredDescription") : t("empty.defaultDescription")
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         renderMobileCard={(employee: Employee, _index: number, row?: any) => (

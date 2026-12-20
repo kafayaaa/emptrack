@@ -1,10 +1,12 @@
 import * as React from "react"
 import type { Metadata } from "next"
+import { getLocale, getTranslations } from "next-intl/server"
 import { notFound, redirect } from "next/navigation"
 import { EmployeeDetailContainer } from "@/features/employees"
 import { getEmployeeByIdServer } from "@/features/employees/api/employees.server"
 import { getCurrentUserServer } from "@/features/auth/api/auth.server"
 import { AccessDeniedCard } from "@/components/shared/access-denied-card"
+import { resolveLocale } from "@/i18n/config"
 import { buildLoginUrl } from "@/lib/auth-cookie"
 import { ServerAuthError, ServerUpstreamError } from "@/lib/auth-server"
 
@@ -14,6 +16,9 @@ interface EmployeeDetailPageProps {
 
 export async function generateMetadata({ params }: EmployeeDetailPageProps): Promise<Metadata> {
   const { id } = await params
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "employees.detailMeta" })
+
   let employee
   try {
     employee = await getEmployeeByIdServer(id)
@@ -28,8 +33,8 @@ export async function generateMetadata({ params }: EmployeeDetailPageProps): Pro
     }
     if (error instanceof ServerUpstreamError && error.status === 403) {
       return {
-        title: "Akses Ditolak",
-        description: "Anda tidak memiliki izin untuk melihat data karyawan ini.",
+        title: t("forbiddenTitle"),
+        description: t("forbiddenDesc"),
         robots: {
           index: false,
           follow: false,
@@ -41,8 +46,8 @@ export async function generateMetadata({ params }: EmployeeDetailPageProps): Pro
 
   if (!employee) {
     return {
-      title: "Employee Not Found",
-      description: `Employee record with ID "${id}" could not be found.`,
+      title: t("notFoundTitle"),
+      description: t("notFoundDesc", { id }),
       robots: {
         index: false,
         follow: false,
@@ -51,7 +56,12 @@ export async function generateMetadata({ params }: EmployeeDetailPageProps): Pro
   }
 
   const title = `${employee.fullName} - ${employee.position}`
-  const description = `View complete employment details for ${employee.fullName} (${employee.employeeNumber}), ${employee.position} in the ${employee.department} department at EmpTrack.`
+  const description = t("description", {
+    name: employee.fullName,
+    employeeNumber: employee.employeeNumber,
+    position: employee.position,
+    department: employee.department,
+  })
 
   return {
     title,
@@ -78,6 +88,10 @@ export async function generateMetadata({ params }: EmployeeDetailPageProps): Pro
 
 export default async function EmployeeDetailPage({ params }: EmployeeDetailPageProps) {
   const { id } = await params
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "employees" })
+  const tCommon = await getTranslations({ locale, namespace: "common" })
+
   let employee
   try {
     employee = await getEmployeeByIdServer(id)
@@ -98,10 +112,10 @@ export default async function EmployeeDetailPage({ params }: EmployeeDetailPageP
       return (
         <AccessDeniedCard
           data-testid="employee-detail-forbidden"
-          title="Akses Data Karyawan Ditolak"
-          description="Anda hanya memiliki izin untuk melihat profil data karyawan Anda sendiri."
+          title={t("detailAccessDeniedTitle")}
+          description={t("detailAccessDeniedDesc")}
           backHref={selfHref}
-          backLabel={currentUser?.employeeId ? "Lihat Data Saya" : "Kembali ke Dashboard"}
+          backLabel={currentUser?.employeeId ? t("viewMyData") : tCommon("backToDashboard")}
         />
       )
     }

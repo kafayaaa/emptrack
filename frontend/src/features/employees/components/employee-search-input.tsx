@@ -1,33 +1,16 @@
 "use client"
 
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs"
 import { DataTableSearchInput } from "@/components/shared/data-table"
 
 export interface EmployeeSearchInputProps {
-  /**
-   * Controlled search query. If omitted, syncs with URL parameter `search`.
-   */
   search?: string
-  /**
-   * Callback fired with debounced search query.
-   */
   onSearchChange?: (value: string) => void
-  /**
-   * Placeholder text for search input.
-   */
   placeholder?: string
-  /**
-   * Debounce delay in milliseconds. Defaults to 300ms.
-   */
   debounceMs?: number
-  /**
-   * Additional input styling.
-   */
   className?: string
-  /**
-   * Container styling.
-   */
   containerClassName?: string
 }
 
@@ -39,11 +22,12 @@ export interface EmployeeSearchInputProps {
 export function EmployeeSearchInput({
   search: controlledSearch,
   onSearchChange,
-  placeholder = "Cari nama karyawan...",
+  placeholder,
   debounceMs = 300,
   className,
   containerClassName,
 }: EmployeeSearchInputProps) {
+  const t = useTranslations("employees")
   const [urlSearch, setUrlSearch] = useQueryState(
     "search",
     parseAsString.withDefault("").withOptions({
@@ -82,9 +66,9 @@ export function EmployeeSearchInput({
     <DataTableSearchInput
       value={currentSearch}
       onDebouncedChange={handleDebouncedChange}
-      placeholder={placeholder}
+      placeholder={placeholder ?? t("searchPlaceholder")}
       debounceMs={debounceMs}
-      ariaLabel="Cari nama karyawan"
+      ariaLabel={t("searchAria")}
       className={className}
       containerClassName={containerClassName}
     />

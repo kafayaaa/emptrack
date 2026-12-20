@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import { useQueryState, parseAsStringLiteral } from "nuqs"
 import { ListFilter, Rows3 } from "lucide-react"
 import { cn } from "cn"
@@ -22,6 +23,7 @@ export function EmployeeViewToggle({
   viewMode: controlledMode,
   onViewModeChange,
 }: EmployeeViewToggleProps) {
+  const t = useTranslations("employees.viewMode")
   const [urlMode, setUrlMode] = useQueryState(
     "view",
     parseAsStringLiteral(VIEW_MODES).withDefault("paginated").withOptions({
@@ -47,7 +49,7 @@ export function EmployeeViewToggle({
   return (
     <div
       role="group"
-      aria-label="Mode Tampilan Tabel"
+      aria-label={t("aria")}
       className="inline-flex items-center rounded-lg border border-border bg-muted/50 p-1 text-muted-foreground shadow-xs"
     >
       <Button
@@ -61,7 +63,7 @@ export function EmployeeViewToggle({
         )}
       >
         <ListFilter className="size-3.5" />
-        <span>Pagination</span>
+        <span>{t("paginated")}</span>
       </Button>
 
       <Button
@@ -75,7 +77,7 @@ export function EmployeeViewToggle({
         )}
       >
         <Rows3 className="size-3.5" />
-        <span>Infinite Scroll</span>
+        <span>{t("infinite")}</span>
       </Button>
     </div>
   )

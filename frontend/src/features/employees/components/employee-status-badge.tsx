@@ -1,4 +1,7 @@
+"use client"
+
 import * as React from "react"
+import { useTranslations } from "next-intl"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "cn"
 import type { EmployeeStatus } from "../types"
@@ -27,17 +30,16 @@ export interface EmployeeStatusBadgeProps {
 }
 
 function BaseEmployeeStatusBadge({ status, className }: EmployeeStatusBadgeProps) {
-  const config =
-    status in EMPLOYEE_STATUS_CONFIG
-      ? EMPLOYEE_STATUS_CONFIG[status as EmployeeStatus]
-      : {
-          label: status,
-          variant: "outline" as const,
-        }
+  const t = useTranslations("employees.status")
+  const isKnown = status in EMPLOYEE_STATUS_CONFIG
+  const variant = isKnown
+    ? EMPLOYEE_STATUS_CONFIG[status as EmployeeStatus].variant
+    : ("outline" as const)
+  const label = isKnown ? t(status as EmployeeStatus) : status
 
   return (
-    <Badge variant={config.variant} className={cn("capitalize", className)}>
-      {config.label}
+    <Badge variant={variant} className={cn("capitalize", className)}>
+      {label}
     </Badge>
   )
 }

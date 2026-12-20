@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { Pencil } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -20,32 +21,13 @@ import type { Employee } from "../types"
 import { useControllableState } from "@/hooks/use-controllable-state"
 
 export interface EmployeeEditDialogProps {
-  /**
-   * Data lengkap karyawan yang akan diedit (dipakai untuk prefill form).
-   */
   employee: Employee
-  /**
-   * Kustomisasi elemen tombol trigger pemanggil dialog edit.
-   */
   trigger?: React.ReactNode
-  /**
-   * State controlled untuk membuka dialog.
-   */
   open?: boolean
-  /**
-   * Callback ketika state buka/tutup berubah.
-   */
   onOpenChange?: (open: boolean) => void
-  /**
-   * CSS class tambahan untuk dialog content.
-   */
   className?: string
 }
 
-/**
- * Komponen modal Dialog untuk mengedit data karyawan yang sudah ada.
- * Mengisi formulir dengan data awal (prefill) dan terintegrasi dengan useUpdateEmployee (PATCH /api/employees/[id]).
- */
 export function EmployeeEditDialog({
   employee,
   trigger,
@@ -53,6 +35,7 @@ export function EmployeeEditDialog({
   onOpenChange: setControlledOpen,
   className,
 }: EmployeeEditDialogProps) {
+  const t = useTranslations("employees.form")
   const [isOpen, setIsOpen] = useControllableState({
     value: controlledOpen,
     defaultValue: false,
@@ -91,10 +74,10 @@ export function EmployeeEditDialog({
               variant="outline"
               size="sm"
               className="gap-1.5 text-xs"
-              aria-label={`Edit data karyawan ${employee.fullName}`}
+              aria-label={`${t("editTrigger")} ${employee.fullName}`}
             >
               <Pencil className="size-3.5" aria-hidden="true" />
-              <span>Edit Data</span>
+              <span>{t("editTrigger")}</span>
             </Button>
           )
         }
@@ -106,10 +89,9 @@ export function EmployeeEditDialog({
       >
         <div className="flex max-h-[90vh] flex-col">
           <DialogHeader className="border-b px-6 py-4">
-            <DialogTitle className="text-lg font-semibold">Edit Data Karyawan</DialogTitle>
+            <DialogTitle className="text-lg font-semibold">{t("editTitle")}</DialogTitle>
             <DialogDescription>
-              Perbarui rincian informasi data diri, jabatan, atau hierarki untuk {employee.fullName}
-              .
+              {t("editDescription", { name: employee.fullName })}
             </DialogDescription>
           </DialogHeader>
 

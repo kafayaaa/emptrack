@@ -1,5 +1,6 @@
 import * as React from "react"
 import { Metadata } from "next"
+import { getLocale, getTranslations } from "next-intl/server"
 import Link from "next/link"
 import dynamic from "next/dynamic"
 import { redirect } from "next/navigation"
@@ -9,6 +10,7 @@ import { Can, PERMISSIONS, hasPermission, isEmployeeSelfScoped } from "@/feature
 import { getCurrentUserServer } from "@/features/auth/api/auth.server"
 import { AccessDeniedCard } from "@/components/shared/access-denied-card"
 import { Button } from "@/components/ui/button"
+import { resolveLocale } from "@/i18n/config"
 import { buildLoginUrl } from "@/lib/auth-cookie"
 import { ServerAuthError } from "@/lib/auth-server"
 
@@ -18,16 +20,23 @@ const EmployeeCreateDialog = dynamic(() =>
   ),
 )
 
-export const metadata: Metadata = {
-  title: "Employees",
-  description:
-    "Daftar dan kelola data seluruh karyawan, divisi, dan hierarki organisasi di EmpTrack.",
-  alternates: {
-    canonical: "/employees",
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "employees.meta" })
+
+  return {
+    title: t("title"),
+    description: t("description"),
+    alternates: {
+      canonical: "/employees",
+    },
+  }
 }
 
 export default async function EmployeePage() {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "employees" })
+
   let user
   try {
     user = await getCurrentUserServer()
@@ -39,12 +48,7 @@ export default async function EmployeePage() {
   }
 
   if (!hasPermission(user, PERMISSIONS.employeesView)) {
-    return (
-      <AccessDeniedCard
-        title="Akses Direktori Karyawan Ditolak"
-        description="Peran akun Anda tidak memiliki izin untuk melihat data karyawan."
-      />
-    )
+    return <AccessDeniedCard title={t("accessDeniedTitle")} description={t("accessDeniedDesc")} />
   }
 
   if (isEmployeeSelfScoped(user)) {
@@ -55,8 +59,8 @@ export default async function EmployeePage() {
     return (
       <AccessDeniedCard
         data-testid="employee-unlinked-profile"
-        title="Profil Karyawan Belum Terhubung"
-        description="Akun Anda belum terhubung dengan catatan data karyawan. Silakan hubungi tim HR untuk mengaitkan profil Anda."
+        title={t("unlinkedTitle")}
+        description={t("unlinkedDesc")}
       />
     )
   }
@@ -65,10 +69,8 @@ export default async function EmployeePage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Employees</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage and monitor all organization members and their employment details.
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
           <Can permission={PERMISSIONS.employeesCreate}>
@@ -77,7 +79,7 @@ export default async function EmployeePage() {
           {process.env.NODE_ENV !== "production" && (
             <Link href="/employees/benchmark">
               <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-                <Gauge className="size-3.5" /> Virtualization Benchmark (10k)
+                <Gauge className="size-3.5" /> {t("benchmarkLabel")}
               </Button>
             </Link>
           )}

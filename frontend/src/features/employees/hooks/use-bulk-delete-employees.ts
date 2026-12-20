@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { bulkDeleteEmployees, employeeKeys } from "../api/employees.api"
 import { assetKeys } from "@/features/assets/api/asset-keys"
@@ -49,6 +50,8 @@ const INITIAL_PROGRESS: BulkDeleteProgress = {
  */
 export function useBulkDeleteEmployees(options?: UseBulkDeleteEmployeesOptions) {
   const queryClient = useQueryClient()
+  const tBulk = useTranslations("employees.bulk")
+  const tForm = useTranslations("employees.form")
 
   const [progress, setProgress] = React.useState<BulkDeleteProgress>(INITIAL_PROGRESS)
 
@@ -113,11 +116,8 @@ export function useBulkDeleteEmployees(options?: UseBulkDeleteEmployeesOptions) 
       rollbackEmployeeDetails(queryClient, context?.previousDetails, ids)
       resetProgress()
 
-      toast.error("Gagal Mengarsipkan Karyawan", {
-        description:
-          error instanceof Error
-            ? error.message
-            : "Terjadi kesalahan pada sistem saat mengarsipkan data terpilih.",
+      toast.error(tBulk("errorTitle"), {
+        description: error instanceof Error ? error.message : tForm("bulkErrorFallback"),
       })
 
       options?.onError?.(error)
@@ -131,13 +131,16 @@ export function useBulkDeleteEmployees(options?: UseBulkDeleteEmployeesOptions) 
         }
         rollbackEmployeeDetails(queryClient, context?.previousDetails, result.failedIds)
 
-        toast.warning("Sebagian Karyawan Gagal Diarsipkan", {
-          description: `${result.successfulIds.length} berhasil diarsipkan, ${result.failedIds.length} gagal diarsipkan.`,
+        toast.warning(tBulk("partialTitle"), {
+          description: tForm("bulkPartialDesc", {
+            success: result.successfulIds.length,
+            failed: result.failedIds.length,
+          }),
         })
       } else {
         const count = result.deletedCount ?? result.successfulIds.length
-        toast.success("Karyawan Berhasil Diarsipkan", {
-          description: `${count} karyawan terpilih telah berhasil diarsipkan dari sistem.`,
+        toast.success(tBulk("successTitle"), {
+          description: tForm("bulkSuccessDesc", { count }),
         })
       }
 
