@@ -1,6 +1,9 @@
+"use client"
+
 import * as React from "react"
 import Link from "next/link"
 import { ArrowLeft, ShieldAlert } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 
 export interface AccessDeniedCardProps {
@@ -12,12 +15,17 @@ export interface AccessDeniedCardProps {
 }
 
 export function AccessDeniedCard({
-  title = "Akses Ditolak",
-  description = "Anda tidak memiliki izin untuk membuka halaman atau data ini.",
+  title,
+  description,
   backHref = "/dashboard",
-  backLabel = "Kembali ke Dashboard",
+  backLabel,
   "data-testid": testId = "access-denied-card",
 }: AccessDeniedCardProps) {
+  const t = useTranslations("common")
+  const resolvedTitle = title ?? t("accessDenied.title")
+  const resolvedDescription = description ?? t("accessDenied.description")
+  const resolvedBackLabel = backLabel ?? t("backToDashboard")
+
   return (
     <section
       role="alert"
@@ -32,14 +40,16 @@ export function AccessDeniedCard({
         id="access-denied-title"
         className="mt-4 text-base font-semibold text-foreground sm:text-lg"
       >
-        {title}
+        {resolvedTitle}
       </h1>
-      <p className="mt-1.5 max-w-md text-xs text-muted-foreground sm:text-sm">{description}</p>
+      <p className="mt-1.5 max-w-md text-xs text-muted-foreground sm:text-sm">
+        {resolvedDescription}
+      </p>
       <div className="mt-6">
         <Link href={backHref}>
           <Button variant="outline" size="sm" className="gap-2">
             <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>{backLabel}</span>
+            <span>{resolvedBackLabel}</span>
           </Button>
         </Link>
       </div>

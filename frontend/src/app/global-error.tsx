@@ -1,8 +1,23 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import { AlertCircle } from "lucide-react"
 import Link from "next/link"
+import idMessages from "../../messages/id.json"
+import enMessages from "../../messages/en.json"
+import { DEFAULT_LOCALE, readLocaleFromCookieString, type Locale } from "@/i18n/config"
+
+const MESSAGES_MAP = {
+  id: idMessages,
+  en: enMessages,
+} as const
+
+const emptySubscribe = () => () => {}
+
+function getClientLocale(): Locale {
+  if (typeof document === "undefined") return DEFAULT_LOCALE
+  return readLocaleFromCookieString(document.cookie)
+}
 
 export default function GlobalError({
   error,
@@ -11,13 +26,16 @@ export default function GlobalError({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const locale = useSyncExternalStore(emptySubscribe, getClientLocale, () => DEFAULT_LOCALE)
+  const dict = MESSAGES_MAP[locale]
+
   useEffect(() => {
     // Log internal error untuk monitoring tanpa mengekspos ke UI pengguna
     console.error(error)
   }, [error])
 
   return (
-    <html lang="id">
+    <html lang={locale}>
       <body className="flex min-h-screen flex-col items-center justify-center bg-background p-4 font-sans text-foreground antialiased">
         <section
           role="alert"
@@ -30,17 +48,14 @@ export default function GlobalError({
           </div>
 
           <h1 id="global-error-title" className="text-2xl font-bold tracking-tight">
-            Terjadi Kesalahan Sistem
+            {dict.errors.global.title}
           </h1>
 
-          <p className="text-sm text-muted-foreground">
-            Aplikasi mengalami kendala tak terduga. Tim teknis telah mencatat masalah ini untuk
-            segera diperbaiki.
-          </p>
+          <p className="text-sm text-muted-foreground">{dict.errors.global.description}</p>
 
           {error.digest && (
             <p className="rounded bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground">
-              Kode Error: {error.digest}
+              {dict.common.errorCode.replace("{code}", error.digest)}
             </p>
           )}
 
@@ -50,13 +65,13 @@ export default function GlobalError({
               onClick={() => reset()}
               className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
             >
-              Coba Lagi
+              {dict.common.retry}
             </button>
             <Link
               href="/"
               className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground"
             >
-              Ke Beranda
+              {dict.common.backToHome}
             </Link>
           </div>
         </section>

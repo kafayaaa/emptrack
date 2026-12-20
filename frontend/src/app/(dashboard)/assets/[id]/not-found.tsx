@@ -1,23 +1,34 @@
 import * as React from "react"
 import type { Metadata } from "next"
+import { getLocale, getTranslations } from "next-intl/server"
 import Link from "next/link"
 import { ArrowLeft, Box } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { resolveLocale } from "@/i18n/config"
 
-export const metadata: Metadata = {
-  title: "Asset Not Found",
-  robots: {
-    index: false,
-    follow: false,
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "errors.notFound" })
+
+  return {
+    title: t("assetTitle"),
+    robots: {
+      index: false,
+      follow: false,
+    },
+  }
 }
 
-export default function AssetNotFound() {
+export default async function AssetNotFound() {
+  const locale = resolveLocale(await getLocale())
+  const t = await getTranslations({ locale, namespace: "errors.notFound" })
+  const tAssets = await getTranslations({ locale, namespace: "assets.detail" })
+
   return (
     <div
       data-testid="asset-not-found"
       role="region"
-      aria-label="Asset not found notice"
+      aria-label={t("assetAria")}
       className="flex min-h-100 flex-col items-center justify-center rounded-xl border border-dashed border-border p-8 text-center"
     >
       <div
@@ -27,17 +38,15 @@ export default function AssetNotFound() {
         <Box className="size-7" />
       </div>
 
-      <h1 className="mt-4 text-lg font-semibold text-foreground">Asset Not Found</h1>
+      <h1 className="mt-4 text-lg font-semibold text-foreground">{t("assetTitle")}</h1>
 
-      <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-        Data aset yang Anda cari tidak dapat ditemukan atau telah dihapus dari sistem inventaris.
-      </p>
+      <p className="mt-1.5 max-w-md text-sm text-muted-foreground">{t("assetDescription")}</p>
 
       <div className="mt-6">
         <Link href="/assets">
           <Button variant="default" size="sm" className="gap-2">
             <ArrowLeft className="size-4" />
-            Kembali ke Daftar Aset
+            {tAssets("backToAssets")}
           </Button>
         </Link>
       </div>

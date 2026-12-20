@@ -1,5 +1,8 @@
+"use client"
+
 import * as React from "react"
 import { LucideIcon, SearchX } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { TableRow, TableCell } from "@/components/ui/table"
 
 export interface DataTableEmptyContentProps {
@@ -12,12 +15,15 @@ export interface DataTableEmptyContentProps {
 
 export function DataTableEmptyContent({
   icon: Icon = SearchX,
-  title = "No data found",
-  description = "No results match your criteria. Try adjusting your filters or search keywords.",
+  title,
+  description,
   action,
   headingLevel = "h2",
 }: DataTableEmptyContentProps) {
+  const t = useTranslations("common")
   const Heading = headingLevel
+  const resolvedTitle = title ?? t("noData")
+  const resolvedDescription = description ?? t("noDataDescription")
 
   return (
     <div className="flex flex-col items-center justify-center gap-3.5 p-8 text-center">
@@ -26,10 +32,10 @@ export function DataTableEmptyContent({
       </div>
       <div className="max-w-sm space-y-1">
         <Heading className="text-base font-semibold tracking-tight text-foreground">
-          {title}
+          {resolvedTitle}
         </Heading>
-        {description ? (
-          <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+        {resolvedDescription ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">{resolvedDescription}</p>
         ) : null}
       </div>
       {action ? (

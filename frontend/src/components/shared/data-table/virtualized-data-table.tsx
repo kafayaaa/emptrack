@@ -14,6 +14,7 @@ import {
 } from "@tanstack/react-table"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { LucideIcon } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { DataTablePagination } from "./data-table-pagination"
@@ -173,6 +174,7 @@ export function VirtualizedDataTable<TData extends RowData>({
   scrollThreshold = 5,
   renderMobileCard,
 }: VirtualizedDataTableProps<TData>) {
+  const tCommon = useTranslations("common")
   // State lokal jika tabel beroperasi un-controlled / client-side
   const [internalSorting, setInternalSorting] = React.useState<SortingState>([])
   const [internalPagination, setInternalPagination] = React.useState<PaginationState>({
@@ -385,7 +387,7 @@ export function VirtualizedDataTable<TData extends RowData>({
                   >
                     <div className="flex items-center justify-center gap-2">
                       <span className="size-2 animate-ping rounded-full bg-primary" />
-                      <span>Memuat data selanjutnya...</span>
+                      <span>{tCommon("loadingMore")}</span>
                     </div>
                   </div>
                 )}
@@ -407,7 +409,7 @@ export function VirtualizedDataTable<TData extends RowData>({
         >
           <table
             data-slot="table"
-            aria-label={ariaLabel ?? "Tabel Data"}
+            aria-label={ariaLabel ?? tCommon("tableAria")}
             className="w-full caption-bottom text-sm text-foreground"
           >
             <TableHeader className="sticky top-0 z-10 bg-card shadow-xs">
@@ -510,7 +512,7 @@ export function VirtualizedDataTable<TData extends RowData>({
                       >
                         <div className="flex items-center justify-center gap-2">
                           <span className="size-2 animate-ping rounded-full bg-primary" />
-                          <span>Memuat data selanjutnya...</span>
+                          <span>{tCommon("loadingMore")}</span>
                         </div>
                       </TableCell>
                     </TableRow>

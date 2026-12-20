@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { AlertCircle, RefreshCw } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 
 export interface TableErrorBoundaryProps {
@@ -20,11 +21,21 @@ interface TableErrorBoundaryState {
   error: Error | null
 }
 
-export class TableErrorBoundary extends React.Component<
-  TableErrorBoundaryProps,
+export class TableErrorBoundaryInner extends React.Component<
+  TableErrorBoundaryProps & {
+    defaultTitle?: string
+    defaultDescription?: string
+    defaultRetryLabel?: string
+  },
   TableErrorBoundaryState
 > {
-  constructor(props: TableErrorBoundaryProps) {
+  constructor(
+    props: TableErrorBoundaryProps & {
+      defaultTitle?: string
+      defaultDescription?: string
+      defaultRetryLabel?: string
+    },
+  ) {
     super(props)
     this.state = {
       hasError: false,
@@ -56,10 +67,17 @@ export class TableErrorBoundary extends React.Component<
     const {
       children,
       fallback,
-      title = "Gagal memuat tabel",
-      description = "Terjadi kesalahan saat memproses data tabel. Silakan coba muat ulang bagian ini.",
-      retryLabel = "Coba lagi",
+      title,
+      description,
+      retryLabel,
+      defaultTitle = "Gagal memuat tabel",
+      defaultDescription = "Terjadi kesalahan saat memproses data tabel. Silakan coba muat ulang bagian ini.",
+      defaultRetryLabel = "Coba Lagi",
     } = this.props
+
+    const resolvedTitle = title ?? defaultTitle
+    const resolvedDescription = description ?? defaultDescription
+    const resolvedRetryLabel = retryLabel ?? defaultRetryLabel
 
     if (hasError && error) {
       if (typeof fallback === "function") {
@@ -80,8 +98,10 @@ export class TableErrorBoundary extends React.Component<
             <AlertCircle className="size-7 stroke-[1.75]" />
           </div>
           <div className="max-w-md space-y-1">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
-            <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              {resolvedTitle}
+            </h2>
+            <p className="text-xs leading-relaxed text-muted-foreground">{resolvedDescription}</p>
             {error.message ? (
               <p className="mt-1.5 rounded-md border border-destructive/20 bg-destructive/5 px-3 py-1 font-mono text-[11px] font-medium break-all text-destructive">
                 {error.message}
@@ -96,7 +116,7 @@ export class TableErrorBoundary extends React.Component<
             className="mt-2 gap-2"
           >
             <RefreshCw className="size-3.5" />
-            {retryLabel}
+            {resolvedRetryLabel}
           </Button>
         </div>
       )
@@ -104,4 +124,18 @@ export class TableErrorBoundary extends React.Component<
 
     return children
   }
+}
+
+export function TableErrorBoundary(props: TableErrorBoundaryProps) {
+  const tErrors = useTranslations("errors.table")
+  const tCommon = useTranslations("common")
+
+  return (
+    <TableErrorBoundaryInner
+      {...props}
+      defaultTitle={tErrors("title")}
+      defaultDescription={tErrors("description")}
+      defaultRetryLabel={tCommon("retry")}
+    />
+  )
 }

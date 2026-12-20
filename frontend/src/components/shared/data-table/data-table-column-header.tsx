@@ -1,5 +1,8 @@
+"use client"
+
 import * as React from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 
@@ -15,6 +18,8 @@ interface DataTableColumnHeaderProps extends React.HTMLAttributes<HTMLDivElement
 }
 
 function BaseDataTableColumnHeader({ column, title, className }: DataTableColumnHeaderProps) {
+  const t = useTranslations("common")
+
   if (!column.getCanSort()) {
     return (
       <div className={cn("text-xs font-semibold text-muted-foreground", className)}>{title}</div>
@@ -24,10 +29,10 @@ function BaseDataTableColumnHeader({ column, title, className }: DataTableColumn
   const isSorted = column.getIsSorted()
   const sortActionLabel =
     isSorted === "asc"
-      ? `Urutkan berdasarkan ${title} (sedang urutan naik, klik untuk mengurutkan turun)`
+      ? t("sortAscAria", { title })
       : isSorted === "desc"
-        ? `Urutkan berdasarkan ${title} (sedang urutan turun, klik untuk membatalkan urutan)`
-        : `Urutkan berdasarkan ${title} (klik untuk mengurutkan naik)`
+        ? t("sortDescAria", { title })
+        : t("sortNoneAria", { title })
 
   return (
     <div className={cn("flex items-center gap-1", className)}>

@@ -14,15 +14,17 @@ import {
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
 import { ChevronRightIcon } from "lucide-react"
+import { useTranslations } from "next-intl"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
 export function NavMain({
-  label = "Platform",
+  label,
   items,
 }: {
   label?: string
   items: {
+    id?: string
     title: string
     url: string
     icon: React.ReactNode
@@ -35,22 +37,25 @@ export function NavMain({
   }[]
 }) {
   const pathname = usePathname()
+  const tCommon = useTranslations("common")
+  const tNav = useTranslations("nav")
   if (items.length === 0) {
     return null
   }
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      <SidebarGroupLabel>{label ?? tNav("groups.platform")}</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
           const isCurrentActive =
             pathname === item.url || (item.url !== "/" && pathname.startsWith(`${item.url}/`))
           const showBadge = typeof item.badge === "number" && item.badge > 0
           const badgeLabel = showBadge ? (item.badge! > 99 ? "99+" : String(item.badge)) : null
+          const stableKey = item.id ?? item.title.toLowerCase().replace(/\s+/g, "-")
 
           if (!item.items?.length) {
             return (
-              <SidebarMenuItem key={item.title}>
+              <SidebarMenuItem key={stableKey}>
                 <SidebarMenuButton
                   tooltip={item.title}
                   isActive={isCurrentActive}
@@ -61,7 +66,7 @@ export function NavMain({
                 </SidebarMenuButton>
                 {badgeLabel && (
                   <SidebarMenuBadge
-                    data-testid={`sidebar-badge-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+                    data-testid={`sidebar-badge-${stableKey}`}
                     className="bg-primary text-primary-foreground"
                   >
                     {badgeLabel}
@@ -75,7 +80,7 @@ export function NavMain({
 
           return (
             <Collapsible
-              key={item.title}
+              key={stableKey}
               defaultOpen={hasActiveChild || item.isActive}
               render={<SidebarMenuItem />}
             >
@@ -89,7 +94,7 @@ export function NavMain({
               </SidebarMenuButton>
               {badgeLabel && (
                 <SidebarMenuBadge
-                  data-testid={`sidebar-badge-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+                  data-testid={`sidebar-badge-${stableKey}`}
                   className="right-7 bg-primary text-primary-foreground"
                 >
                   {badgeLabel}
@@ -101,12 +106,12 @@ export function NavMain({
                     render={<SidebarMenuAction className="aria-expanded:rotate-90" />}
                   >
                     <ChevronRightIcon />
-                    <span className="sr-only">Toggle</span>
+                    <span className="sr-only">{tCommon("toggle")}</span>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
                     <SidebarMenuSub>
                       {item.items?.map((subItem) => (
-                        <SidebarMenuSubItem key={subItem.title}>
+                        <SidebarMenuSubItem key={subItem.url}>
                           <SidebarMenuSubButton
                             isActive={pathname === subItem.url}
                             render={<Link href={subItem.url} />}

@@ -1,6 +1,10 @@
+"use client"
+
 import * as React from "react"
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { useFormatters } from "@/i18n"
 
 export interface TablePaginatable {
   state: {
@@ -36,6 +40,9 @@ function BaseDataTablePagination({
   pageSizeOptions = [10, 20, 30, 50, 100],
   isDisabled = false,
 }: DataTablePaginationProps) {
+  const t = useTranslations("common")
+  const { formatNumber } = useFormatters()
+
   const pageIndex = table.state.pagination.pageIndex
   const pageSize = table.state.pagination.pageSize
   const pageCount = table.getPageCount()
@@ -82,29 +89,32 @@ function BaseDataTablePagination({
         ? table.getSelectedRowModel().rows.length
         : Object.keys(table.state.rowSelection ?? {}).length
 
+  const from = totalRows === 0 ? 0 : pageIndex * pageSize + 1
+  const to = Math.min((pageIndex + 1) * pageSize, totalRows)
+
   return (
     <div className="flex flex-col items-center justify-between gap-4 px-2 py-3 sm:flex-row">
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         {selectedRowsCount > 0 && (
           <span data-testid="data-table-selected-count" className="font-medium text-foreground">
-            {selectedRowsCount} of {totalRows} row(s) selected •
+            {t("selectedRows", {
+              selected: formatNumber(selectedRowsCount),
+              total: formatNumber(totalRows),
+            })}{" "}
+            •
           </span>
         )}
         <span>
-          Showing{" "}
-          <span className="font-medium text-foreground">
-            {totalRows === 0 ? 0 : pageIndex * pageSize + 1}
-          </span>{" "}
-          to{" "}
-          <span className="font-medium text-foreground">
-            {Math.min((pageIndex + 1) * pageSize, totalRows)}
-          </span>{" "}
-          of <span className="font-medium text-foreground">{totalRows}</span> entries
+          {t("paginationSummary", {
+            from: formatNumber(from),
+            to: formatNumber(to),
+            total: formatNumber(totalRows),
+          })}
         </span>
       </div>
 
       <nav
-        aria-label="Navigasi halaman tabel"
+        aria-label={t("tablePaginationNav")}
         className="flex w-full flex-wrap items-center justify-between gap-3 sm:w-auto sm:justify-end sm:gap-6"
       >
         <div className="flex items-center gap-2">
@@ -112,7 +122,7 @@ function BaseDataTablePagination({
             htmlFor="rows-per-page-select"
             className="text-xs font-medium whitespace-nowrap text-muted-foreground"
           >
-            Rows per page
+            {t("rowsPerPage")}
           </label>
           <select
             id="rows-per-page-select"
@@ -120,7 +130,7 @@ function BaseDataTablePagination({
             value={pageSize}
             disabled={isDisabled}
             onChange={handlePageSizeChange}
-            aria-label="Select number of rows per page"
+            aria-label={t("rowsPerPageAria")}
           >
             {pageSizeOptions.map((size) => (
               <option key={size} value={size}>
@@ -131,7 +141,10 @@ function BaseDataTablePagination({
         </div>
 
         <div className="flex items-center text-xs font-medium whitespace-nowrap text-muted-foreground">
-          Page {pageIndex + 1} of {Math.max(pageCount, 1)}
+          {t("pageOf", {
+            page: formatNumber(pageIndex + 1),
+            totalPages: formatNumber(Math.max(pageCount, 1)),
+          })}
         </div>
 
         <div className="flex items-center gap-1">
@@ -140,7 +153,7 @@ function BaseDataTablePagination({
             size="icon-sm"
             onClick={handleFirstPage}
             disabled={isDisabled || !table.getCanPreviousPage()}
-            aria-label="Go to first page"
+            aria-label={t("firstPage")}
           >
             <ChevronsLeft className="size-4" />
           </Button>
@@ -149,7 +162,7 @@ function BaseDataTablePagination({
             size="icon-sm"
             onClick={handlePreviousPage}
             disabled={isDisabled || !table.getCanPreviousPage()}
-            aria-label="Go to previous page"
+            aria-label={t("previousPage")}
           >
             <ChevronLeft className="size-4" />
           </Button>
@@ -158,7 +171,7 @@ function BaseDataTablePagination({
             size="icon-sm"
             onClick={handleNextPage}
             disabled={isDisabled || !table.getCanNextPage()}
-            aria-label="Go to next page"
+            aria-label={t("nextPage")}
           >
             <ChevronRight className="size-4" />
           </Button>
@@ -167,7 +180,7 @@ function BaseDataTablePagination({
             size="icon-sm"
             onClick={handleLastPage}
             disabled={isDisabled || !canLastPage}
-            aria-label="Go to last page"
+            aria-label={t("lastPage")}
           >
             <ChevronsRight className="size-4" />
           </Button>
