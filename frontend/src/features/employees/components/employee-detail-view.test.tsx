@@ -158,11 +158,10 @@ describe("EmployeeDetailView", () => {
     expect(html).toContain("Aktivitas")
     expect(html).toContain("Log")
 
-    // Additional tab panels content (no fictitious timeline)
+    // Additional tab panels content (assets tab is lazy-mounted without keepMounted; no fictitious timeline)
     expect(html).toContain("Penugasan Proyek")
     expect(html).toContain("Pelaporan &amp; Hierarki Tim")
-    expect(html).toContain("Assigned Assets &amp; Hardware")
-    expect(html).toContain("Browse Inventory Catalog")
+    expect(html).not.toContain("Assigned Assets &amp; Hardware")
     expect(html).toContain("Aktivitas &amp; Riwayat Profil")
     expect(html).toContain('data-testid="employee-activity-empty"')
     expect(html).not.toContain("Account Created &amp; Onboarded")

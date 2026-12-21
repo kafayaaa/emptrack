@@ -232,45 +232,17 @@
         "browserUrl": "emptrack.app/dashboard",
         "bffStatus": "BFF HttpOnly Aktif",
         "kpis": [
-          {
-            "label": "Total Karyawan",
-            "value": "50.000",
-            "note": "Indeks pg_trgm"
-          },
-          {
-            "label": "Total Aset",
-            "value": "10.000",
-            "note": "Snapshot JSONB"
-          },
-          {
-            "label": "Proyek Aktif",
-            "value": "3.000",
-            "note": "Cache Redis 7"
-          }
+          { "label": "Total Karyawan", "value": "50.000", "note": "Indeks pg_trgm" },
+          { "label": "Total Aset", "value": "10.000", "note": "Snapshot JSONB" },
+          { "label": "Proyek Aktif", "value": "3.000", "note": "Cache Redis 7" }
         ],
         "statusTitle": "Distribusi Status Aset",
         "statusSubtitle": "Ringkasan agregasi SQL ter-cache",
         "statusSegments": [
-          {
-            "label": "Ditugaskan",
-            "value": "62%",
-            "percent": 62
-          },
-          {
-            "label": "Tersedia",
-            "value": "26%",
-            "percent": 26
-          },
-          {
-            "label": "Servis",
-            "value": "8%",
-            "percent": 8
-          },
-          {
-            "label": "Afkir",
-            "value": "4%",
-            "percent": 4
-          }
+          { "label": "Ditugaskan", "value": "62%", "percent": 62 },
+          { "label": "Tersedia", "value": "26%", "percent": 26 },
+          { "label": "Servis", "value": "8%", "percent": 8 },
+          { "label": "Afkir", "value": "4%", "percent": 4 }
         ],
         "workflowTitle": "Alur Approval Multi-Level",
         "workflowTag": "Assign Aset #AST-1042",
@@ -281,12 +253,7 @@
             "status": "Disetujui",
             "state": "approved"
           },
-          {
-            "level": "Lv 2",
-            "role": "HR / Approver",
-            "status": "Menunggu",
-            "state": "pending"
-          },
+          { "level": "Lv 2", "role": "HR / Approver", "status": "Menunggu", "state": "pending" },
           {
             "level": "Lv 3",
             "role": "Efek Otomatis",
@@ -376,18 +343,9 @@
       "rbacRoles": ["Super Admin", "HR Staff", "Inventory Staff", "Manager", "Employee"],
       "auditSnapshots": ["employee_snapshot", "asset_snapshot", "assigned_by_snapshot"],
       "approvalStates": [
-        {
-          "label": "Resolve Hierarki",
-          "note": "manager_id + level"
-        },
-        {
-          "label": "Snapshot Approver",
-          "note": "approver_snapshot"
-        },
-        {
-          "label": "Side Effect & Mail",
-          "note": "ShouldQueue"
-        }
+        { "label": "Resolve Hierarki", "note": "manager_id + level" },
+        { "label": "Snapshot Approver", "note": "approver_snapshot" },
+        { "label": "Side Effect & Mail", "note": "ShouldQueue" }
       ],
       "redisMeta": {
         "keyLabel": "dashboard:summary",
@@ -1096,7 +1054,8 @@
       "footerSelf": "Lihat daftar lengkap perangkat inventaris yang ditugaskan kepada Anda",
       "footerAdmin": "Kelola penugasan dan pelacakan unit di modul inventaris aset",
       "ctaSelf": "Lihat Aset Saya",
-      "ctaAdmin": "Filter Aset Karyawan Ini"
+      "ctaAdmin": "Filter Aset Karyawan Ini",
+      "pageOf": "Halaman {page} dari {totalPages}"
     },
     "detail": {
       "backToAssets": "Kembali ke Daftar Aset",

@@ -128,4 +128,37 @@ describe("EmployeeAssignedAssets component (EMPTRACK-90)", () => {
     expect(html).toContain('href="/assets?assignedToId=emp-1"')
     expect(html).toContain("Filter Aset Karyawan Ini")
   })
+
+  it("menampilkan meta.total pada badge dan kontrol paginasi saat totalPages > 1", () => {
+    const mockAsset: Asset = {
+      id: "ast-1",
+      assetTag: "AST-00001",
+      name: "MacBook Pro 16",
+      category: "Laptop",
+      model: "M3 Pro",
+      serialNumber: "SN-MBP-01",
+      status: "assigned",
+      purchaseDate: "2024-01-10",
+      purchaseCost: 32000000,
+      assignedToId: "emp-1",
+    }
+
+    vi.mocked(useAssetsHook.useAssets).mockReturnValue({
+      data: {
+        data: [mockAsset],
+        meta: { page: 1, pageSize: 50, total: 65, totalPages: 2 },
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+      isFetching: false,
+    } as unknown as ReturnType<typeof useAssetsHook.useAssets>)
+
+    const html = renderAssigned({ employeeId: "emp-1", employeeName: "Budi Santoso" })
+
+    expect(html).toContain("65 Aset Terhubung")
+    expect(html).toContain('data-testid="assigned-assets-pagination"')
+    expect(html).toContain("Halaman 1 dari 2")
+  })
 })
