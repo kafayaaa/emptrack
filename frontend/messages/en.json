@@ -567,7 +567,8 @@
       "optimal": "Optimal",
       "normal": "Moderate",
       "totalValuation": "Total Procurement Value",
-      "totalValuationDesc": "Estimated total value of hardware inventory"
+      "totalValuationDesc": "Estimated total value of hardware inventory",
+      "viewDetail": "View details"
     },
     "assetStatusChart": {
       "title": "Asset Status Distribution",
@@ -577,15 +578,18 @@
       "assigned": "Assigned",
       "available": "Available",
       "maintenance": "Maintenance",
-      "retired": "Retired"
+      "retired": "Retired",
+      "empty": "No asset status data recorded yet."
     },
     "categoryDistribution": {
       "title": "Device Categories",
-      "description": "Distribution of assets by hardware type and equipment category."
+      "description": "Distribution of assets by hardware type and equipment category.",
+      "empty": "No device category data available."
     },
     "departmentDistribution": {
       "title": "Department Distribution",
-      "description": "Workforce composition across each division and department."
+      "description": "Workforce composition across each division and department.",
+      "empty": "No department distribution data available."
     },
     "recentAssets": {
       "title": "Recent & New Assets",

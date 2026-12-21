@@ -567,7 +567,8 @@
       "optimal": "Optimal",
       "normal": "Wajar",
       "totalValuation": "Total Valuasi Pengadaan",
-      "totalValuationDesc": "Akumulasi estimasi nilai inventaris perangkat keras"
+      "totalValuationDesc": "Akumulasi estimasi nilai inventaris perangkat keras",
+      "viewDetail": "Lihat detail"
     },
     "assetStatusChart": {
       "title": "Distribusi Status Aset",
@@ -577,15 +578,18 @@
       "assigned": "Ditugaskan",
       "available": "Tersedia",
       "maintenance": "Perawatan / Servis",
-      "retired": "Afkir / Pensiun"
+      "retired": "Afkir / Pensiun",
+      "empty": "Belum ada data status aset yang tercatat."
     },
     "categoryDistribution": {
       "title": "Kategori Perangkat",
-      "description": "Sebaran aset berdasarkan tipe perangkat keras dan perlengkapan."
+      "description": "Sebaran aset berdasarkan tipe perangkat keras dan perlengkapan.",
+      "empty": "Belum ada data kategori perangkat."
     },
     "departmentDistribution": {
       "title": "Distribusi Departemen",
-      "description": "Komposisi tenaga kerja pada tiap divisi dan departemen perusahaan."
+      "description": "Komposisi tenaga kerja pada tiap divisi dan departemen perusahaan.",
+      "empty": "Belum ada data distribusi departemen."
     },
     "recentAssets": {
       "title": "Aset Baru & Terkini",
