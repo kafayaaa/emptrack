@@ -26,7 +26,8 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import {
   Card,
   CardContent,
@@ -353,11 +354,12 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
             </CardContent>
             {canViewEmployees && (
               <CardFooter className="flex justify-end border-t border-border/60 pt-4">
-                <Link href={`/employees/${employee.id}`}>
-                  <Button variant="outline" size="sm" className="gap-1.5">
-                    <span>{t("viewEmployeeDetail")}</span>
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Button>
+                <Link
+                  href={`/employees/${employee.id}`}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
+                >
+                  <span>{t("viewEmployeeDetail")}</span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
               </CardFooter>
             )}
@@ -451,11 +453,10 @@ export function ProfileAccountTab({ user, employee }: ProfileAccountTabProps) {
               <CardFooter className="flex justify-end border-t border-border/60 pt-4">
                 <Link
                   href={isEmployeeSelfScoped ? "/assets" : `/assets?assignedToId=${employee.id}`}
+                  className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
                 >
-                  <Button variant="outline" size="sm" className="gap-1.5">
-                    <span>{isEmployeeSelfScoped ? t("viewMyAssets") : t("manageAssets")}</span>
-                    <ArrowRight className="size-3.5" aria-hidden="true" />
-                  </Button>
+                  <span>{isEmployeeSelfScoped ? t("viewMyAssets") : t("manageAssets")}</span>
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
                 </Link>
               </CardFooter>
             )}

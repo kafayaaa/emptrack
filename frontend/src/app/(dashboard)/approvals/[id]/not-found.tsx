@@ -1,7 +1,8 @@
 import Link from "next/link"
 import { getLocale, getTranslations } from "next-intl/server"
 import { ArrowLeft, FileQuestion } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { resolveLocale } from "@/i18n/config"
 
 export default async function ApprovalNotFound() {
@@ -16,11 +17,12 @@ export default async function ApprovalNotFound() {
       </div>
       <h1 className="mt-4 text-lg font-semibold text-foreground">{t("approvalTitle")}</h1>
       <p className="mt-1.5 max-w-md text-sm text-muted-foreground">{t("approvalDescription")}</p>
-      <Link href="/approvals" className="mt-6">
-        <Button variant="outline" size="sm" className="gap-2">
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          <span>{tApprovals("back")}</span>
-        </Button>
+      <Link
+        href="/approvals"
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-6 gap-2")}
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        <span>{tApprovals("back")}</span>
       </Link>
     </section>
   )

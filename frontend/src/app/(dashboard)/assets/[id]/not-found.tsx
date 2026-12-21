@@ -3,7 +3,8 @@ import type { Metadata } from "next"
 import { getLocale, getTranslations } from "next-intl/server"
 import Link from "next/link"
 import { ArrowLeft, Box } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { resolveLocale } from "@/i18n/config"
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -43,11 +44,12 @@ export default async function AssetNotFound() {
       <p className="mt-1.5 max-w-md text-sm text-muted-foreground">{t("assetDescription")}</p>
 
       <div className="mt-6">
-        <Link href="/assets">
-          <Button variant="default" size="sm" className="gap-2">
-            <ArrowLeft className="size-4" />
-            {tAssets("backToAssets")}
-          </Button>
+        <Link
+          href="/assets"
+          className={cn(buttonVariants({ variant: "default", size: "sm" }), "gap-2")}
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {tAssets("backToAssets")}
         </Link>
       </div>
     </div>

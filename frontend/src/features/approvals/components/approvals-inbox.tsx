@@ -15,7 +15,8 @@ import {
   Settings2,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
@@ -165,16 +166,13 @@ export function ApprovalsInbox() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Can permission={PERMISSIONS.approvalsManage}>
-            <Link href="/approvals/chains">
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                data-testid="open-approval-chains-link"
-              >
-                <Settings2 className="size-4" aria-hidden="true" />
-                <span>{t("chainsLink")}</span>
-              </Button>
+            <Link
+              href="/approvals/chains"
+              data-testid="open-approval-chains-link"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
+            >
+              <Settings2 className="size-4" aria-hidden="true" />
+              <span>{t("chainsLink")}</span>
             </Link>
           </Can>
           <Can permission={PERMISSIONS.approvalsCreate}>
@@ -411,16 +409,16 @@ export function ApprovalsInbox() {
                           {item.submittedAt ? formatDate(item.submittedAt) : "-"}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Link href={`/approvals/${item.id}`}>
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              className="gap-1"
-                              data-testid={`approval-detail-link-${item.id}`}
-                            >
-                              <span>{tCommon("detail")}</span>
-                              <ArrowRight className="size-3" aria-hidden="true" />
-                            </Button>
+                          <Link
+                            href={`/approvals/${item.id}`}
+                            data-testid={`approval-detail-link-${item.id}`}
+                            className={cn(
+                              buttonVariants({ variant: "outline", size: "xs" }),
+                              "gap-1",
+                            )}
+                          >
+                            <span>{tCommon("detail")}</span>
+                            <ArrowRight className="size-3" aria-hidden="true" />
                           </Link>
                         </TableCell>
                       </TableRow>

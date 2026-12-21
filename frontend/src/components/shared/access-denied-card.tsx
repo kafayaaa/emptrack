@@ -4,7 +4,8 @@ import * as React from "react"
 import Link from "next/link"
 import { ArrowLeft, ShieldAlert } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 export interface AccessDeniedCardProps {
   title?: string
@@ -46,11 +47,12 @@ export function AccessDeniedCard({
         {resolvedDescription}
       </p>
       <div className="mt-6">
-        <Link href={backHref}>
-          <Button variant="outline" size="sm" className="gap-2">
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>{resolvedBackLabel}</span>
-          </Button>
+        <Link
+          href={backHref}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-2")}
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          <span>{resolvedBackLabel}</span>
         </Link>
       </div>
     </section>

@@ -4,7 +4,8 @@ import * as React from "react"
 import Link from "next/link"
 import { Bell, ArrowRight } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import {
   Sheet,
   SheetContent,
@@ -37,11 +38,13 @@ export function NotificationsSheet({ open, onOpenChange }: NotificationsSheetPro
           {open ? <NotificationsPanel compact onNavigate={() => onOpenChange(false)} /> : null}
         </div>
         <SheetFooter className="border-t border-border/60 pt-4">
-          <Link href="/notifications" onClick={() => onOpenChange(false)} className="w-full">
-            <Button type="button" variant="outline" className="w-full gap-2">
-              <span>{t("viewAll")}</span>
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Button>
+          <Link
+            href="/notifications"
+            onClick={() => onOpenChange(false)}
+            className={cn(buttonVariants({ variant: "outline" }), "w-full gap-2")}
+          >
+            <span>{t("viewAll")}</span>
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </SheetFooter>
       </SheetContent>

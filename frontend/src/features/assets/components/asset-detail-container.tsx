@@ -3,7 +3,8 @@
 import * as React from "react"
 import Link from "next/link"
 import { AlertCircle, ArrowLeft, Box, RefreshCw } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { ApiError } from "@/lib/api-client"
 import { useAsset } from "../hooks"
 import type { Asset } from "../schema/asset.schema"
@@ -54,11 +55,15 @@ export function AssetDetailContainer({ id, initialData }: AssetDetailContainerPr
             ditemukan di dalam sistem inventaris.
           </p>
           <div className="mt-6 w-full sm:w-auto">
-            <Link href="/assets" className="w-full sm:w-auto">
-              <Button variant="default" size="sm" className="w-full gap-2 sm:w-auto">
-                <ArrowLeft className="size-4" />
-                Kembali ke Daftar Aset
-              </Button>
+            <Link
+              href="/assets"
+              className={cn(
+                buttonVariants({ variant: "default", size: "sm" }),
+                "w-full gap-2 sm:w-auto",
+              )}
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Kembali ke Daftar Aset
             </Link>
           </div>
         </div>
@@ -91,11 +96,15 @@ export function AssetDetailContainer({ id, initialData }: AssetDetailContainerPr
             <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
             Coba Lagi
           </Button>
-          <Link href="/assets" className="w-full sm:w-auto">
-            <Button variant="ghost" size="sm" className="w-full gap-2 sm:w-auto">
-              <ArrowLeft className="size-4" />
-              Kembali ke Daftar Aset
-            </Button>
+          <Link
+            href="/assets"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "w-full gap-2 sm:w-auto",
+            )}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Kembali ke Daftar Aset
           </Link>
         </div>
       </div>

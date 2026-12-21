@@ -27,7 +27,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -254,15 +254,15 @@ export function ApprovalChainsManager() {
   return (
     <div className="flex flex-col gap-5" data-testid="approval-chains-manager">
       <nav aria-label={tCommon("backNav")}>
-        <Link href="/approvals">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-2 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>{t("back")}</span>
-          </Button>
+        <Link
+          href="/approvals"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "gap-2 text-muted-foreground transition-colors hover:text-foreground",
+          )}
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          <span>{t("back")}</span>
         </Link>
       </nav>
 

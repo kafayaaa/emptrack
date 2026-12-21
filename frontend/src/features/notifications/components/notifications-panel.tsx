@@ -6,7 +6,8 @@ import { Bell, CheckCheck, CircleAlert, ExternalLink, Inbox, RefreshCw } from "l
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useFormatters } from "@/i18n/use-formatters"
@@ -223,11 +224,10 @@ export function NotificationsPanel({ compact = false, onNavigate }: Notification
                         }
                         onNavigate?.()
                       }}
+                      className={cn(buttonVariants({ variant: "outline", size: "xs" }), "gap-1")}
                     >
-                      <Button type="button" variant="outline" size="xs" className="gap-1">
-                        <span>{t("viewDetail")}</span>
-                        <ExternalLink className="size-3" aria-hidden="true" />
-                      </Button>
+                      <span>{t("viewDetail")}</span>
+                      <ExternalLink className="size-3" aria-hidden="true" />
                     </Link>
                   )}
                 </div>
