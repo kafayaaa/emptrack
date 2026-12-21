@@ -43,4 +43,13 @@ describe("LoginForm auth expiry banner (EMPTRACK-188)", () => {
     expect(inactiveHtml).toContain('data-testid="auth-expiry-banner"')
     expect(inactiveHtml).toContain("tidak aktif")
   })
+
+  it("merender toggle kata sandi aksesibel dan tautan kembali ke beranda", () => {
+    const html = renderForm()
+    expect(html).toContain('aria-label="Tampilkan kata sandi"')
+    expect(html).toContain('aria-pressed="false"')
+    expect(html).toContain('aria-controls="login-password"')
+    expect(html).toContain('href="/"')
+    expect(html).toContain("Kembali ke beranda")
+  })
 })

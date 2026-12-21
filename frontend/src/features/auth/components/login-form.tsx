@@ -1,12 +1,22 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslations } from "next-intl"
-import { LockIcon, MailIcon, Loader2Icon, AlertCircleIcon, ClockAlertIcon } from "lucide-react"
+import {
+  AlertCircleIcon,
+  ArrowLeftIcon,
+  ClockAlertIcon,
+  EyeIcon,
+  EyeOffIcon,
+  Loader2Icon,
+  LockIcon,
+  MailIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -28,6 +38,7 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
   const t = useTranslations("auth")
   const tVal = useTranslations("validation")
   const [serverError, setServerError] = useState<string | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
 
   const schema = useMemo(
     () =>
@@ -74,11 +85,23 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
   return (
     <Card className="w-full max-w-md border-border/80 shadow-sm">
       <CardHeader className="space-y-1">
+        <Link
+          href="/"
+          className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+          <span>{t("backToHome")}</span>
+        </Link>
         <CardTitle className="text-2xl font-semibold tracking-tight">{t("title")}</CardTitle>
         <CardDescription>{t("description")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="space-y-4"
+          noValidate
+          aria-busy={isSubmitting}
+        >
           {reason && !serverError ? (
             <div
               role="status"
@@ -115,11 +138,14 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
                 className="pl-9"
                 disabled={isSubmitting}
                 aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "login-email-error" : undefined}
                 {...register("email")}
               />
             </div>
             {errors.email ? (
-              <p className="text-xs text-destructive">{errors.email.message}</p>
+              <p id="login-email-error" role="alert" className="text-xs text-destructive">
+                {errors.email.message}
+              </p>
             ) : null}
           </div>
 
@@ -132,21 +158,41 @@ export function LoginForm({ redirectPath = "/dashboard", reason }: LoginFormProp
               />
               <Input
                 id="login-password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 placeholder="••••••••"
-                className="pl-9"
+                className="pr-10 pl-9"
                 disabled={isSubmitting}
                 aria-invalid={Boolean(errors.password)}
+                aria-describedby={errors.password ? "login-password-error" : undefined}
                 {...register("password")}
               />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setShowPassword((prev) => !prev)}
+                disabled={isSubmitting}
+                aria-label={showPassword ? t("hidePassword") : t("showPassword")}
+                aria-pressed={showPassword}
+                aria-controls="login-password"
+                className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                {showPassword ? (
+                  <EyeOffIcon className="size-4" aria-hidden="true" />
+                ) : (
+                  <EyeIcon className="size-4" aria-hidden="true" />
+                )}
+              </Button>
             </div>
             {errors.password ? (
-              <p className="text-xs text-destructive">{errors.password.message}</p>
+              <p id="login-password-error" role="alert" className="text-xs text-destructive">
+                {errors.password.message}
+              </p>
             ) : null}
           </div>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button type="submit" className="w-full" disabled={isSubmitting} aria-busy={isSubmitting}>
             {isSubmitting ? (
               <>
                 <Loader2Icon className="mr-2 size-4 animate-spin" aria-hidden="true" />

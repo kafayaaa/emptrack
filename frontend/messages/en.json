@@ -232,23 +232,61 @@
         "browserUrl": "emptrack.app/dashboard",
         "bffStatus": "BFF HttpOnly Active",
         "kpis": [
-          { "label": "Total Employees", "value": "50,000", "note": "pg_trgm indexed" },
-          { "label": "Total Assets", "value": "10,000", "note": "JSONB snapshots" },
-          { "label": "Active Projects", "value": "3,000", "note": "Redis 7 cached" }
+          {
+            "label": "Total Employees",
+            "value": "50,000",
+            "note": "pg_trgm indexed"
+          },
+          {
+            "label": "Total Assets",
+            "value": "10,000",
+            "note": "JSONB snapshots"
+          },
+          {
+            "label": "Active Projects",
+            "value": "3,000",
+            "note": "Redis 7 cached"
+          }
         ],
         "statusTitle": "Asset Status Distribution",
         "statusSubtitle": "Cached SQL aggregation summary",
         "statusSegments": [
-          { "label": "Assigned", "value": "62%", "percent": 62 },
-          { "label": "Available", "value": "26%", "percent": 26 },
-          { "label": "Maintenance", "value": "8%", "percent": 8 },
-          { "label": "Retired", "value": "4%", "percent": 4 }
+          {
+            "label": "Assigned",
+            "value": "62%",
+            "percent": 62
+          },
+          {
+            "label": "Available",
+            "value": "26%",
+            "percent": 26
+          },
+          {
+            "label": "Maintenance",
+            "value": "8%",
+            "percent": 8
+          },
+          {
+            "label": "Retired",
+            "value": "4%",
+            "percent": 4
+          }
         ],
         "workflowTitle": "Multi-Level Approval Flow",
         "workflowTag": "Assign Asset #AST-1042",
         "workflowSteps": [
-          { "level": "Lv 1", "role": "Direct Manager", "status": "Approved", "state": "approved" },
-          { "level": "Lv 2", "role": "HR / Approver", "status": "Pending", "state": "pending" },
+          {
+            "level": "Lv 1",
+            "role": "Direct Manager",
+            "status": "Approved",
+            "state": "approved"
+          },
+          {
+            "level": "Lv 2",
+            "role": "HR / Approver",
+            "status": "Pending",
+            "state": "pending"
+          },
           {
             "level": "Lv 3",
             "role": "Auto Side Effect",
@@ -338,9 +376,18 @@
       "rbacRoles": ["Super Admin", "HR Staff", "Inventory Staff", "Manager", "Employee"],
       "auditSnapshots": ["employee_snapshot", "asset_snapshot", "assigned_by_snapshot"],
       "approvalStates": [
-        { "label": "Hierarchy Resolve", "note": "manager_id + level" },
-        { "label": "Approver Snapshot", "note": "approver_snapshot" },
-        { "label": "Side Effect & Mail", "note": "ShouldQueue" }
+        {
+          "label": "Hierarchy Resolve",
+          "note": "manager_id + level"
+        },
+        {
+          "label": "Approver Snapshot",
+          "note": "approver_snapshot"
+        },
+        {
+          "label": "Side Effect & Mail",
+          "note": "ShouldQueue"
+        }
       ],
       "redisMeta": {
         "keyLabel": "dashboard:summary",
@@ -484,7 +531,10 @@
       "expired": "Your session has expired. Please sign in again to continue.",
       "idle": "Your session expired due to inactivity. Please sign in again to continue.",
       "inactive": "Your account is inactive. Please contact an administrator for assistance."
-    }
+    },
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "backToHome": "Back to home"
   },
   "dashboard": {
     "meta": {
