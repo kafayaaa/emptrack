@@ -194,7 +194,7 @@ class EmployeeController extends Controller
 
         $exists = Employee::withTrashed()
             ->whereRaw('LOWER(email) = ?', [$email])
-            ->when($excludeId !== null, fn(Builder $query) => $query->where('id', '!=', $excludeId))
+            ->when($excludeId !== null, fn (Builder $query) => $query->where('id', '!=', $excludeId))
             ->exists();
 
         return response()->json([
@@ -273,7 +273,7 @@ class EmployeeController extends Controller
 
         /** @var list<int|numeric-string> $rawIds */
         $rawIds = $request->validated('ids');
-        $ids = array_map(static fn(int|string $id): int => (int) $id, $rawIds);
+        $ids = array_map(static fn (int|string $id): int => (int) $id, $rawIds);
 
         $deletedCount = $action->execute($ids);
 
@@ -374,11 +374,11 @@ class EmployeeController extends Controller
     {
         if (is_array($value)) {
             $items = array_map(
-                static fn(mixed $item): string => is_scalar($item) ? trim((string) $item) : '',
+                static fn (mixed $item): string => is_scalar($item) ? trim((string) $item) : '',
                 $value,
             );
 
-            return array_values(array_filter($items, static fn(string $item): bool => $item !== ''));
+            return array_values(array_filter($items, static fn (string $item): bool => $item !== ''));
         }
 
         if (is_scalar($value)) {
