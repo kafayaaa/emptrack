@@ -81,6 +81,10 @@ class AppServiceProvider extends ServiceProvider
 
     private function configureDatabaseTimeout(): void
     {
+        if ($this->app->runningInConsole()) {
+            return;
+        }
+
         Event::listen(ConnectionEstablished::class, function (ConnectionEstablished $event): void {
             if ($event->connection->getDriverName() === 'pgsql') {
                 $event->connection->statement('SET statement_timeout = 5000');
