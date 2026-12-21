@@ -55,10 +55,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     // lang disinkronkan dengan locale aktif dari cookie NEXT_LOCALE.
     // suppressHydrationWarning di <html> karena next-themes menambah class "dark" sebelum hydration.
     <html lang={locale} suppressHydrationWarning>
-      <body
-        className={cn("min-h-dvh font-sans antialiased", dmSans.variable, geistMono.variable)}
-        suppressHydrationWarning
-      >
+      <body className={cn("min-h-dvh font-sans antialiased", dmSans.variable, geistMono.variable)}>
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:ring-2 focus:ring-ring"

@@ -38,6 +38,10 @@ vi.mock("@/components/shared/language-switcher", () => ({
   LanguageSwitcher: () => <button type="button">ID</button>,
 }))
 
+vi.mock("@/components/shared/theme-toggle", () => ({
+  ThemeToggle: () => <button type="button">Theme</button>,
+}))
+
 vi.mock("@/components/ui/sidebar", () => ({
   SidebarProvider: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="mock-sidebar-provider">{children}</div>
