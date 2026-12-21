@@ -77,24 +77,26 @@ export function AssetDeleteDialog({
 
   return (
     <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>
-      <AlertDialogTrigger
-        render={
-          trigger ? (
-            (trigger as React.ReactElement)
-          ) : (
-            <Button
-              variant="destructive"
-              size="sm"
-              className="gap-2 text-xs"
-              aria-label={`${t("deleteTrigger")} ${asset.name}`}
-              data-testid={`open-delete-asset-dialog-button-${asset.id}`}
-            >
-              <Trash2 className="size-3.5" aria-hidden="true" />
-              <span>{t("deleteTrigger")}</span>
-            </Button>
-          )
-        }
-      />
+      {trigger !== null && (
+        <AlertDialogTrigger
+          render={
+            trigger ? (
+              (trigger as React.ReactElement)
+            ) : (
+              <Button
+                variant="destructive"
+                size="sm"
+                className="gap-2 text-xs"
+                aria-label={`${t("deleteTrigger")} ${asset.name}`}
+                data-testid={`open-delete-asset-dialog-button-${asset.id}`}
+              >
+                <Trash2 className="size-3.5" aria-hidden="true" />
+                <span>{t("deleteTrigger")}</span>
+              </Button>
+            )
+          }
+        />
+      )}
 
       <AlertDialogContent
         data-testid="asset-delete-dialog"

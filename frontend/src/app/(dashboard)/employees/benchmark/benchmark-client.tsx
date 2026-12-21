@@ -11,7 +11,8 @@ import {
   DataTableColumnHeader,
   type dataTableFeatures,
 } from "@/components/shared/data-table"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 
 interface BenchmarkEmployee {
@@ -178,10 +179,12 @@ export function BenchmarkClient() {
       {/* Header bar */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/employees">
-            <Button variant="outline" size="icon-sm" aria-label="Kembali ke Employees">
-              <ArrowLeft className="size-4" />
-            </Button>
+          <Link
+            href="/employees"
+            aria-label="Kembali ke Employees"
+            className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }))}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
           </Link>
           <div>
             <div className="flex items-center gap-2">

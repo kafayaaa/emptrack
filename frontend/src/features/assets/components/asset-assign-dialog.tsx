@@ -480,7 +480,7 @@ export function AssetAssignDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      {trigger !== undefined ? (
+      {trigger === null ? null : trigger !== undefined ? (
         <DialogTrigger render={trigger as React.ReactElement} />
       ) : (
         <DialogTrigger

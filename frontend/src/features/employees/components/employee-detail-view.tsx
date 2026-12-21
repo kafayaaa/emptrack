@@ -22,7 +22,8 @@ import {
 } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import dynamic from "next/dynamic"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -82,15 +83,15 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
     <article data-testid={`employee-detail-${employee.id}`} className="flex flex-col gap-6">
       {/* Back button navigation */}
       <nav aria-label={tCommon("backNav")}>
-        <Link href={backHref}>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-2 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" />
-            {backLabel}
-          </Button>
+        <Link
+          href={backHref}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "gap-2 text-muted-foreground transition-colors hover:text-foreground",
+          )}
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {backLabel}
         </Link>
       </nav>
 
@@ -164,11 +165,12 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
                 name: employee.fullName,
                 email: employee.email,
               })}
-              className="flex-1 sm:flex-initial"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "flex-1 gap-1.5 text-xs sm:flex-initial",
+              )}
             >
-              <Button variant="outline" size="sm" className="w-full gap-1.5 text-xs sm:w-auto">
-                <Mail className="size-3.5" aria-hidden="true" /> {t("sendEmail")}
-              </Button>
+              <Mail className="size-3.5" aria-hidden="true" /> {t("sendEmail")}
             </a>
             {employee.phone && (
               <a
@@ -177,11 +179,12 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
                   name: employee.fullName,
                   phone: employee.phone,
                 })}
-                className="flex-1 sm:flex-initial"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "flex-1 gap-1.5 text-xs sm:flex-initial",
+                )}
               >
-                <Button variant="outline" size="sm" className="w-full gap-1.5 text-xs sm:w-auto">
-                  <Phone className="size-3.5" aria-hidden="true" /> {t("call")}
-                </Button>
+                <Phone className="size-3.5" aria-hidden="true" /> {t("call")}
               </a>
             )}
           </div>
@@ -600,8 +603,8 @@ export function EmployeeDetailView({ employee }: EmployeeDetailViewProps) {
           </div>
         </TabsContent>
 
-        {/* Tab 3: Assets & Inventory */}
-        <TabsContent value="assets" keepMounted className="mt-0">
+        {/* Tab 3: Assets & Inventory (lazy-mounted & lazy-fetched when opened) */}
+        <TabsContent value="assets" className="mt-0">
           <EmployeeAssignedAssets employeeId={employee.id} employeeName={employee.fullName} />
         </TabsContent>
 

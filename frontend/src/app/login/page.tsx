@@ -26,7 +26,10 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const reason = isAuthExpiryReason(params.reason) ? params.reason : undefined
 
   return (
-    <main className="relative flex min-h-screen flex-1 flex-col items-center justify-center bg-muted/30 p-4">
+    <main
+      id="main-content"
+      className="relative flex min-h-screen flex-1 flex-col items-center justify-center bg-muted/30 p-4"
+    >
       <div className="fixed top-4 right-4 flex items-center gap-2">
         <LanguageSwitcher showToast />
         <ThemeToggle />

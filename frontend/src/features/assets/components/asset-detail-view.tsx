@@ -24,7 +24,8 @@ import {
 import dynamic from "next/dynamic"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useFormatters } from "@/i18n"
@@ -112,15 +113,15 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
   return (
     <div data-testid="asset-detail-view" className="flex flex-col gap-6">
       <nav aria-label={tCommon("backNav")}>
-        <Link href="/assets">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-2 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            <span>{isEmployeeSelfScoped ? t("backToMyAssets") : t("backToAssets")}</span>
-          </Button>
+        <Link
+          href="/assets"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "gap-2 text-muted-foreground transition-colors hover:text-foreground",
+          )}
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          <span>{isEmployeeSelfScoped ? t("backToMyAssets") : t("backToAssets")}</span>
         </Link>
       </nav>
 
@@ -238,27 +239,27 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
       </header>
 
       <Tabs defaultValue="specifications" className="flex flex-col gap-4">
-        <TabsList className="grid h-10 w-full grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:inline-flex sm:h-10 sm:w-auto">
+        <TabsList className="grid h-auto min-h-10 w-full grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:inline-flex sm:h-10 sm:w-auto sm:flex-wrap">
           <TabsTrigger
             value="specifications"
-            className="h-full gap-1.5 px-1 py-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm"
+            className="h-full gap-1.5 px-1.5 py-1.5 text-xs sm:gap-2 sm:px-3 sm:text-sm"
           >
             <Tag className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
-            <span>{t("tabs.specifications")}</span>
+            <span className="truncate">{t("tabs.specifications")}</span>
           </TabsTrigger>
           <TabsTrigger
             value="assignment"
-            className="h-full gap-1.5 px-1 py-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm"
+            className="h-full gap-1.5 px-1.5 py-1.5 text-xs sm:gap-2 sm:px-3 sm:text-sm"
           >
             <User className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
-            <span>{t("tabs.assignment")}</span>
+            <span className="truncate">{t("tabs.assignment")}</span>
           </TabsTrigger>
           <TabsTrigger
             value="lifecycle"
-            className="h-full gap-1.5 px-1 py-1.5 text-xs whitespace-nowrap sm:gap-2 sm:px-3 sm:text-sm"
+            className="h-full gap-1.5 px-1.5 py-1.5 text-xs sm:gap-2 sm:px-3 sm:text-sm"
           >
             <RotateCcw className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" />
-            <span>{t("tabs.lifecycle")}</span>
+            <span className="truncate">{t("tabs.lifecycle")}</span>
           </TabsTrigger>
         </TabsList>
 
@@ -288,9 +289,9 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                     <dt className="shrink-0 text-muted-foreground">{t("model")}</dt>
                     <dd className="text-right font-medium text-foreground">{asset.model}</dd>
                   </div>
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <dt className="shrink-0 text-muted-foreground">{t("serialNumber")}</dt>
-                    <dd className="font-mono text-sm font-medium text-foreground">
+                    <dd className="text-right font-mono text-sm font-medium break-all text-foreground">
                       {asset.serialNumber}
                     </dd>
                   </div>
@@ -382,7 +383,7 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
                           {assigned?.fullName ?? tAssets("viewEmployee")}
                         </span>
                       )}
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         {assigned?.employeeNumber && (
                           <span className="font-mono font-medium">{assigned.employeeNumber}</span>
                         )}
@@ -404,10 +405,14 @@ export function AssetDetailView({ asset }: AssetDetailViewProps) {
 
                   <div className="flex flex-wrap items-center gap-2">
                     {canLinkAssignedEmployee && assignedId && (
-                      <Link href={`/employees/${assignedId}`}>
-                        <Button variant="outline" size="sm" className="w-full text-xs sm:w-auto">
-                          {isEmployeeSelfScoped ? t("openMyData") : t("openEmployeeProfile")}
-                        </Button>
+                      <Link
+                        href={`/employees/${assignedId}`}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "w-full text-xs sm:w-auto",
+                        )}
+                      >
+                        {isEmployeeSelfScoped ? t("openMyData") : t("openEmployeeProfile")}
                       </Link>
                     )}
                     {isAssigned && (

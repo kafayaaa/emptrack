@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/shared/sidebar/app-sidebar"
 import { LanguageSwitcher } from "@/components/shared/language-switcher"
+import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { Separator } from "@/components/ui/separator"
 import BreadcrumbNav from "@/components/shared/breadcrumb/breadcrumb-nav"
 import { AuthProvider } from "@/features/auth"
@@ -49,7 +50,10 @@ export default async function DashboardLayout({
               />
               <BreadcrumbNav />
             </div>
-            <LanguageSwitcher showToast className="h-8 gap-1.5 px-2.5 text-xs font-medium" />
+            <div className="flex shrink-0 items-center gap-2">
+              <LanguageSwitcher showToast className="h-8 gap-1.5 px-2.5 text-xs font-medium" />
+              <ThemeToggle />
+            </div>
           </header>
           <div className="flex flex-1 flex-col gap-4 p-4 pt-0">{children}</div>
         </SidebarInset>

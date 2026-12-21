@@ -9,7 +9,8 @@ import { EmployeeViewContainer, EmployeeTableSkeleton } from "@/features/employe
 import { Can, PERMISSIONS, hasPermission, isEmployeeSelfScoped } from "@/features/auth"
 import { getCurrentUserServer } from "@/features/auth/api/auth.server"
 import { AccessDeniedCard } from "@/components/shared/access-denied-card"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { resolveLocale } from "@/i18n/config"
 import { buildLoginUrl } from "@/lib/auth-cookie"
 import { ServerAuthError } from "@/lib/auth-server"
@@ -77,10 +78,11 @@ export default async function EmployeePage() {
             <EmployeeCreateDialog />
           </Can>
           {process.env.NODE_ENV !== "production" && (
-            <Link href="/employees/benchmark">
-              <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-                <Gauge className="size-3.5" /> {t("benchmarkLabel")}
-              </Button>
+            <Link
+              href="/employees/benchmark"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5 text-xs")}
+            >
+              <Gauge className="size-3.5" aria-hidden="true" /> {t("benchmarkLabel")}
             </Link>
           )}
         </div>

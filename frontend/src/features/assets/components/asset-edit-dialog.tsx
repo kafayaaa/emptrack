@@ -81,22 +81,24 @@ export function AssetEditDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogTrigger
-        render={
-          trigger ? (
-            (trigger as React.ReactElement)
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`${t("editTrigger")} ${asset.name}`}
-              data-testid={`open-edit-asset-dialog-button-${asset.id}`}
-            >
-              <Pencil className="size-3.5" aria-hidden="true" />
-            </Button>
-          )
-        }
-      />
+      {trigger !== null && (
+        <DialogTrigger
+          render={
+            trigger ? (
+              (trigger as React.ReactElement)
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`${t("editTrigger")} ${asset.name}`}
+                data-testid={`open-edit-asset-dialog-button-${asset.id}`}
+              >
+                <Pencil className="size-3.5" aria-hidden="true" />
+              </Button>
+            )
+          }
+        />
+      )}
 
       <DialogContent
         showCloseButton={!isPending}

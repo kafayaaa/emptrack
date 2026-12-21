@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -689,12 +690,11 @@ export function EmployeeForm({
               render={({ field }) => (
                 <FormItem className="flex flex-row items-start space-y-0 space-x-3 rounded-2xl border border-border/60 bg-card p-4">
                   <FormControl>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={Boolean(field.value)}
-                      onChange={(e) => field.onChange(e.target.checked)}
+                      onCheckedChange={(checked) => field.onChange(checked === true)}
                       disabled={isSubmitting}
-                      className="mt-1 h-4 w-4 rounded border-input text-primary focus:ring-ring"
+                      className="mt-0.5"
                     />
                   </FormControl>
                   <div className="space-y-1 leading-none">

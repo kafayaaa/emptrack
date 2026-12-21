@@ -484,7 +484,10 @@
       "expired": "Your session has expired. Please sign in again to continue.",
       "idle": "Your session expired due to inactivity. Please sign in again to continue.",
       "inactive": "Your account is inactive. Please contact an administrator for assistance."
-    }
+    },
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "backToHome": "Back to home"
   },
   "dashboard": {
     "meta": {
@@ -517,7 +520,8 @@
       "optimal": "Optimal",
       "normal": "Moderate",
       "totalValuation": "Total Procurement Value",
-      "totalValuationDesc": "Estimated total value of hardware inventory"
+      "totalValuationDesc": "Estimated total value of hardware inventory",
+      "viewDetail": "View details"
     },
     "assetStatusChart": {
       "title": "Asset Status Distribution",
@@ -527,15 +531,18 @@
       "assigned": "Assigned",
       "available": "Available",
       "maintenance": "Maintenance",
-      "retired": "Retired"
+      "retired": "Retired",
+      "empty": "No asset status data recorded yet."
     },
     "categoryDistribution": {
       "title": "Device Categories",
-      "description": "Distribution of assets by hardware type and equipment category."
+      "description": "Distribution of assets by hardware type and equipment category.",
+      "empty": "No device category data available."
     },
     "departmentDistribution": {
       "title": "Department Distribution",
-      "description": "Workforce composition across each division and department."
+      "description": "Workforce composition across each division and department.",
+      "empty": "No department distribution data available."
     },
     "recentAssets": {
       "title": "Recent & New Assets",
@@ -839,7 +846,8 @@
       "status": "Status",
       "assignedTo": "Assigned To",
       "purchaseCost": "Purchase Cost",
-      "purchaseDate": "Purchase Date"
+      "purchaseDate": "Purchase Date",
+      "actions": "Actions"
     },
     "filters": {
       "category": "Category",
@@ -867,6 +875,14 @@
     },
     "mobile": {
       "selectAria": "Select asset {name}"
+    },
+    "rowActions": {
+      "aria": "Actions for asset {name}",
+      "viewDetail": "View Details",
+      "edit": "Edit Asset",
+      "assign": "Assign Asset",
+      "return": "Return Asset",
+      "delete": "Archive Asset"
     },
     "bulk": {
       "selectedCount": "{count} assets selected",
@@ -1033,7 +1049,8 @@
       "footerSelf": "View the complete list of inventory devices assigned to you",
       "footerAdmin": "Manage assignments and track units in the asset inventory module",
       "ctaSelf": "View My Assets",
-      "ctaAdmin": "Filter This Employee's Assets"
+      "ctaAdmin": "Filter This Employee's Assets",
+      "pageOf": "Page {page} of {totalPages}"
     },
     "detail": {
       "backToAssets": "Back to Assets",

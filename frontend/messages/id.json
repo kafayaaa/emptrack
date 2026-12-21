@@ -489,7 +489,10 @@
       "expired": "Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.",
       "idle": "Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan masuk kembali untuk melanjutkan.",
       "inactive": "Akun Anda sudah tidak aktif. Silakan hubungi administrator untuk informasi lebih lanjut."
-    }
+    },
+    "showPassword": "Tampilkan kata sandi",
+    "hidePassword": "Sembunyikan kata sandi",
+    "backToHome": "Kembali ke beranda"
   },
   "dashboard": {
     "meta": {
@@ -522,7 +525,8 @@
       "optimal": "Optimal",
       "normal": "Wajar",
       "totalValuation": "Total Valuasi Pengadaan",
-      "totalValuationDesc": "Akumulasi estimasi nilai inventaris perangkat keras"
+      "totalValuationDesc": "Akumulasi estimasi nilai inventaris perangkat keras",
+      "viewDetail": "Lihat detail"
     },
     "assetStatusChart": {
       "title": "Distribusi Status Aset",
@@ -532,15 +536,18 @@
       "assigned": "Ditugaskan",
       "available": "Tersedia",
       "maintenance": "Perawatan / Servis",
-      "retired": "Afkir / Pensiun"
+      "retired": "Afkir / Pensiun",
+      "empty": "Belum ada data status aset yang tercatat."
     },
     "categoryDistribution": {
       "title": "Kategori Perangkat",
-      "description": "Sebaran aset berdasarkan tipe perangkat keras dan perlengkapan."
+      "description": "Sebaran aset berdasarkan tipe perangkat keras dan perlengkapan.",
+      "empty": "Belum ada data kategori perangkat."
     },
     "departmentDistribution": {
       "title": "Distribusi Departemen",
-      "description": "Komposisi tenaga kerja pada tiap divisi dan departemen perusahaan."
+      "description": "Komposisi tenaga kerja pada tiap divisi dan departemen perusahaan.",
+      "empty": "Belum ada data distribusi departemen."
     },
     "recentAssets": {
       "title": "Aset Baru & Terkini",
@@ -844,7 +851,8 @@
       "status": "Status",
       "assignedTo": "Ditugaskan Kepada",
       "purchaseCost": "Biaya Pembelian",
-      "purchaseDate": "Tanggal Pembelian"
+      "purchaseDate": "Tanggal Pembelian",
+      "actions": "Aksi"
     },
     "filters": {
       "category": "Kategori",
@@ -872,6 +880,14 @@
     },
     "mobile": {
       "selectAria": "Pilih aset {name}"
+    },
+    "rowActions": {
+      "aria": "Aksi untuk aset {name}",
+      "viewDetail": "Lihat Detail",
+      "edit": "Edit Aset",
+      "assign": "Tugaskan Aset",
+      "return": "Kembalikan Aset",
+      "delete": "Arsipkan Aset"
     },
     "bulk": {
       "selectedCount": "{count} aset dipilih",
@@ -1038,7 +1054,8 @@
       "footerSelf": "Lihat daftar lengkap perangkat inventaris yang ditugaskan kepada Anda",
       "footerAdmin": "Kelola penugasan dan pelacakan unit di modul inventaris aset",
       "ctaSelf": "Lihat Aset Saya",
-      "ctaAdmin": "Filter Aset Karyawan Ini"
+      "ctaAdmin": "Filter Aset Karyawan Ini",
+      "pageOf": "Halaman {page} dari {totalPages}"
     },
     "detail": {
       "backToAssets": "Kembali ke Daftar Aset",

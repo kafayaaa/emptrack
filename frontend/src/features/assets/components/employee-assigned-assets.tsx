@@ -10,6 +10,8 @@ import {
   Box,
   PackageOpen,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   RefreshCw,
   AlertCircle,
 } from "lucide-react"
@@ -21,13 +23,17 @@ import {
   CardContent,
   CardFooter,
 } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
+import { useFormatters } from "@/i18n"
 import { useAssets, usePrefetchAsset } from "../hooks"
 import type { Asset, AssetCategory } from "../types"
 import { AssetStatusBadge } from "./asset-status-badge"
 import { useAuth } from "@/features/auth"
+
+const ASSIGNED_ASSETS_PAGE_SIZE = 50
 
 export interface EmployeeAssignedAssetsProps {
   employeeId: string
@@ -50,14 +56,20 @@ function getCategoryIcon(category: AssetCategory) {
 export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAssignedAssetsProps) {
   const t = useTranslations("assets.employeeAssets")
   const tCommon = useTranslations("common")
+  const { formatNumber } = useFormatters()
   const { isEmployeeSelfScoped } = useAuth()
   const { prefetchAsset } = usePrefetchAsset()
+  const [page, setPage] = React.useState(1)
+
   const { data, isLoading, isError, error, refetch, isFetching } = useAssets({
     assignedToId: employeeId,
-    pageSize: 50,
+    page,
+    pageSize: ASSIGNED_ASSETS_PAGE_SIZE,
   })
 
   const assets = data?.data ?? []
+  const totalCount = data?.meta.total ?? assets.length
+  const totalPages = data?.meta.totalPages ?? 1
 
   return (
     <Card
@@ -76,9 +88,9 @@ export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAss
             </CardDescription>
           </div>
         </div>
-        {assets.length > 0 && (
+        {totalCount > 0 && (
           <Badge variant="secondary" className="w-fit text-xs font-normal">
-            {t("countBadge", { count: assets.length })}
+            {t("countBadge", { count: totalCount })}
           </Badge>
         )}
       </CardHeader>
@@ -136,43 +148,87 @@ export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAss
             </div>
           </div>
         ) : (
-          <div data-testid="assigned-assets-list" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {assets.map((asset: Asset) => (
-              <div
-                key={asset.id}
-                data-testid={`assigned-asset-item-${asset.id}`}
-                className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 p-3 transition-all duration-150 hover:border-primary/40 hover:bg-muted/40 hover:shadow-xs motion-reduce:transition-none"
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    {getCategoryIcon(asset.category)}
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-0.5 text-xs">
-                    <Link
-                      href={`/assets/${asset.id}`}
-                      onMouseEnter={() => prefetchAsset(asset.id)}
-                      onFocus={() => prefetchAsset(asset.id)}
-                      className="truncate font-medium text-foreground transition-colors hover:text-primary hover:underline"
-                    >
-                      {asset.name}
-                    </Link>
-                    <span className="truncate text-muted-foreground">{asset.model}</span>
-                    <div className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
-                      <span className="font-mono font-medium text-foreground">
-                        {asset.assetTag}
-                      </span>
-                      {asset.serialNumber && (
-                        <>
-                          <span>•</span>
-                          <span className="truncate font-mono">{asset.serialNumber}</span>
-                        </>
-                      )}
+          <div className="space-y-4">
+            <div
+              data-testid="assigned-assets-list"
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+            >
+              {assets.map((asset: Asset) => (
+                <div
+                  key={asset.id}
+                  data-testid={`assigned-asset-item-${asset.id}`}
+                  className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 p-3 transition-all duration-150 hover:border-primary/40 hover:bg-muted/40 hover:shadow-xs motion-reduce:transition-none"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+                      {getCategoryIcon(asset.category)}
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-0.5 text-xs">
+                      <Link
+                        href={`/assets/${asset.id}`}
+                        onMouseEnter={() => prefetchAsset(asset.id)}
+                        onFocus={() => prefetchAsset(asset.id)}
+                        onTouchStart={() => prefetchAsset(asset.id)}
+                        className="block truncate font-medium text-foreground transition-colors hover:text-primary hover:underline"
+                      >
+                        {asset.name}
+                      </Link>
+                      <span className="truncate text-muted-foreground">{asset.model}</span>
+                      <div className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+                        <span className="font-mono font-medium text-foreground">
+                          {asset.assetTag}
+                        </span>
+                        {asset.serialNumber && (
+                          <>
+                            <span>•</span>
+                            <span className="truncate font-mono">{asset.serialNumber}</span>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
+                  <AssetStatusBadge status={asset.status} className="shrink-0 text-[10px]" />
                 </div>
-                <AssetStatusBadge status={asset.status} className="shrink-0 text-[10px]" />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <div
+                data-testid="assigned-assets-pagination"
+                className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground"
+              >
+                <span>
+                  {t("pageOf", {
+                    page: formatNumber(page),
+                    totalPages: formatNumber(totalPages),
+                  })}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={page <= 1 || isFetching}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="gap-1"
+                  >
+                    <ChevronLeft className="size-3.5" aria-hidden="true" />
+                    <span>{tCommon("previous")}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={page >= totalPages || isFetching}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="gap-1"
+                  >
+                    <span>{tCommon("next")}</span>
+                    <ChevronRight className="size-3.5" aria-hidden="true" />
+                  </Button>
+                </div>
               </div>
-            ))}
+            )}
           </div>
         )}
       </CardContent>
@@ -183,12 +239,13 @@ export function EmployeeAssignedAssets({ employeeId, employeeName }: EmployeeAss
         </span>
         <Link
           href={isEmployeeSelfScoped ? "/assets" : `/assets?assignedToId=${employeeId}`}
-          className="w-full sm:w-auto"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "w-full gap-1.5 text-xs sm:w-auto",
+          )}
         >
-          <Button variant="outline" size="sm" className="w-full gap-1.5 text-xs sm:w-auto">
-            <span>{isEmployeeSelfScoped ? t("ctaSelf") : t("ctaAdmin")}</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Button>
+          <span>{isEmployeeSelfScoped ? t("ctaSelf") : t("ctaAdmin")}</span>
+          <ArrowRight className="size-3.5" aria-hidden="true" />
         </Link>
       </CardFooter>
     </Card>

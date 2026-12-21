@@ -56,13 +56,14 @@ export function EmployeeViewToggle({
         type="button"
         size="xs"
         variant={mode === "paginated" ? "default" : "ghost"}
+        aria-pressed={mode === "paginated"}
         onClick={() => handleSelect("paginated")}
         className={cn(
           "gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 motion-reduce:transition-none",
           mode === "paginated" ? "shadow-xs" : "text-muted-foreground hover:text-foreground",
         )}
       >
-        <ListFilter className="size-3.5" />
+        <ListFilter className="size-3.5" aria-hidden="true" />
         <span>{t("paginated")}</span>
       </Button>
 
@@ -70,13 +71,14 @@ export function EmployeeViewToggle({
         type="button"
         size="xs"
         variant={mode === "infinite" ? "default" : "ghost"}
+        aria-pressed={mode === "infinite"}
         onClick={() => handleSelect("infinite")}
         className={cn(
           "gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 motion-reduce:transition-none",
           mode === "infinite" ? "shadow-xs" : "text-muted-foreground hover:text-foreground",
         )}
       >
-        <Rows3 className="size-3.5" />
+        <Rows3 className="size-3.5" aria-hidden="true" />
         <span>{t("infinite")}</span>
       </Button>
     </div>

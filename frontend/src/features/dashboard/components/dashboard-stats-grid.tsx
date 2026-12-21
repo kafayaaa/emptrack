@@ -43,6 +43,7 @@ export function DashboardStatsGrid({
             iconBgClass="bg-blue-500/10 dark:bg-blue-500/20"
             iconColorClass="text-blue-600 dark:text-blue-400"
             href={employeeId ? `/employees/${employeeId}` : undefined}
+            viewDetailLabel={t("viewDetail")}
             data-testid="stat-card-my-profile"
           />
         )}
@@ -56,6 +57,7 @@ export function DashboardStatsGrid({
             iconBgClass="bg-indigo-500/10 dark:bg-indigo-500/20"
             iconColorClass="text-indigo-600 dark:text-indigo-400"
             href="/assets"
+            viewDetailLabel={t("viewDetail")}
             data-testid="stat-card-my-assets"
           />
         )}
@@ -81,6 +83,7 @@ export function DashboardStatsGrid({
           iconBgClass="bg-blue-500/10 dark:bg-blue-500/20"
           iconColorClass="text-blue-600 dark:text-blue-400"
           href="/employees"
+          viewDetailLabel={t("viewDetail")}
           badge={
             <Badge variant="outline" className="text-[10px] text-blue-600 dark:text-blue-400">
               {employees.total > 0
@@ -107,6 +110,7 @@ export function DashboardStatsGrid({
           iconBgClass="bg-indigo-500/10 dark:bg-indigo-500/20"
           iconColorClass="text-indigo-600 dark:text-indigo-400"
           href="/assets"
+          viewDetailLabel={t("viewDetail")}
           badge={
             <Badge variant="outline" className="text-[10px] text-indigo-600 dark:text-indigo-400">
               {assets.total > 0
@@ -153,6 +157,7 @@ export function DashboardStatsGrid({
         <DashboardStatCard
           title={t("totalValuation")}
           value={formatCurrency(assets.totalValue)}
+          valueClassName="text-lg sm:text-xl xl:text-2xl break-words"
           description={t("totalValuationDesc")}
           icon={Coins}
           iconBgClass="bg-amber-500/10 dark:bg-amber-500/20"

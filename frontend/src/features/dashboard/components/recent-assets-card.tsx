@@ -5,7 +5,8 @@ import Link from "next/link"
 import { ArrowUpRight, Laptop, Calendar } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { AssetStatusBadge } from "@/features/assets/components/asset-status-badge"
 import { useFormatters } from "@/i18n"
 import type { DashboardRecentAsset } from "../types"
@@ -32,22 +33,22 @@ export function RecentAssetsCard({
 
   return (
     <Card data-testid="recent-assets-card" className="flex flex-col">
-      <CardHeader className="flex flex-row items-center justify-between pb-3">
-        <div>
+      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+        <div className="min-w-0">
           <CardTitle className="text-base font-semibold text-foreground">
             {title ?? t("title")}
           </CardTitle>
           <CardDescription className="text-xs">{description ?? t("description")}</CardDescription>
         </div>
-        <Link href="/assets">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <span>{viewAllLabel ?? t("viewAll")}</span>
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
-          </Button>
+        <Link
+          href="/assets"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "h-8 shrink-0 gap-1 text-xs text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <span>{viewAllLabel ?? t("viewAll")}</span>
+          <ArrowUpRight className="size-3.5" aria-hidden="true" />
         </Link>
       </CardHeader>
 
@@ -81,21 +82,21 @@ export function RecentAssetsCard({
                   <div className="min-w-0">
                     <Link
                       href={`/assets/${asset.id}`}
-                      className="truncate text-xs font-semibold text-foreground transition-colors duration-150 group-hover:text-primary hover:underline"
+                      className="block truncate text-xs font-semibold text-foreground transition-colors duration-150 group-hover:text-primary hover:underline"
                     >
                       {asset.name}
                     </Link>
-                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
                       <span className="font-mono">{asset.assetTag}</span>
-                      <span>•</span>
+                      <span aria-hidden="true">•</span>
                       <span>{asset.category}</span>
                       {asset.purchaseDate && (
                         <>
-                          <span>•</span>
-                          <span className="flex items-center gap-1">
-                            <Calendar className="size-3" aria-hidden="true" />
+                          <span aria-hidden="true">•</span>
+                          <time dateTime={asset.purchaseDate} className="flex items-center gap-1">
+                            <Calendar className="size-3 shrink-0" aria-hidden="true" />
                             {formatDate(asset.purchaseDate)}
-                          </span>
+                          </time>
                         </>
                       )}
                     </div>

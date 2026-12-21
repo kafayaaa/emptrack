@@ -3,7 +3,8 @@
 import * as React from "react"
 import Link from "next/link"
 import { AlertCircle, ArrowLeft, RefreshCw, UserX } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { ApiError } from "@/lib/api-client"
 import { useEmployee } from "../hooks"
 import type { Employee } from "../schema/employee.schema"
@@ -54,11 +55,15 @@ export function EmployeeDetailContainer({ id, initialData }: EmployeeDetailConta
             record might have been removed or the ID might be incorrect.
           </p>
           <div className="mt-6 w-full sm:w-auto">
-            <Link href="/employees" className="w-full sm:w-auto">
-              <Button variant="default" size="sm" className="w-full gap-2 sm:w-auto">
-                <ArrowLeft className="size-4" />
-                Back to Employees List
-              </Button>
+            <Link
+              href="/employees"
+              className={cn(
+                buttonVariants({ variant: "default", size: "sm" }),
+                "w-full gap-2 sm:w-auto",
+              )}
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Back to Employees List
             </Link>
           </div>
         </div>
@@ -91,11 +96,15 @@ export function EmployeeDetailContainer({ id, initialData }: EmployeeDetailConta
             <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} />
             Try Again
           </Button>
-          <Link href="/employees" className="w-full sm:w-auto">
-            <Button variant="ghost" size="sm" className="w-full gap-2 sm:w-auto">
-              <ArrowLeft className="size-4" />
-              Back to Employees
-            </Button>
+          <Link
+            href="/employees"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "w-full gap-2 sm:w-auto",
+            )}
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back to Employees
           </Link>
         </div>
       </div>
