@@ -2,6 +2,7 @@
 
 use App\Enums\AssetCategory;
 use App\Enums\AssetStatus;
+use App\Enums\EmployeeStatus;
 use App\Models\Asset;
 use App\Models\AssetAssignment;
 use App\Models\Employee;
@@ -9,7 +10,9 @@ use Database\Seeders\AssetSeeder;
 use Illuminate\Support\Facades\DB;
 
 test('asset seeder seeds 10,000 assets and matching assignment histories with jsonb snapshots', function () {
-    Employee::factory()->count(20)->create();
+    Employee::factory()->count(20)->create(['status' => EmployeeStatus::Active]);
+    Employee::factory()->count(3)->create(['status' => EmployeeStatus::Inactive]);
+    Employee::factory()->count(2)->create(['status' => EmployeeStatus::OnLeave]);
 
     $start = microtime(true);
     $this->seed(AssetSeeder::class);
@@ -41,14 +44,24 @@ test('asset seeder seeds 10,000 assets and matching assignment histories with js
         })
         ->count();
 
-    expect($mismatchedAssignments)->toBe(0);
+    $nonActiveAssignments = DB::table('asset_assignments as aa')
+        ->join('employees as e', 'aa.employee_id', '=', 'e.id')
+        ->where('e.status', '!=', EmployeeStatus::Active->value)
+        ->count();
+
+    expect($mismatchedAssignments)->toBe(0)
+        ->and($nonActiveAssignments)->toBe(0);
 
     $sampleAssignment = AssetAssignment::query()->with(['asset', 'employee.department', 'employee.position'])->first();
 
     expect($sampleAssignment)->not->toBeNull()
+        ->and($sampleAssignment?->employee_snapshot['id'])->toBeString()
+        ->and($sampleAssignment?->employee_snapshot['id'])->toBe((string) $sampleAssignment?->employee_id)
         ->and($sampleAssignment?->employee_snapshot['fullName'])->toBe($sampleAssignment?->employee->full_name)
         ->and($sampleAssignment?->employee_snapshot['department'])->toBe($sampleAssignment?->employee->department->name)
         ->and($sampleAssignment?->employee_snapshot['position'])->toBe($sampleAssignment?->employee->position->title)
+        ->and($sampleAssignment?->asset_snapshot['id'])->toBeString()
+        ->and($sampleAssignment?->asset_snapshot['id'])->toBe((string) $sampleAssignment?->asset_id)
         ->and($sampleAssignment?->asset_snapshot['assetTag'])->toBe($sampleAssignment?->asset->asset_tag);
 
     // Calling seeder again when assets already exist should remain a safe no-op.

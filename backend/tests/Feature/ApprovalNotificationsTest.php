@@ -34,12 +34,22 @@ afterEach(function (): void {
     Cache::flush();
 });
 
-test('approval notifications implement ShouldQueue on notifications queue supervised by Horizon', function () {
+test('approval notifications implement ShouldQueue on notifications queue supervised by dedicated Horizon supervisor', function () {
     expect(is_subclass_of(ApprovalRequestedNotification::class, ShouldQueue::class))->toBeTrue()
         ->and(is_subclass_of(ApprovalStepAdvancedNotification::class, ShouldQueue::class))->toBeTrue()
         ->and(is_subclass_of(ApprovalCompletedNotification::class, ShouldQueue::class))->toBeTrue()
+        ->and(config('horizon.memory_limit'))->toBe(128)
+        ->and(config('horizon.waits'))->toHaveKey('redis:notifications')
         ->and(config('horizon.defaults.supervisor-1.connection'))->toBe('redis')
-        ->and(config('horizon.defaults.supervisor-1.queue'))->toContain('default', BaseApprovalNotification::QUEUE_NAME);
+        ->and(config('horizon.defaults.supervisor-1.queue'))->toBe(['default'])
+        ->and(config('horizon.defaults.supervisor-1.tries'))->toBe(3)
+        ->and(config('horizon.defaults.supervisor-1.backoff'))->toBe([10, 60, 300])
+        ->and(config('horizon.defaults.supervisor-notifications.connection'))->toBe('redis')
+        ->and(config('horizon.defaults.supervisor-notifications.queue'))->toBe([BaseApprovalNotification::QUEUE_NAME])
+        ->and(config('horizon.defaults.supervisor-notifications.tries'))->toBe(3)
+        ->and(config('horizon.defaults.supervisor-notifications.backoff'))->toBe([10, 60, 300])
+        ->and(config('queue.connections.redis.after_commit'))->toBeTrue()
+        ->and(config('queue.connections.database.after_commit'))->toBeTrue();
 });
 
 test('approval lifecycle dispatches ApprovalRequested, ApprovalStepAdvanced, and ApprovalCompleted notifications to exact recipients', function () {

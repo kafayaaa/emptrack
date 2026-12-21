@@ -10,6 +10,7 @@ use App\Models\Asset;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\User;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -17,6 +18,10 @@ use Illuminate\Support\Facades\Gate;
 class GetDashboardSummaryAction
 {
     public const CACHE_TTL_SECONDS = 300;
+
+    public const CACHE_LOCK_SECONDS = 10;
+
+    public const CACHE_LOCK_WAIT_SECONDS = 5;
 
     /**
      * Retrieve aggregated employee and asset dashboard KPIs using SQL aggregates,
@@ -31,18 +36,7 @@ class GetDashboardSummaryAction
         $canViewAssets = ! $actor instanceof User || Gate::forUser($actor)->allows('assets.view');
 
         if (! $isEmployeeSelfScoped && $canViewEmployees && $canViewAssets) {
-            /** @var array<string, mixed> $summary */
-            $summary = Cache::remember(
-                InvalidateDashboardCacheOnEmployeeMutation::DASHBOARD_SUMMARY_CACHE_KEY,
-                self::CACHE_TTL_SECONDS,
-                fn (): array => [
-                    'employees' => $this->buildEmployeeMetrics(),
-                    'assets' => $this->buildAssetMetrics(),
-                    'recentAssets' => $this->fetchRecentAssets(),
-                ],
-            );
-
-            return $summary;
+            return $this->rememberWithLock();
         }
 
         $employeeId = $isEmployeeSelfScoped ? $actor->resolveEmployeeId() : null;
@@ -57,6 +51,67 @@ class GetDashboardSummaryAction
             'recentAssets' => $canViewAssets && (! $isEmployeeSelfScoped || $employeeId !== null)
                 ? $this->fetchRecentAssets($employeeId, $isEmployeeSelfScoped)
                 : [],
+        ];
+    }
+
+    /**
+     * Serve the global dashboard summary with double-checked Cache::lock() protection
+     * to prevent cache stampedes on cold misses or immediately after invalidation.
+     *
+     * @return array<string, mixed>
+     */
+    private function rememberWithLock(): array
+    {
+        $cacheKey = InvalidateDashboardCacheOnEmployeeMutation::DASHBOARD_SUMMARY_CACHE_KEY;
+
+        /** @var mixed $cached */
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            /** @var array<string, mixed> $cached */
+            return $cached;
+        }
+
+        $lock = Cache::lock("{$cacheKey}:lock", self::CACHE_LOCK_SECONDS);
+
+        try {
+            /** @var array<string, mixed> $summary */
+            $summary = $lock->block(self::CACHE_LOCK_WAIT_SECONDS, function () use ($cacheKey): array {
+                /** @var mixed $rechecked */
+                $rechecked = Cache::get($cacheKey);
+                if (is_array($rechecked)) {
+                    /** @var array<string, mixed> $rechecked */
+                    return $rechecked;
+                }
+
+                $computed = $this->computeSummary();
+                Cache::put($cacheKey, $computed, self::CACHE_TTL_SECONDS);
+
+                return $computed;
+            });
+
+            return $summary;
+        } catch (LockTimeoutException) {
+            /** @var mixed $rechecked */
+            $rechecked = Cache::get($cacheKey);
+            if (is_array($rechecked)) {
+                /** @var array<string, mixed> $rechecked */
+                return $rechecked;
+            }
+
+            // Avoid overwriting the cache if the lock holder is still completing a newer snapshot.
+            return $this->computeSummary();
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function computeSummary(): array
+    {
+        return [
+            'employees' => $this->buildEmployeeMetrics(),
+            'assets' => $this->buildAssetMetrics(),
+            'recentAssets' => $this->fetchRecentAssets(),
         ];
     }
 

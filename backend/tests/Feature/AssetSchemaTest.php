@@ -48,11 +48,15 @@ test('assets and asset_assignments tables have required columns, indexes, and js
     expect($assetIndexes)->toContain(['category'])
         ->toContain(['status'])
         ->toContain(['assigned_to_id'])
-        ->toContain(['category', 'status']);
+        ->toContain(['category', 'status'])
+        ->toContain(['created_at', 'id']);
 
-    $assignmentIndexes = collect(Schema::getIndexes('asset_assignments'))->pluck('columns')->all();
-    expect($assignmentIndexes)->toContain(['asset_id'])
-        ->toContain(['employee_id'])
+    $assignmentIndexMeta = collect(Schema::getIndexes('asset_assignments'));
+    $assignmentIndexNames = $assignmentIndexMeta->pluck('name')->all();
+    $assignmentIndexes = $assignmentIndexMeta->pluck('columns')->all();
+    expect($assignmentIndexNames)->not->toContain('asset_assignments_asset_id_index')
+        ->toContain('asset_assignments_asset_id_active_unique')
+        ->and($assignmentIndexes)->toContain(['employee_id'])
         ->toContain(['asset_id', 'returned_at']);
 
     if (DB::getDriverName() === 'pgsql') {
@@ -62,13 +66,19 @@ test('assets and asset_assignments tables have required columns, indexes, and js
         $tagGin = DB::selectOne(
             "SELECT indexdef FROM pg_indexes WHERE tablename = 'assets' AND indexname = 'assets_asset_tag_trgm_idx'"
         );
+        $activeUnique = DB::selectOne(
+            "SELECT indexdef FROM pg_indexes WHERE tablename = 'asset_assignments' AND indexname = 'asset_assignments_asset_id_active_unique'"
+        );
 
         expect($nameGin)->not->toBeNull()
             ->and($nameGin->indexdef)->toContain('USING gin')
             ->and($nameGin->indexdef)->toContain('gin_trgm_ops')
             ->and($tagGin)->not->toBeNull()
             ->and($tagGin->indexdef)->toContain('USING gin')
-            ->and($tagGin->indexdef)->toContain('gin_trgm_ops');
+            ->and($tagGin->indexdef)->toContain('gin_trgm_ops')
+            ->and($activeUnique)->not->toBeNull()
+            ->and($activeUnique->indexdef)->toContain('UNIQUE')
+            ->and($activeUnique->indexdef)->toContain('returned_at IS NULL');
 
         $jsonbColumns = DB::table('information_schema.columns')
             ->where('table_name', 'asset_assignments')
@@ -149,4 +159,28 @@ test('unique constraint prevents duplicate serial_number', function () {
 
     expect(fn () => Asset::factory()->create(['serial_number' => 'SN-12345678']))
         ->toThrow(QueryException::class);
+});
+
+test('partial unique index prevents multiple active assignments for the same asset', function () {
+    $employee = Employee::factory()->create();
+    $asset = Asset::factory()->assignedTo($employee)->create();
+
+    // Historical returned assignment is allowed alongside an active assignment.
+    AssetAssignment::factory()->create([
+        'asset_id' => $asset->id,
+        'employee_id' => $employee->id,
+        'returned_at' => now()->subDay(),
+    ]);
+
+    AssetAssignment::factory()->create([
+        'asset_id' => $asset->id,
+        'employee_id' => $employee->id,
+        'returned_at' => null,
+    ]);
+
+    expect(fn () => AssetAssignment::factory()->create([
+        'asset_id' => $asset->id,
+        'employee_id' => $employee->id,
+        'returned_at' => null,
+    ]))->toThrow(QueryException::class);
 });

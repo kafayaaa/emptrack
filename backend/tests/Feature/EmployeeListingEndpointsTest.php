@@ -228,3 +228,101 @@ test('executes filtered and trigram-searched listing under 100ms across 50,000 e
 
     expect($elapsedMs)->toBeLessThan(100.0);
 });
+
+test('supports optional cursor pagination across default and joined department/position sorts without gaps', function () {
+    $eng = Department::factory()->create(['name' => 'Engineering', 'code' => 'ENG']);
+    $fin = Department::factory()->create(['name' => 'Finance', 'code' => 'FIN']);
+    $ops = Department::factory()->create(['name' => 'Operations', 'code' => 'OPS']);
+
+    $posAlpha = Position::factory()->create(['department_id' => $eng->id, 'title' => 'Alpha Lead', 'level' => 2]);
+    $posBeta = Position::factory()->create(['department_id' => $fin->id, 'title' => 'Beta Analyst', 'level' => 1]);
+    $posGamma = Position::factory()->create(['department_id' => $ops->id, 'title' => 'Gamma Specialist', 'level' => 1]);
+
+    $projEng = Project::factory()->create(['department_id' => $eng->id]);
+    $projFin = Project::factory()->create(['department_id' => $fin->id]);
+    $projOps = Project::factory()->create(['department_id' => $ops->id]);
+
+    $emp1 = Employee::factory()->create([
+        'employee_number' => 'EMP-00001',
+        'full_name' => 'Budi Satu',
+        'department_id' => $ops->id,
+        'position_id' => $posGamma->id,
+        'project_id' => $projOps->id,
+    ]);
+    $emp2 = Employee::factory()->create([
+        'employee_number' => 'EMP-00002',
+        'full_name' => 'Budi Dua',
+        'department_id' => $eng->id,
+        'position_id' => $posAlpha->id,
+        'project_id' => $projEng->id,
+    ]);
+    $emp3 = Employee::factory()->create([
+        'employee_number' => 'EMP-00003',
+        'full_name' => 'Budi Tiga',
+        'department_id' => $fin->id,
+        'position_id' => $posBeta->id,
+        'project_id' => $projFin->id,
+    ]);
+    $emp4 = Employee::factory()->create([
+        'employee_number' => 'EMP-00004',
+        'full_name' => 'Budi Empat',
+        'department_id' => $eng->id,
+        'position_id' => $posAlpha->id,
+        'project_id' => $projEng->id,
+    ]);
+
+    $viewer = User::factory()->create();
+    $viewer->assignRole(RoleName::HrStaff->value);
+    Sanctum::actingAs($viewer);
+
+    // 1. Default sort cursor traversal.
+    $page1 = $this->getJson('/api/v1/employees?pagination=cursor&pageSize=2')
+        ->assertOk()
+        ->assertJsonPath('meta.pagination', 'cursor')
+        ->assertJsonPath('meta.pageSize', 2)
+        ->assertJsonPath('meta.hasMore', true)
+        ->assertJsonCount(2, 'data');
+
+    $nextCursor = $page1->json('meta.nextCursor');
+    expect($nextCursor)->toBeString()->not->toBeEmpty();
+
+    $page2 = $this->getJson('/api/v1/employees?pagination=cursor&pageSize=2&cursor='.urlencode($nextCursor))
+        ->assertOk()
+        ->assertJsonPath('meta.pagination', 'cursor')
+        ->assertJsonPath('meta.hasMore', false)
+        ->assertJsonCount(2, 'data');
+
+    $collectedNumbers = array_merge(
+        array_column($page1->json('data'), 'employeeNumber'),
+        array_column($page2->json('data'), 'employeeNumber'),
+    );
+    expect($collectedNumbers)->toBe(['EMP-00001', 'EMP-00002', 'EMP-00003', 'EMP-00004']);
+
+    // 2. Joined department sort cursor traversal (with duplicate department names relying on id tie-breaker).
+    $deptPage1 = $this->getJson('/api/v1/employees?pagination=cursor&pageSize=2&sort=department')
+        ->assertOk()
+        ->assertJsonPath('meta.hasMore', true);
+    $deptPage2 = $this->getJson('/api/v1/employees?pagination=cursor&pageSize=2&sort=department&cursor='.urlencode((string) $deptPage1->json('meta.nextCursor')))
+        ->assertOk()
+        ->assertJsonPath('meta.hasMore', false);
+
+    $deptIds = array_merge(
+        array_column($deptPage1->json('data'), 'id'),
+        array_column($deptPage2->json('data'), 'id'),
+    );
+    expect($deptIds)->toBe([(string) $emp2->id, (string) $emp4->id, (string) $emp3->id, (string) $emp1->id]);
+
+    // 3. Joined position descending sort cursor traversal.
+    $posPage1 = $this->getJson('/api/v1/employees?pagination=cursor&pageSize=2&sort=-position')
+        ->assertOk()
+        ->assertJsonPath('meta.hasMore', true);
+    $posPage2 = $this->getJson('/api/v1/employees?pagination=cursor&pageSize=2&sort=-position&cursor='.urlencode((string) $posPage1->json('meta.nextCursor')))
+        ->assertOk()
+        ->assertJsonPath('meta.hasMore', false);
+
+    $posIds = array_merge(
+        array_column($posPage1->json('data'), 'id'),
+        array_column($posPage2->json('data'), 'id'),
+    );
+    expect($posIds)->toBe([(string) $emp1->id, (string) $emp3->id, (string) $emp4->id, (string) $emp2->id]);
+});

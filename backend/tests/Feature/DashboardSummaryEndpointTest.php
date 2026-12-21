@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Dashboard\GetDashboardSummaryAction;
 use App\Enums\AssetCategory;
 use App\Enums\AssetStatus;
 use App\Enums\EmployeeStatus;
@@ -12,6 +13,8 @@ use App\Models\Position;
 use App\Models\Project;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
@@ -271,4 +274,50 @@ test('dashboard summary serves cached payload without database queries and refre
         ->assertOk()
         ->assertJsonPath('data.employees.total', 2)
         ->assertJsonPath('data.employees.active', 2);
+});
+
+test('dashboard summary uses Cache::lock() for stampede protection on cache miss', function () {
+    $cacheKey = InvalidateDashboardCacheOnEmployeeMutation::DASHBOARD_SUMMARY_CACHE_KEY;
+    $lockKey = "{$cacheKey}:lock";
+    $originalCache = Cache::getFacadeRoot();
+
+    try {
+        $lock = Mockery::mock(Lock::class);
+        $lock->shouldReceive('block')
+            ->once()
+            ->with(GetDashboardSummaryAction::CACHE_LOCK_WAIT_SECONDS, Mockery::type('callable'))
+            ->andReturnUsing(static fn (int $seconds, callable $callback): mixed => $callback());
+
+        Cache::shouldReceive('get')->twice()->with($cacheKey)->andReturn(null);
+        Cache::shouldReceive('lock')->once()->with($lockKey, GetDashboardSummaryAction::CACHE_LOCK_SECONDS)->andReturn($lock);
+        Cache::shouldReceive('put')->once()->with($cacheKey, Mockery::type('array'), GetDashboardSummaryAction::CACHE_TTL_SECONDS);
+
+        $summary = app(GetDashboardSummaryAction::class)->execute();
+        expect($summary)->toHaveKeys(['employees', 'assets', 'recentAssets']);
+    } finally {
+        Cache::swap($originalCache);
+    }
+});
+
+test('dashboard summary falls back safely without overwriting cache on LockTimeoutException', function () {
+    $cacheKey = InvalidateDashboardCacheOnEmployeeMutation::DASHBOARD_SUMMARY_CACHE_KEY;
+    $lockKey = "{$cacheKey}:lock";
+    $originalCache = Cache::getFacadeRoot();
+
+    try {
+        $timeoutLock = Mockery::mock(Lock::class);
+        $timeoutLock->shouldReceive('block')
+            ->once()
+            ->with(GetDashboardSummaryAction::CACHE_LOCK_WAIT_SECONDS, Mockery::type('callable'))
+            ->andThrow(new LockTimeoutException('Timed out waiting for lock'));
+
+        Cache::shouldReceive('get')->twice()->with($cacheKey)->andReturn(null);
+        Cache::shouldReceive('lock')->once()->with($lockKey, GetDashboardSummaryAction::CACHE_LOCK_SECONDS)->andReturn($timeoutLock);
+        Cache::shouldReceive('put')->never();
+
+        $fallbackSummary = app(GetDashboardSummaryAction::class)->execute();
+        expect($fallbackSummary)->toHaveKeys(['employees', 'assets', 'recentAssets']);
+    } finally {
+        Cache::swap($originalCache);
+    }
 });
