@@ -3,12 +3,14 @@
 use App\Enums\RoleName;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
-test('users and rbac tables have required columns', function () {
+test('users and rbac tables have required columns and indexes', function () {
     expect(Schema::hasColumns('users', ['id', 'email', 'password', 'is_active', 'created_at', 'updated_at']))
         ->toBeTrue()
         ->and(Schema::hasTable('personal_access_tokens'))->toBeTrue()
@@ -17,6 +19,26 @@ test('users and rbac tables have required columns', function () {
         ->and(Schema::hasTable('model_has_roles'))->toBeTrue()
         ->and(Schema::hasTable('model_has_permissions'))->toBeTrue()
         ->and(Schema::hasTable('role_has_permissions'))->toBeTrue();
+
+    $userIndexes = collect(Schema::getIndexes('users'))->pluck('columns')->all();
+    expect($userIndexes)->toContain(['is_active']);
+
+    if (DB::getDriverName() === 'pgsql') {
+        $lowerEmailIndex = DB::selectOne(
+            "SELECT indexdef FROM pg_indexes WHERE tablename = 'users' AND indexname = 'users_email_lower_unique'"
+        );
+
+        expect($lowerEmailIndex)->not->toBeNull()
+            ->and($lowerEmailIndex->indexdef)->toContain('UNIQUE')
+            ->and(strtolower($lowerEmailIndex->indexdef))->toContain('lower((email)::text)');
+    }
+});
+
+test('unique constraint prevents case-insensitive duplicate user email', function () {
+    User::factory()->create(['email' => 'dup-user@emptrack.test']);
+
+    expect(fn () => User::factory()->create(['email' => 'DUP-USER@EMPTRACK.TEST']))
+        ->toThrow(QueryException::class);
 });
 
 test('user supports is_active boolean cast and sanctum token issuance', function () {

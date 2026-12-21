@@ -35,7 +35,8 @@ test('employees table has required columns and indexes', function () {
         ->all();
 
     expect($indexedColumns)->toContain(['status'])
-        ->toContain(['department_id'])
+        ->toContain(['full_name'])
+        ->not->toContain(['department_id'])
         ->toContain(['position_id'])
         ->toContain(['project_id'])
         ->toContain(['manager_id'])
@@ -47,10 +48,16 @@ test('employees table has required columns and indexes', function () {
         $ginIndex = DB::selectOne(
             "SELECT indexdef FROM pg_indexes WHERE tablename = 'employees' AND indexname = 'employees_full_name_trgm_idx'"
         );
+        $lowerEmailIndex = DB::selectOne(
+            "SELECT indexdef FROM pg_indexes WHERE tablename = 'employees' AND indexname = 'employees_email_lower_unique'"
+        );
 
         expect($ginIndex)->not->toBeNull()
             ->and($ginIndex->indexdef)->toContain('USING gin')
-            ->and($ginIndex->indexdef)->toContain('gin_trgm_ops');
+            ->and($ginIndex->indexdef)->toContain('gin_trgm_ops')
+            ->and($lowerEmailIndex)->not->toBeNull()
+            ->and($lowerEmailIndex->indexdef)->toContain('UNIQUE')
+            ->and(strtolower($lowerEmailIndex->indexdef))->toContain('lower((email)::text)');
     }
 });
 
@@ -113,6 +120,9 @@ test('unique constraint prevents duplicate employee email', function () {
     Employee::factory()->create(['email' => 'dup@emptrack.test']);
 
     expect(fn () => Employee::factory()->create(['email' => 'dup@emptrack.test']))
+        ->toThrow(QueryException::class);
+
+    expect(fn () => Employee::factory()->create(['email' => 'DUP@EMPTRACK.TEST']))
         ->toThrow(QueryException::class);
 });
 

@@ -57,14 +57,15 @@ test('approval tables have required columns, indexes, and jsonb types', function
 
     $chainIndexes = collect(Schema::getIndexes('approval_chains'))->pluck('columns')->all();
     expect($chainIndexes)->toContain(['request_type', 'step_order'])
-        ->toContain(['request_type']);
+        ->not->toContain(['request_type']);
 
     $requestIndexes = collect(Schema::getIndexes('approval_requests'))->pluck('columns')->all();
     expect($requestIndexes)->toContain(['requester_employee_id'])
-        ->toContain(['request_type'])
-        ->toContain(['status'])
+        ->not->toContain(['request_type'])
+        ->not->toContain(['status'])
         ->toContain(['request_type', 'status'])
-        ->toContain(['status', 'current_step_order']);
+        ->toContain(['status', 'current_step_order'])
+        ->toContain(['submitted_at', 'id']);
 
     $stepIndexes = collect(Schema::getIndexes('approval_steps'))->pluck('columns')->all();
     expect($stepIndexes)->toContain(['approval_request_id', 'step_order'])
@@ -72,6 +73,14 @@ test('approval tables have required columns, indexes, and jsonb types', function
         ->toContain(['approval_request_id', 'status']);
 
     if (DB::getDriverName() === 'pgsql') {
+        $rolePoolIndex = DB::selectOne(
+            "SELECT indexdef FROM pg_indexes WHERE tablename = 'approval_steps' AND indexname = 'approval_steps_role_pool_pending_idx'"
+        );
+
+        expect($rolePoolIndex)->not->toBeNull()
+            ->and($rolePoolIndex->indexdef)->toContain('approver_employee_id IS NULL')
+            ->and($rolePoolIndex->indexdef)->toContain('pending');
+
         $requestJsonb = DB::table('information_schema.columns')
             ->where('table_name', 'approval_requests')
             ->where('column_name', 'payload_snapshot')
