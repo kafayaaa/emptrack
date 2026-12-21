@@ -55,4 +55,12 @@ describe("AssetMobileCard (EMPTRACK-87)", () => {
     )
     expect(html).toContain('data-selected="true"')
   })
+
+  it("displays purchaseCost when showCost is enabled and hides it when disabled", () => {
+    const withCostHtml = renderWithIntl(<AssetMobileCard asset={mockAsset} showCost={true} />)
+    expect(withCostHtml).toContain('data-testid="asset-mobile-cost-ast-1"')
+
+    const withoutCostHtml = renderWithIntl(<AssetMobileCard asset={mockAsset} showCost={false} />)
+    expect(withoutCostHtml).not.toContain('data-testid="asset-mobile-cost-ast-1"')
+  })
 })

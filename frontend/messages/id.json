@@ -893,7 +893,8 @@
       "status": "Status",
       "assignedTo": "Ditugaskan Kepada",
       "purchaseCost": "Biaya Pembelian",
-      "purchaseDate": "Tanggal Pembelian"
+      "purchaseDate": "Tanggal Pembelian",
+      "actions": "Aksi"
     },
     "filters": {
       "category": "Kategori",
@@ -921,6 +922,14 @@
     },
     "mobile": {
       "selectAria": "Pilih aset {name}"
+    },
+    "rowActions": {
+      "aria": "Aksi untuk aset {name}",
+      "viewDetail": "Lihat Detail",
+      "edit": "Edit Aset",
+      "assign": "Tugaskan Aset",
+      "return": "Kembalikan Aset",
+      "delete": "Arsipkan Aset"
     },
     "bulk": {
       "selectedCount": "{count} aset dipilih",

@@ -893,7 +893,8 @@
       "status": "Status",
       "assignedTo": "Assigned To",
       "purchaseCost": "Purchase Cost",
-      "purchaseDate": "Purchase Date"
+      "purchaseDate": "Purchase Date",
+      "actions": "Actions"
     },
     "filters": {
       "category": "Category",
@@ -921,6 +922,14 @@
     },
     "mobile": {
       "selectAria": "Select asset {name}"
+    },
+    "rowActions": {
+      "aria": "Actions for asset {name}",
+      "viewDetail": "View Details",
+      "edit": "Edit Asset",
+      "assign": "Assign Asset",
+      "return": "Return Asset",
+      "delete": "Archive Asset"
     },
     "bulk": {
       "selectedCount": "{count} assets selected",

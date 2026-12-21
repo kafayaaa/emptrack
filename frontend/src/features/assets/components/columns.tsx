@@ -17,6 +17,7 @@ import { usePrefetchEmployee } from "@/features/employees/hooks"
 import { usePrefetchAsset } from "../hooks"
 import type { Asset } from "../types"
 import { AssetStatusBadge } from "./asset-status-badge"
+import { AssetRowActions } from "./asset-row-actions"
 
 export const ASSET_COLUMN_LABELS: Record<string, string> = {
   select: "Select",
@@ -28,6 +29,7 @@ export const ASSET_COLUMN_LABELS: Record<string, string> = {
   assignedTo: "Assigned To",
   purchaseCost: "Purchase Cost",
   purchaseDate: "Purchase Date",
+  actions: "Actions",
 }
 
 export function getAssetColumnLabel(columnId: string): string {
@@ -46,7 +48,8 @@ export function useAssetColumnLabel() {
       columnId === "status" ||
       columnId === "assignedTo" ||
       columnId === "purchaseCost" ||
-      columnId === "purchaseDate"
+      columnId === "purchaseDate" ||
+      columnId === "actions"
     ) {
       return t(columnId)
     }
@@ -225,12 +228,14 @@ const columnHelper = createColumnHelper<typeof dataTableFeatures, Asset>()
 export interface GetAssetColumnsOptions {
   canSelect?: boolean
   showCost?: boolean
+  showActions?: boolean
   canLinkEmployee?: (employeeId: string) => boolean
 }
 
 export function getAssetColumns({
   canSelect = true,
   showCost = true,
+  showActions = false,
   canLinkEmployee,
 }: GetAssetColumnsOptions = {}) {
   const selectColumn = columnHelper.display({
@@ -312,11 +317,24 @@ export function getAssetColumns({
     enableSorting: true,
   })
 
+  const actionsColumn = columnHelper.display({
+    id: "actions",
+    header: () => <span className="sr-only">{ASSET_COLUMN_LABELS.actions}</span>,
+    cell: ({ row }) => (
+      <div className="flex justify-end">
+        <AssetRowActions asset={row.original} />
+      </div>
+    ),
+    enableSorting: false,
+    enableHiding: false,
+  })
+
   return columnHelper.columns([
     ...(canSelect ? [selectColumn] : []),
     ...baseColumns,
     ...(showCost ? [costColumn] : []),
     purchaseDateColumn,
+    ...(showActions ? [actionsColumn] : []),
   ])
 }
 

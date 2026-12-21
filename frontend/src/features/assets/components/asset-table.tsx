@@ -15,6 +15,7 @@ import type { ColumnVisibilityState, OnChangeFn, RowSelectionState } from "@tans
 import { ASSET_SORT_FIELDS, type AssetSortField } from "../schema/asset.schema"
 import { getAssetColumns, useAssetColumnLabel } from "./columns"
 import { AssetMobileCard } from "./asset-mobile-card"
+import { AssetRowActions } from "./asset-row-actions"
 import type { Asset, AssetListInputQuery } from "../types"
 import { PERMISSIONS, useAuth } from "@/features/auth"
 
@@ -48,15 +49,21 @@ function BaseAssetTable({
   const getColumnLabel = useAssetColumnLabel()
   const { user, hasPermission, isEmployeeSelfScoped } = useAuth()
   const canDeleteAssets = hasPermission(PERMISSIONS.assetsDelete)
+  const canPerformRowAction =
+    hasPermission(PERMISSIONS.assetsUpdate) ||
+    canDeleteAssets ||
+    hasPermission(PERMISSIONS.assetsAssign) ||
+    hasPermission(PERMISSIONS.assetsReturn)
 
   const columns = React.useMemo(
     () =>
       getAssetColumns({
         canSelect: canDeleteAssets,
         showCost: !isEmployeeSelfScoped,
+        showActions: canPerformRowAction,
         canLinkEmployee: (employeeId) => !isEmployeeSelfScoped || user.employeeId === employeeId,
       }),
-    [canDeleteAssets, isEmployeeSelfScoped, user.employeeId],
+    [canDeleteAssets, canPerformRowAction, isEmployeeSelfScoped, user.employeeId],
   )
 
   const {
@@ -116,8 +123,9 @@ function BaseAssetTable({
     if (canDeleteAssets) widths.unshift("w-10")
     if (!isEmployeeSelfScoped) widths.push("w-28")
     widths.push("w-28")
+    if (canPerformRowAction) widths.push("w-12")
     return widths
-  }, [canDeleteAssets, isEmployeeSelfScoped])
+  }, [canDeleteAssets, canPerformRowAction, isEmployeeSelfScoped])
 
   return (
     <TableErrorBoundary
@@ -177,6 +185,8 @@ function BaseAssetTable({
             asset={asset}
             isSelected={canDeleteAssets ? row?.getIsSelected?.() : false}
             onSelectChange={canDeleteAssets ? (val) => row?.toggleSelected?.(val) : undefined}
+            showCost={!isEmployeeSelfScoped}
+            actionsSlot={canPerformRowAction ? <AssetRowActions asset={asset} /> : undefined}
             canLinkEmployee={
               !isEmployeeSelfScoped ||
               (Boolean(asset.assignedToId) && user.employeeId === asset.assignedToId)
