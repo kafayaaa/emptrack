@@ -161,7 +161,12 @@ export function AssetForm({
     resolver: zodResolver(formSchema),
     defaultValues,
     mode: "onTouched",
+    reValidateMode: "onChange",
   })
+
+  React.useEffect(() => {
+    form.reset(defaultValues)
+  }, [defaultValues, form])
 
   const watchedStatus = useWatch({
     control: form.control,
