@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\AssetCategory;
 use App\Enums\AssetStatus;
+use App\Enums\EmployeeStatus;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -270,7 +271,7 @@ class AssetSeeder extends Seeder
 
                 $emp = $employees[$meta['employeeIndex']];
                 $assetSnapshot = $meta['assetSnapshot'];
-                $assetSnapshot['id'] = (int) $assetRow->id;
+                $assetSnapshot['id'] = (string) $assetRow->id;
 
                 $assignmentBatch[] = [
                     'asset_id' => (int) $assetRow->id,
@@ -309,6 +310,7 @@ class AssetSeeder extends Seeder
             ->join('departments as d', 'e.department_id', '=', 'd.id')
             ->join('positions as p', 'e.position_id', '=', 'p.id')
             ->whereNull('e.deleted_at')
+            ->where('e.status', EmployeeStatus::Active->value)
             ->limit(5000)
             ->get([
                 'e.id',
@@ -325,7 +327,7 @@ class AssetSeeder extends Seeder
             $employees[] = [
                 'id' => (int) $row->id,
                 'snapshotJson' => json_encode([
-                    'id' => (int) $row->id,
+                    'id' => (string) $row->id,
                     'employeeNumber' => $row->employee_number,
                     'fullName' => $row->full_name,
                     'department' => $row->department_name,
