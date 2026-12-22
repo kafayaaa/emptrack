@@ -92,16 +92,16 @@ const optionalNumericIdStringSchema = z
     message: "ID harus berupa angka positif yang valid.",
   })
 
-const stringifiedIdSchema = z.union([z.string(), z.number()]).transform((val) => String(val))
+const canonicalIdSchema = z.string().min(1)
 
-const nullableStringifiedIdSchema = z
+const nullableSnapshotIdSchema = z
   .union([z.string(), z.number()])
   .nullable()
   .optional()
   .transform((val) => (val == null || String(val).trim() === "" ? null : String(val)))
 
 export const approvalRequesterSchema = z.object({
-  id: stringifiedIdSchema,
+  id: canonicalIdSchema,
   employeeNumber: z.string(),
   fullName: z.string(),
   email: z.string().nullable().optional(),
@@ -110,7 +110,7 @@ export const approvalRequesterSchema = z.object({
 })
 
 export const approvalStepApproverSchema = z.object({
-  id: stringifiedIdSchema,
+  id: canonicalIdSchema,
   employeeNumber: z.string(),
   fullName: z.string(),
   department: z.string(),
@@ -120,8 +120,8 @@ export const approvalStepApproverSchema = z.object({
 
 export const approverSnapshotSchema = z
   .object({
-    id: nullableStringifiedIdSchema,
-    userId: nullableStringifiedIdSchema,
+    id: nullableSnapshotIdSchema,
+    userId: nullableSnapshotIdSchema,
     name: z.string().nullable().optional(),
     email: z.string().nullable().optional(),
     department: z.string().nullable().optional(),
@@ -132,10 +132,10 @@ export const approverSnapshotSchema = z
   .optional()
 
 export const approvalStepSchema = z.object({
-  id: stringifiedIdSchema,
-  approvalRequestId: stringifiedIdSchema,
+  id: canonicalIdSchema,
+  approvalRequestId: canonicalIdSchema,
   stepOrder: z.number().int().positive(),
-  approverEmployeeId: nullableStringifiedIdSchema,
+  approverEmployeeId: z.string().nullable().optional(),
   requiredRole: z.string().nullable().optional(),
   requiredPositionLevel: z.number().int().nullable().optional(),
   status: z.enum(APPROVAL_STEP_STATUSES),
@@ -147,7 +147,7 @@ export const approvalStepSchema = z.object({
 
 export const approvalTargetSnapshotSchema = z
   .object({
-    id: nullableStringifiedIdSchema,
+    id: nullableSnapshotIdSchema,
     assetTag: z.string().nullable().optional(),
     name: z.string().nullable().optional(),
     category: z.string().nullable().optional(),
@@ -159,7 +159,7 @@ export const approvalTargetSnapshotSchema = z
 
 export const approvalRequesterSnapshotSchema = z
   .object({
-    id: nullableStringifiedIdSchema,
+    id: nullableSnapshotIdSchema,
     employeeNumber: z.string().nullable().optional(),
     fullName: z.string().nullable().optional(),
     email: z.string().nullable().optional(),
@@ -172,7 +172,7 @@ export const approvalRequesterSnapshotSchema = z
 
 export const approvalSubmittedBySnapshotSchema = z
   .object({
-    id: nullableStringifiedIdSchema,
+    id: nullableSnapshotIdSchema,
     name: z.string().nullable().optional(),
     email: z.string().nullable().optional(),
   })
@@ -182,7 +182,7 @@ export const approvalSubmittedBySnapshotSchema = z
 export const approvalPayloadSnapshotSchema = z
   .object({
     requestType: z.string().nullable().optional(),
-    targetId: nullableStringifiedIdSchema,
+    targetId: nullableSnapshotIdSchema,
     submittedOnBehalf: z.boolean().optional(),
     requester: approvalRequesterSnapshotSchema,
     target: approvalTargetSnapshotSchema,
@@ -193,10 +193,10 @@ export const approvalPayloadSnapshotSchema = z
   .optional()
 
 export const approvalRequestSchema = z.object({
-  id: stringifiedIdSchema,
-  requesterEmployeeId: stringifiedIdSchema,
+  id: canonicalIdSchema,
+  requesterEmployeeId: canonicalIdSchema,
   requestType: z.enum(APPROVAL_REQUEST_TYPES),
-  targetId: nullableStringifiedIdSchema,
+  targetId: z.string().nullable().optional(),
   status: z.enum(APPROVAL_REQUEST_STATUSES),
   currentStepOrder: z.number().int().positive(),
   payloadSnapshot: approvalPayloadSnapshotSchema,
@@ -476,7 +476,7 @@ export const reassignApprovalSchema = z.object({
 })
 
 export const approvalChainSchema = z.object({
-  id: stringifiedIdSchema,
+  id: canonicalIdSchema,
   name: z.string(),
   requestType: z.enum(APPROVAL_REQUEST_TYPES),
   stepOrder: z.number().int().positive(),

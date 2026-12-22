@@ -4,7 +4,6 @@ import { serverEnv } from "@/env.server"
 import {
   laravelPositionItemSchema,
   laravelPositionListSchema,
-  normalizeLaravelPagination,
   positionFormSchema,
   positionListQuerySchema,
   type PositionListResponse,
@@ -42,7 +41,7 @@ export async function GET(request: NextRequest) {
 
   const upstream = new URL("/api/v1/positions", serverEnv.BACKEND_URL)
   upstream.searchParams.set("page", String(page))
-  upstream.searchParams.set("perPage", String(pageSize))
+  upstream.searchParams.set("pageSize", String(pageSize))
   if (search) {
     upstream.searchParams.set("search", search)
   }
@@ -68,10 +67,7 @@ export async function GET(request: NextRequest) {
       return bffErrorResponse(502, "UPSTREAM_INVALID", "Format data backend tidak sesuai.")
     }
 
-    const body: PositionListResponse = {
-      data: upstreamData.data.data,
-      meta: normalizeLaravelPagination(upstreamData.data.meta),
-    }
+    const body: PositionListResponse = upstreamData.data
 
     return await bffPrivateResponse(body)
   } catch (error) {

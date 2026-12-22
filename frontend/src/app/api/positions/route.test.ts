@@ -19,11 +19,11 @@ import { GET, POST } from "./route"
 import { resetRateLimitStore } from "@/lib/rate-limit"
 
 const samplePosition = {
-  id: 10,
-  departmentId: 1,
+  id: "10",
+  departmentId: "1",
   title: "Backend Developer",
   level: 1,
-  department: { id: 1, name: "Engineering", code: "ENG" },
+  department: { id: "1", name: "Engineering", code: "ENG" },
 }
 
 describe("/api/positions", () => {
@@ -44,7 +44,7 @@ describe("/api/positions", () => {
       new Response(
         JSON.stringify({
           data: [samplePosition],
-          meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 },
+          meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
@@ -56,6 +56,7 @@ describe("/api/positions", () => {
     )
     expect(res.status).toBe(200)
     const calledUrl = String(fetchMock.mock.calls[0]?.[0])
+    expect(calledUrl).toContain("pageSize=20")
     expect(calledUrl).toContain("departmentId=1")
     expect(calledUrl).toContain("level=1")
     expect(calledUrl).toContain("search=Backend")

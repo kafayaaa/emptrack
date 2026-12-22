@@ -1,30 +1,30 @@
 import { describe, expect, it } from "vitest"
 import {
   departmentFormSchema,
-  normalizeLaravelPagination,
+  laravelDepartmentListSchema,
   positionFormSchema,
   projectFormSchema,
 } from "./master-data.schema"
 
 describe("master-data schemas", () => {
-  it("normalizes Laravel paginator meta including zero total", () => {
-    expect(
-      normalizeLaravelPagination({ current_page: 2, last_page: 5, per_page: 15, total: 72 }),
-    ).toEqual({
-      page: 2,
-      pageSize: 15,
-      total: 72,
-      totalPages: 5,
+  it("validates standardized pagination meta and rejects numeric IDs", () => {
+    const parsed = laravelDepartmentListSchema.safeParse({
+      data: [{ id: "1", name: "Engineering", code: "ENG" }],
+      meta: { page: 2, pageSize: 20, total: 72, totalPages: 4 },
     })
+    expect(parsed.success).toBe(true)
 
-    expect(
-      normalizeLaravelPagination({ current_page: 1, last_page: 1, per_page: 15, total: 0 }),
-    ).toEqual({
-      page: 1,
-      pageSize: 15,
-      total: 0,
-      totalPages: 0,
+    const empty = laravelDepartmentListSchema.safeParse({
+      data: [],
+      meta: { page: 1, pageSize: 20, total: 0, totalPages: 0 },
     })
+    expect(empty.success).toBe(true)
+
+    const numericId = laravelDepartmentListSchema.safeParse({
+      data: [{ id: 1, name: "Engineering", code: "ENG" }],
+      meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+    })
+    expect(numericId.success).toBe(false)
   })
 
   it("validates and uppercases department code", () => {

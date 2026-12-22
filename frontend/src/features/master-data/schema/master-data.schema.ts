@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { isValidCalendarDate } from "@/lib/date"
 
-export const stringifiedIdSchema = z.union([z.string(), z.number()]).transform((val) => String(val))
+export const canonicalIdSchema = z.string().min(1)
 
 export const numericIdStringSchema = z
   .union([z.string(), z.number()])
@@ -25,13 +25,6 @@ export const nullableNumericIdStringSchema = z
     message: "ID harus berupa angka positif yang valid.",
   })
 
-export const laravelPaginatorMetaSchema = z.object({
-  current_page: z.number().int().min(1),
-  last_page: z.number().int().min(1),
-  per_page: z.number().int().min(1),
-  total: z.number().int().nonnegative(),
-})
-
 export const normalizedPaginationMetaSchema = z.object({
   page: z.number().int().min(1),
   pageSize: z.number().int().min(1),
@@ -40,17 +33,6 @@ export const normalizedPaginationMetaSchema = z.object({
 })
 
 export type NormalizedPaginationMeta = z.infer<typeof normalizedPaginationMetaSchema>
-
-export function normalizeLaravelPagination(
-  meta: z.infer<typeof laravelPaginatorMetaSchema>,
-): NormalizedPaginationMeta {
-  return {
-    page: meta.current_page,
-    pageSize: meta.per_page,
-    total: meta.total,
-    totalPages: meta.total === 0 ? 0 : meta.last_page,
-  }
-}
 
 export const POSITION_LEVEL_OPTIONS = [
   { value: 1, label: "Level 1 — Staff / IC" },
@@ -89,7 +71,7 @@ export type ProjectSortField = (typeof PROJECT_SORT_FIELDS)[number]
 // ── Departments ──────────────────────────────────────────────────────────────
 
 export const departmentSchema = z.object({
-  id: stringifiedIdSchema,
+  id: canonicalIdSchema,
   name: z.string(),
   code: z.string(),
   positionsCount: z.number().int().nonnegative().optional(),
@@ -144,7 +126,7 @@ export type DepartmentFormInput = z.input<typeof departmentFormSchema>
 export const laravelDepartmentItemSchema = z.object({ data: departmentSchema })
 export const laravelDepartmentListSchema = z.object({
   data: z.array(departmentSchema),
-  meta: laravelPaginatorMetaSchema,
+  meta: normalizedPaginationMetaSchema,
 })
 
 export const departmentListResponseSchema = z.object({
@@ -156,8 +138,8 @@ export type DepartmentListResponse = z.infer<typeof departmentListResponseSchema
 // ── Positions ────────────────────────────────────────────────────────────────
 
 export const positionSchema = z.object({
-  id: stringifiedIdSchema,
-  departmentId: stringifiedIdSchema,
+  id: canonicalIdSchema,
+  departmentId: canonicalIdSchema,
   title: z.string(),
   level: z.number().int().min(1).max(4),
   department: departmentSchema.nullable().optional(),
@@ -222,7 +204,7 @@ export type PositionFormInput = z.input<typeof positionFormSchema>
 export const laravelPositionItemSchema = z.object({ data: positionSchema })
 export const laravelPositionListSchema = z.object({
   data: z.array(positionSchema),
-  meta: laravelPaginatorMetaSchema,
+  meta: normalizedPaginationMetaSchema,
 })
 
 export const positionListResponseSchema = z.object({
@@ -234,10 +216,10 @@ export type PositionListResponse = z.infer<typeof positionListResponseSchema>
 // ── Projects ─────────────────────────────────────────────────────────────────
 
 export const projectSchema = z.object({
-  id: stringifiedIdSchema,
+  id: canonicalIdSchema,
   projectCode: z.string(),
   name: z.string(),
-  departmentId: stringifiedIdSchema,
+  departmentId: canonicalIdSchema,
   status: z.enum(PROJECT_STATUSES),
   startDate: z.string(),
   department: departmentSchema.nullable().optional(),
@@ -316,7 +298,7 @@ export type ProjectFormInput = z.input<typeof projectFormSchema>
 export const laravelProjectItemSchema = z.object({ data: projectSchema })
 export const laravelProjectListSchema = z.object({
   data: z.array(projectSchema),
-  meta: laravelPaginatorMetaSchema,
+  meta: normalizedPaginationMetaSchema,
 })
 
 export const projectListResponseSchema = z.object({

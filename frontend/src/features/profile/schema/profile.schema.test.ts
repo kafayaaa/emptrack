@@ -60,11 +60,11 @@ describe("profile schemas (EMPTRACK-199)", () => {
   it("parses laravel profile upstream payload with linked employee and assigned assets", () => {
     const parsed = laravelProfileUpstreamSchema.safeParse({
       data: {
-        id: 7,
+        id: "7",
         name: "Dina Sari",
         email: "dina@emptrack.test",
         isActive: true,
-        employeeId: 42,
+        employeeId: "42",
         roles: ["Employee"],
         permissions: ["dashboard.view"],
         employee: {

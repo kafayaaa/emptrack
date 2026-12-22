@@ -45,7 +45,7 @@ describe("/api/users/[id]/role", () => {
       new Response(
         JSON.stringify({
           data: {
-            id: 5,
+            id: "5",
             name: "Dina Sari",
             email: "dina@emptrack.test",
             isActive: true,

@@ -129,11 +129,11 @@ describe("BFF 5s Timeout Guard, Double-Submit UI & E2E Smoke Suite (EMPTRACK-181
             expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
             idleTimeoutMinutes: 60,
             user: {
-              id: 1,
+              id: "1",
               name: "Super Admin",
               email: "admin@emptrack.test",
               isActive: true,
-              employeeId: 1,
+              employeeId: "1",
               roles: ["Super Admin"],
               permissions: ["employees.view", "assets.view", "assets.create", "dashboard.view"],
             },

@@ -26,15 +26,11 @@ export const loginCredentialsSchema = createLoginCredentialsSchema()
 export type LoginCredentials = z.infer<typeof loginCredentialsSchema>
 
 export const authUserSchema = z.object({
-  id: z.union([z.string(), z.number()]).transform((val) => String(val)),
+  id: z.string().min(1),
   name: z.string(),
   email: z.string().email(),
   isActive: z.boolean(),
-  employeeId: z
-    .union([z.string(), z.number()])
-    .nullable()
-    .optional()
-    .transform((val) => (val == null ? null : String(val))),
+  employeeId: z.string().nullable().optional(),
   roles: z.array(z.string()),
   permissions: z.array(z.string()),
   createdAt: z.string().nullable().optional(),

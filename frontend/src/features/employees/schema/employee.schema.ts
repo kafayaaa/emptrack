@@ -29,7 +29,7 @@ export const employeeSchema = z.object({
   hireDate: z.string(),
   isManager: z.boolean(),
   managerId: z.string().nullable(), // manager teratas bernilai null
-  projectId: z.string(),
+  projectId: z.string().nullable(),
   project: employeeProjectSummarySchema.nullable().optional(),
   manager: employeeManagerSummarySchema.nullable().optional(),
 })
