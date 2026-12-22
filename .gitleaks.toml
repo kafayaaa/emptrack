@@ -1,0 +1,10 @@
+title = "EmpTrack Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exclude static i18n message catalogs and synthetic bcrypt/demo test fixtures that mirror .gitguardian.yaml"
+paths = [
+  '''^frontend/messages/.+\.json$''',
+]
