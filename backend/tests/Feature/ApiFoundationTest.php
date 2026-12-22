@@ -5,6 +5,8 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Route;
 
 beforeEach(function (): void {
@@ -15,10 +17,54 @@ afterEach(function (): void {
     Cache::flush();
 });
 
-test('api v1 health endpoint responds with ok', function () {
+test('api v1 health endpoint checks database and redis readiness without strict 60/min throttling', function () {
+    $redisConnection = Mockery::mock();
+    $redisConnection->shouldReceive('ping')->andReturn(true);
+    Redis::shouldReceive('connection')->andReturn($redisConnection);
+
     $this->getJson('/api/v1/health')
         ->assertOk()
-        ->assertExactJson(['status' => 'ok']);
+        ->assertExactJson([
+            'status' => 'ok',
+            'checks' => [
+                'database' => 'ok',
+                'redis' => 'ok',
+            ],
+        ]);
+
+    for ($i = 0; $i < 65; $i++) {
+        $this->getJson('/api/v1/health')->assertOk();
+    }
+});
+
+test('api v1 health endpoint returns 503 degraded without leaking error details when redis or database fails', function () {
+    $redisConnection = Mockery::mock();
+    $redisConnection->shouldReceive('ping')->andThrow(new RuntimeException('redis://secret:6379 refused'));
+    Redis::shouldReceive('connection')->andReturn($redisConnection);
+
+    $this->getJson('/api/v1/health')
+        ->assertStatus(503)
+        ->assertExactJson([
+            'status' => 'degraded',
+            'checks' => [
+                'database' => 'ok',
+                'redis' => 'error',
+            ],
+        ]);
+
+    $dbConnection = Mockery::mock();
+    $dbConnection->shouldReceive('select')->with('SELECT 1')->andThrow(new RuntimeException('pgsql secret password'));
+    DB::shouldReceive('connection')->andReturn($dbConnection);
+
+    $this->getJson('/api/v1/health')
+        ->assertStatus(503)
+        ->assertExactJson([
+            'status' => 'degraded',
+            'checks' => [
+                'database' => 'error',
+                'redis' => 'error',
+            ],
+        ]);
 });
 
 test('renders validation exception in standard error envelope', function () {
@@ -108,6 +154,10 @@ test('enforces login rate limit per email and IP without locking out other email
 });
 
 test('allows cors requests from configured frontend url without credentials', function () {
+    $redisConnection = Mockery::mock();
+    $redisConnection->shouldReceive('ping')->once()->andReturn(true);
+    Redis::shouldReceive('connection')->once()->andReturn($redisConnection);
+
     $response = $this->getJson('/api/v1/health', ['Origin' => 'http://localhost:3000'])
         ->assertOk()
         ->assertHeader('Access-Control-Allow-Origin', 'http://localhost:3000');
