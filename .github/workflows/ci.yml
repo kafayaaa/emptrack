@@ -35,7 +35,6 @@ jobs:
           GITLEAKS_CONFIG: .gitleaks.toml
 
   frontend:
-    name: Frontend Checks & Audit
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_APP_URL: http://localhost:3000
@@ -62,7 +61,6 @@ jobs:
       - run: npm run check
 
   backend:
-    name: Backend Checks & Audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
