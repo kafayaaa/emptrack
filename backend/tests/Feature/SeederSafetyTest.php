@@ -2,9 +2,12 @@
 
 use App\Enums\EmployeeStatus;
 use App\Enums\RoleName;
+use App\Models\Asset;
+use App\Models\AssetAssignment;
 use App\Models\Employee;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\E2ESeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Support\Facades\Cache;
 use Spatie\Permission\Models\Role;
@@ -81,4 +84,27 @@ test('user seeder creates all default role accounts outside production and links
 
     expect(Employee::query()->where('user_id', $managerUser->id)->count())->toBe(1)
         ->and(Employee::query()->where('user_id', $employeeUser->id)->count())->toBe(1);
+});
+
+test('e2e seeder skips execution in production and seeds idempotent smoke fixtures outside production', function () {
+    $originalEnv = app()->environment();
+    app()->detectEnvironment(fn (): string => 'production');
+
+    try {
+        $this->artisan('db:seed', ['--class' => E2ESeeder::class, '--force' => true])
+            ->assertSuccessful();
+
+        expect(User::query()->count())->toBe(0)
+            ->and(Employee::query()->count())->toBe(0);
+    } finally {
+        app()->detectEnvironment(fn (): string => (string) $originalEnv);
+    }
+
+    $this->seed(E2ESeeder::class);
+    $this->seed(E2ESeeder::class);
+
+    expect(User::query()->count())->toBe(count(UserSeeder::accounts()))
+        ->and(Employee::query()->count())->toBe(3)
+        ->and(Asset::query()->count())->toBe(3)
+        ->and(AssetAssignment::query()->count())->toBe(1);
 });

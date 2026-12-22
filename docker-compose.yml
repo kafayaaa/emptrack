@@ -4,15 +4,17 @@ services:
     container_name: emptrack-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: emptrack
-      POSTGRES_USER: emptrack
-      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: ${POSTGRES_DB:-emptrack}
+      POSTGRES_USER: ${POSTGRES_USER:-emptrack}
+      # Local development default only. Non-local environments MUST inject a strong secret.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secret}
     ports:
-      - "5433:5432"
+      # Bind strictly to loopback so local DB is never exposed on LAN / 0.0.0.0.
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U emptrack -d emptrack"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-emptrack} -d ${POSTGRES_DB:-emptrack}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -21,8 +23,13 @@ services:
     image: redis:7-alpine
     container_name: emptrack-redis
     restart: unless-stopped
+    # Local development runs without auth on loopback only.
+    # For non-local / staging / production, enable Redis authentication (--requirepass)
+    # via a compose override and set REDIS_PASSWORD (+ TLS / rediss://) in backend/.env.
+    # See README.md ("Redis Password Configuration") for the override example.
     ports:
-      - "6380:6379"
+      # Bind strictly to loopback so local Redis is never exposed on LAN / 0.0.0.0.
+      - "127.0.0.1:6380:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -36,8 +43,9 @@ services:
     container_name: emptrack-mailpit
     restart: unless-stopped
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      # Bind SMTP & Web UI strictly to loopback. Do not run Mailpit exposed in production.
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 10s
