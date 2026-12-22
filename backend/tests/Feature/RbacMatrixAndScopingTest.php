@@ -524,7 +524,7 @@ test('changing Spatie role permissions takes effect immediately without editing 
     Sanctum::actingAs($employeeUser);
     $this->getJson('/api/v1/departments')
         ->assertOk()
-        ->assertJsonPath('data.0.id', $department->id);
+        ->assertJsonPath('data.0.id', (string) $department->id);
 
     Sanctum::actingAs($hrUser);
     $this->getJson('/api/v1/users')->assertOk();

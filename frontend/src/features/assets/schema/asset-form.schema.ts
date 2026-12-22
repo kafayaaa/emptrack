@@ -221,17 +221,24 @@ export type ReturnAssetValues = z.infer<typeof returnAssetSchema>
 export type ReturnAssetInput = z.input<typeof returnAssetSchema>
 
 /**
- * Nilai default formulir aset untuk inisialisasi awal mode Create.
+ * Factory nilai default formulir aset agar `purchaseDate` selalu memakai tanggal saat form dibuka.
  */
-export const defaultAssetFormValues: AssetFormInput = {
-  assetTag: "",
-  name: "",
-  category: "Laptop",
-  model: "",
-  serialNumber: "",
-  status: "available",
-  purchaseDate: new Date().toISOString().split("T")[0],
-  purchaseCost: 0,
-  assignedToId: "",
-  notes: "",
+export function createDefaultAssetFormValues(): AssetFormInput {
+  return {
+    assetTag: "",
+    name: "",
+    category: "Laptop",
+    model: "",
+    serialNumber: "",
+    status: "available",
+    purchaseDate: new Date().toISOString().split("T")[0],
+    purchaseCost: 0,
+    assignedToId: "",
+    notes: "",
+  }
 }
+
+/**
+ * @deprecated Gunakan `createDefaultAssetFormValues()` agar `purchaseDate` tidak basi lintas hari.
+ */
+export const defaultAssetFormValues: AssetFormInput = createDefaultAssetFormValues()

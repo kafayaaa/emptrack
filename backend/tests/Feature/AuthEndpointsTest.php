@@ -65,7 +65,7 @@ test('valid login issues sanctum bearer token and returns camelCase user payload
             ->assertJsonPath('data.idleTimeoutMinutes', 60)
             ->assertJsonPath('data.user.email', 'hr@emptrack.test')
             ->assertJsonPath('data.user.isActive', true)
-            ->assertJsonPath('data.user.employeeId', $employee->id)
+            ->assertJsonPath('data.user.employeeId', (string) $employee->id)
             ->assertJsonPath('data.user.roles', [RoleName::HrStaff->value]);
 
         expect($response->json('data.user.permissions'))
@@ -238,7 +238,7 @@ test('me endpoint requires authentication and returns camelCase user with roles 
     $response = $this->withToken($token)->getJson('/api/v1/auth/me');
 
     $response->assertOk()
-        ->assertJsonPath('data.id', $user->id)
+        ->assertJsonPath('data.id', (string) $user->id)
         ->assertJsonPath('data.email', 'inventory@emptrack.test')
         ->assertJsonPath('data.isActive', true)
         ->assertJsonPath('data.roles', [RoleName::InventoryStaff->value]);
@@ -344,7 +344,7 @@ test('me returns real employeeId, expiresAt, and idleTimeoutMinutes for linked u
         $this->withToken($token)
             ->getJson('/api/v1/auth/me')
             ->assertOk()
-            ->assertJsonPath('data.employeeId', $employee->id)
+            ->assertJsonPath('data.employeeId', (string) $employee->id)
             ->assertJsonPath('meta.expiresAt', $expiresAt->toISOString())
             ->assertJsonPath('meta.idleTimeoutMinutes', 60);
     } finally {

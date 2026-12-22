@@ -270,9 +270,8 @@ describe("data-table.tsx (DataTable Generic Component)", () => {
   })
 
   describe("DataTableColumnHeader component", () => {
-    it("is memoized with React.memo", () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      expect((DataTableColumnHeader as any).$$typeof?.toString()).toContain("react.memo")
+    it("exports a plain function component without broken React.memo(() => false)", () => {
+      expect(typeof DataTableColumnHeader).toBe("function")
     })
 
     it("calls column.toggleSorting without arguments when clicked to support multi-directional sorting cycle", () => {

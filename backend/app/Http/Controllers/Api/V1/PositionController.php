@@ -7,12 +7,12 @@ use App\Http\Requests\Positions\StorePositionRequest;
 use App\Http\Requests\Positions\UpdatePositionRequest;
 use App\Http\Resources\PositionResource;
 use App\Models\Position;
+use App\Support\ApiPagination;
 use App\Support\DatabaseConstraint;
 use App\Support\SqlLike;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -22,11 +22,11 @@ class PositionController extends Controller
     /**
      * Display a paginated list of positions.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Position::class);
 
-        $perPage = min(max($request->integer('perPage', 15), 1), 100);
+        ['page' => $page, 'pageSize' => $pageSize] = ApiPagination::resolve($request);
         $search = trim($request->string('search')->value());
 
         $query = Position::query()
@@ -46,7 +46,12 @@ class PositionController extends Controller
             SqlLike::applyContains($query, 'title', $search);
         }
 
-        return PositionResource::collection($query->paginate($perPage));
+        $positions = $query->paginate($pageSize, ['*'], 'page', $page);
+
+        return response()->json([
+            'data' => PositionResource::collection($positions->getCollection())->resolve($request),
+            'meta' => ApiPagination::meta($positions),
+        ]);
     }
 
     /**

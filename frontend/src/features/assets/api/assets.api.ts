@@ -43,7 +43,7 @@ export async function getAssets(
 }
 
 export async function getAssetById(id: string, options?: RequestSignalOptions): Promise<Asset> {
-  return apiClient.get<Asset>(`/api/assets/${id}`, {
+  return apiClient.get<Asset>(`/api/assets/${encodeURIComponent(id)}`, {
     schema: assetSchema,
     signal: options?.signal,
   })
@@ -64,14 +64,14 @@ export async function updateAsset(
   data: Partial<AssetFormValues>,
   options?: RequestSignalOptions,
 ): Promise<Asset> {
-  return apiClient.patch<Asset>(`/api/assets/${id}`, data, {
+  return apiClient.patch<Asset>(`/api/assets/${encodeURIComponent(id)}`, data, {
     schema: assetSchema,
     signal: options?.signal,
   })
 }
 
 export async function deleteAsset(id: string, options?: RequestSignalOptions): Promise<void> {
-  return apiClient.delete<void>(`/api/assets/${id}`, {
+  return apiClient.delete<void>(`/api/assets/${encodeURIComponent(id)}`, {
     signal: options?.signal,
   })
 }

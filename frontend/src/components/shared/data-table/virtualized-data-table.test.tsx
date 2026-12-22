@@ -177,4 +177,23 @@ describe("virtualized-data-table.tsx (VirtualizedDataTable Component)", () => {
     expect(html).toContain('aria-sort="ascending"')
     expect(html).toContain('aria-sort="none"')
   })
+
+  it("virtualizes mobile card container instead of mounting all 10k card nodes", () => {
+    const data = generateUsers(10_000)
+    const html = renderWithIntl(
+      <VirtualizedDataTable
+        columns={testColumns}
+        data={data}
+        estimateMobileCardHeight={160}
+        renderMobileCard={(item) => (
+          <div data-testid={`mobile-card-${item.id}`}>
+            <span>{item.name}</span>
+          </div>
+        )}
+      />,
+    )
+    expect(html).toContain('data-slot="virtual-mobile-list"')
+    const cardMatches = html.match(/data-testid="mobile-card-/g) ?? []
+    expect(cardMatches.length).toBeLessThan(50)
+  })
 })

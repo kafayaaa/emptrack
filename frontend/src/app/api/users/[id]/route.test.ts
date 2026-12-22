@@ -19,7 +19,7 @@ import { GET, PATCH } from "./route"
 import { resetRateLimitStore } from "@/lib/rate-limit"
 
 const sampleUser = {
-  id: 5,
+  id: "5",
   name: "Dina Sari",
   email: "dina@emptrack.test",
   isActive: false,

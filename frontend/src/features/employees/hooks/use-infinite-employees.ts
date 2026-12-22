@@ -46,7 +46,7 @@ export function useInfiniteEmployees(
       const totalPages = lastPage.meta.totalPages
       return currentPage < totalPages ? currentPage + 1 : undefined
     },
-    staleTime: EMPLOYEE_CACHE_CONFIG.PAGE_ONE_STALE_TIME,
+    staleTime: EMPLOYEE_CACHE_CONFIG.DEFAULT_STALE_TIME,
     gcTime: EMPLOYEE_CACHE_CONFIG.GC_TIME,
     ...options,
   })

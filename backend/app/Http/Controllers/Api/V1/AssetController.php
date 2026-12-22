@@ -18,6 +18,7 @@ use App\Http\Resources\AssetResource;
 use App\Models\Asset;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\ApiPagination;
 use App\Support\DatabaseConstraint;
 use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
@@ -49,8 +50,7 @@ class AssetController extends Controller
         $actor->loadMissing('roles:id,name');
         $isEmployeeSelfScoped = $actor->isEmployeeSelfScoped();
 
-        $page = max($request->integer('page', 1), 1);
-        $pageSize = min(max($request->integer('pageSize', 20), 1), 100);
+        ['page' => $page, 'pageSize' => $pageSize] = ApiPagination::resolve($request);
 
         $baseQuery = Asset::query()->with([
             'assignedTo:id,employee_number,full_name,department_id,email',
@@ -120,12 +120,7 @@ class AssetController extends Controller
 
         return response()->json([
             'data' => AssetResource::collection($assets->getCollection())->resolve($request),
-            'meta' => [
-                'page' => $assets->currentPage(),
-                'pageSize' => $assets->perPage(),
-                'total' => $assets->total(),
-                'totalPages' => $assets->lastPage(),
-            ],
+            'meta' => ApiPagination::meta($assets),
         ]);
     }
 
@@ -391,8 +386,7 @@ class AssetController extends Controller
         $actor = $request->user();
         $actor->loadMissing('roles:id,name');
 
-        $page = max($request->integer('page', 1), 1);
-        $pageSize = min(max($request->integer('pageSize', 20), 1), 100);
+        ['page' => $page, 'pageSize' => $pageSize] = ApiPagination::resolve($request);
 
         $query = $asset->assignments()
             ->orderByDesc('assigned_at')
@@ -413,12 +407,7 @@ class AssetController extends Controller
 
         return response()->json([
             'data' => AssetAssignmentResource::collection($assignments->getCollection())->resolve($request),
-            'meta' => [
-                'page' => $assignments->currentPage(),
-                'pageSize' => $assignments->perPage(),
-                'total' => $assignments->total(),
-                'totalPages' => $assignments->lastPage(),
-            ],
+            'meta' => ApiPagination::meta($assignments),
         ]);
     }
 

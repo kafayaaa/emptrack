@@ -53,10 +53,8 @@ class ApprovalRequestResource extends JsonResource
             $canCancel = Gate::forUser($user)->allows('cancel', $this->resource);
             $canReassign = Gate::forUser($user)->allows('reassign', $this->resource);
 
-            if (Gate::forUser($user)->allows('approve', $this->resource)) {
-                $currentStep = $this->relationLoaded('steps')
-                    ? $this->steps->firstWhere('step_order', $this->current_step_order)
-                    : $this->steps()->where('step_order', $this->current_step_order)->first();
+            if (Gate::forUser($user)->allows('approve', $this->resource) && $this->relationLoaded('steps')) {
+                $currentStep = $this->steps->firstWhere('step_order', $this->current_step_order);
 
                 $canAct = $currentStep instanceof ApprovalStep
                     && $currentStep->status === ApprovalStepStatus::Pending
@@ -77,14 +75,28 @@ class ApprovalRequestResource extends JsonResource
             'canAct' => $canAct,
             'canCancel' => $canCancel,
             'canReassign' => $canReassign,
-            'requester' => $this->whenLoaded('requester', fn (): ?array => $this->requester !== null ? [
-                'id' => (string) $this->requester->id,
-                'employeeNumber' => $this->requester->employee_number,
-                'fullName' => $this->requester->full_name,
-                'email' => $this->requester->email,
-                'department' => $this->requester->department->name,
-                'position' => $this->requester->position->title,
-            ] : null),
+            'requester' => $this->whenLoaded('requester', function (): ?array {
+                if ($this->requester === null) {
+                    return null;
+                }
+
+                $payload = [
+                    'id' => (string) $this->requester->id,
+                    'employeeNumber' => $this->requester->employee_number,
+                    'fullName' => $this->requester->full_name,
+                    'email' => $this->requester->email,
+                ];
+
+                if ($this->requester->relationLoaded('department')) {
+                    $payload['department'] = $this->requester->department->name;
+                }
+
+                if ($this->requester->relationLoaded('position')) {
+                    $payload['position'] = $this->requester->position->title;
+                }
+
+                return $payload;
+            }),
             'steps' => ApprovalStepResource::collection($this->whenLoaded('steps')),
             'createdAt' => $this->created_at?->toISOString(),
             'updatedAt' => $this->updated_at?->toISOString(),

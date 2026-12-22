@@ -13,17 +13,17 @@ describe("Auth Schemas & Helpers (EMPTRACK-179)", () => {
     expect(loginCredentialsSchema.safeParse({ email: "invalid", password: "" }).success).toBe(false)
   })
 
-  it("mengubah id numerik upstream Laravel menjadi string pada authUserSchema", () => {
+  it("memvalidasi id string kanonikal pada authUserSchema dan menolak id numerik", () => {
     const parsed = laravelLoginUpstreamSchema.parse({
       data: {
         token: "tok-1",
         tokenType: "Bearer",
         user: {
-          id: 7,
+          id: "7",
           name: "User",
           email: "user@emptrack.test",
           isActive: true,
-          employeeId: 99,
+          employeeId: "99",
           roles: ["Employee"],
           permissions: ["dashboard.view"],
         },
@@ -32,6 +32,24 @@ describe("Auth Schemas & Helpers (EMPTRACK-179)", () => {
 
     expect(parsed.data.user.id).toBe("7")
     expect(parsed.data.user.employeeId).toBe("99")
+
+    expect(
+      laravelLoginUpstreamSchema.safeParse({
+        data: {
+          token: "tok-1",
+          tokenType: "Bearer",
+          user: {
+            id: 7,
+            name: "User",
+            email: "user@emptrack.test",
+            isActive: true,
+            employeeId: 99,
+            roles: ["Employee"],
+            permissions: ["dashboard.view"],
+          },
+        },
+      }).success,
+    ).toBe(false)
   })
 
   it("mengonfigurasi opsi cookie HttpOnly dan mencegah open redirect", () => {

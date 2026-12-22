@@ -19,7 +19,7 @@ import { GET, POST } from "./route"
 import { resetRateLimitStore } from "@/lib/rate-limit"
 
 const sampleDept = {
-  id: 1,
+  id: "1",
   name: "Engineering",
   code: "ENG",
   positionsCount: 7,
@@ -41,12 +41,12 @@ describe("/api/departments", () => {
     globalThis.fetch = originalFetch
   })
 
-  it("GET normalizes Laravel paginator response and forwards search param", async () => {
+  it("GET forwards pageSize and search params with standardized meta", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
           data: [sampleDept],
-          meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 },
+          meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
@@ -60,7 +60,9 @@ describe("/api/departments", () => {
     const body = await res.json()
     expect(body.data[0]).toMatchObject({ id: "1", name: "Engineering", code: "ENG" })
     expect(body.meta).toEqual({ page: 1, pageSize: 20, total: 1, totalPages: 1 })
-    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("search=Eng")
+    const calledUrl = String(fetchMock.mock.calls[0]?.[0])
+    expect(calledUrl).toContain("pageSize=20")
+    expect(calledUrl).toContain("search=Eng")
   })
 
   it("POST rejects invalid body with 400 and creates valid department with 201", async () => {

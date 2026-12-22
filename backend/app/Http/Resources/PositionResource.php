@@ -19,8 +19,8 @@ class PositionResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
-            'departmentId' => $this->department_id,
+            'id' => (string) $this->id,
+            'departmentId' => (string) $this->department_id,
             'title' => $this->title,
             'level' => $this->level,
             'department' => $this->whenLoaded('department', fn () => new DepartmentResource($this->department)),

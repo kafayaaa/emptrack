@@ -101,9 +101,12 @@ test('super admin can list and filter paginated users', function () {
             'data' => [
                 '*' => ['id', 'name', 'email', 'isActive', 'employeeId', 'roles', 'permissions', 'createdAt', 'updatedAt'],
             ],
-            'links',
-            'meta',
-        ]);
+            'meta' => ['page', 'pageSize', 'total', 'totalPages'],
+        ])
+        ->assertJsonPath('meta.page', 1)
+        ->assertJsonPath('meta.pageSize', 20)
+        ->assertJsonPath('meta.total', 3)
+        ->assertJsonPath('meta.totalPages', 1);
 
     $this->getJson('/api/v1/users?role=HR+Staff&isActive=1&search=Hana')
         ->assertOk()
@@ -206,14 +209,14 @@ test('super admin can link an unlinked employee when provisioning a user', funct
     ]);
 
     $response->assertCreated()
-        ->assertJsonPath('data.employeeId', $unlinkedEmployee->id);
+        ->assertJsonPath('data.employeeId', (string) $unlinkedEmployee->id);
 
-    $createdUserId = $response->json('data.id');
+    $createdUserId = (int) $response->json('data.id');
     expect($unlinkedEmployee->fresh()?->user_id)->toBe($createdUserId);
 
     $this->getJson('/api/v1/users?search=siti')
         ->assertOk()
-        ->assertJsonPath('data.0.employeeId', $unlinkedEmployee->id);
+        ->assertJsonPath('data.0.employeeId', (string) $unlinkedEmployee->id);
 
     $this->postJson('/api/v1/users', [
         'name' => 'Duplicate Link',
@@ -257,7 +260,7 @@ test('super admin can update a user role and validation rejects invalid roles', 
         'role' => RoleName::HrStaff->value,
     ])
         ->assertOk()
-        ->assertJsonPath('data.id', $target->id)
+        ->assertJsonPath('data.id', (string) $target->id)
         ->assertJsonPath('data.roles', [RoleName::HrStaff->value]);
 
     $target->refresh();
@@ -310,9 +313,9 @@ test('super admin can view a single user with linked employee summary', function
 
     $this->getJson("/api/v1/users/{$target->id}")
         ->assertOk()
-        ->assertJsonPath('data.id', $target->id)
-        ->assertJsonPath('data.employeeId', $employee->id)
-        ->assertJsonPath('data.employee.id', $employee->id)
+        ->assertJsonPath('data.id', (string) $target->id)
+        ->assertJsonPath('data.employeeId', (string) $employee->id)
+        ->assertJsonPath('data.employee.id', (string) $employee->id)
         ->assertJsonPath('data.employee.employeeNumber', 'EMP-00420')
         ->assertJsonPath('data.employee.fullName', 'Dina Sari');
 
@@ -415,7 +418,7 @@ test('super admin can link, swap, and unlink employees on user update', function
         'employeeId' => $empA->id,
     ])
         ->assertOk()
-        ->assertJsonPath('data.employeeId', $empA->id)
+        ->assertJsonPath('data.employeeId', (string) $empA->id)
         ->assertJsonPath('data.employee.employeeNumber', 'EMP-00101');
 
     expect($empA->fresh()?->user_id)->toBe($target->id);
@@ -425,7 +428,7 @@ test('super admin can link, swap, and unlink employees on user update', function
         'name' => 'Renamed User',
     ])
         ->assertOk()
-        ->assertJsonPath('data.employeeId', $empA->id);
+        ->assertJsonPath('data.employeeId', (string) $empA->id);
 
     // Reject linking an employee owned by another user.
     $this->patchJson("/api/v1/users/{$target->id}", [
@@ -440,7 +443,7 @@ test('super admin can link, swap, and unlink employees on user update', function
         'employeeId' => $empB->id,
     ])
         ->assertOk()
-        ->assertJsonPath('data.employeeId', $empB->id)
+        ->assertJsonPath('data.employeeId', (string) $empB->id)
         ->assertJsonPath('data.employee.employeeNumber', 'EMP-00102');
 
     expect($empA->fresh()?->user_id)->toBeNull()

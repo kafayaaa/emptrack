@@ -35,6 +35,11 @@ export interface VirtualizedDataTableProps<TData extends RowData> {
   estimateRowHeight?: number
 
   /**
+   * Approximate height in pixels for each mobile card item (including vertical spacing). Default: 160px.
+   */
+  estimateMobileCardHeight?: number
+
+  /**
    * Number of items to render above and below the visible viewport window. Default: 10.
    */
   overscan?: number
@@ -132,6 +137,7 @@ export function VirtualizedDataTable<TData extends RowData>({
   columns,
   data,
   estimateRowHeight = 48,
+  estimateMobileCardHeight = 160,
   overscan = 10,
   height = 500,
   containerClassName,
@@ -226,8 +232,11 @@ export function VirtualizedDataTable<TData extends RowData>({
     (state) => state,
   )
 
-  // Gunakan getSortedRowModel().rows agar virtualizer merender seluruh data yang sudah terurut sesuai sorting state
-  const rows = table.getSortedRowModel().rows
+  // Client-side paginated mode uses the paginated row model; infinite/unpaginated modes render all sorted rows.
+  const rows =
+    showPagination && !isManualPagination
+      ? table.getRowModel().rows
+      : table.getSortedRowModel().rows
 
   // Ref container untuk scrolling viewport virtualization
   const scrollContainerRef = React.useRef<HTMLDivElement>(null)
@@ -265,6 +274,36 @@ export function VirtualizedDataTable<TData extends RowData>({
   // Mobile container ref and scroll handler for infinite scrolling
   const mobileContainerRef = React.useRef<HTMLDivElement>(null)
   const mobileSentinelRef = React.useRef<HTMLDivElement>(null)
+
+  const mobileOverscan = Math.min(overscan, 6)
+  const mobileVirtualizer = useVirtualizer({
+    count: renderMobileCard ? rows.length : 0,
+    getScrollElement: () => mobileContainerRef.current,
+    estimateSize: () => estimateMobileCardHeight,
+    overscan: mobileOverscan,
+    enabled: Boolean(renderMobileCard),
+  })
+
+  const mobileVirtualRows = mobileVirtualizer.getVirtualItems()
+  const totalMobileSize = mobileVirtualizer.getTotalSize()
+
+  React.useEffect(() => {
+    if (!renderMobileCard || !onScrollToBottom || isFetchingNextPage || rows.length === 0) return
+
+    const lastItem = mobileVirtualRows[mobileVirtualRows.length - 1]
+    if (!lastItem) return
+
+    if (lastItem.index >= rows.length - 1 - scrollThreshold) {
+      onScrollToBottom()
+    }
+  }, [
+    renderMobileCard,
+    mobileVirtualRows,
+    rows.length,
+    onScrollToBottom,
+    isFetchingNextPage,
+    scrollThreshold,
+  ])
 
   const handleMobileScroll = React.useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
@@ -370,12 +409,35 @@ export function VirtualizedDataTable<TData extends RowData>({
                 />
               </div>
             ) : (
-              <div className="flex flex-col gap-3">
-                {rows.map((row, index) => (
-                  <React.Fragment key={row.id}>
-                    {renderMobileCard(row.original, index, row)}
-                  </React.Fragment>
-                ))}
+              <div className="flex flex-col">
+                <div
+                  data-slot="virtual-mobile-list"
+                  style={{ height: `${totalMobileSize}px`, position: "relative", width: "100%" }}
+                >
+                  {mobileVirtualRows.map((virtualRow) => {
+                    const row = rows[virtualRow.index]
+                    if (!row) return null
+
+                    return (
+                      <div
+                        key={row.id}
+                        data-index={virtualRow.index}
+                        data-slot="virtual-mobile-item"
+                        ref={mobileVirtualizer.measureElement}
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          left: 0,
+                          width: "100%",
+                          transform: `translateY(${virtualRow.start}px)`,
+                        }}
+                        className="pb-3"
+                      >
+                        {renderMobileCard(row.original, virtualRow.index, row)}
+                      </div>
+                    )
+                  })}
+                </div>
 
                 {/* Sentinel div to trigger loading before user hits absolute bottom */}
                 <div ref={mobileSentinelRef} className="h-1 w-full" aria-hidden="true" />
@@ -495,7 +557,7 @@ export function VirtualizedDataTable<TData extends RowData>({
                   {paddingBottom > 0 && (
                     <TableRow className="border-0 hover:bg-transparent">
                       <TableCell
-                        colSpan={columns.length}
+                        colSpan={visibleColumnCount}
                         style={{ height: `${paddingBottom}px`, padding: 0 }}
                         className="border-0"
                       />
@@ -507,7 +569,7 @@ export function VirtualizedDataTable<TData extends RowData>({
                       className="border-0 hover:bg-transparent"
                     >
                       <TableCell
-                        colSpan={columns.length}
+                        colSpan={visibleColumnCount}
                         className="py-3 text-center text-xs text-muted-foreground"
                       >
                         <div className="flex items-center justify-center gap-2">

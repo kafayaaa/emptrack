@@ -45,13 +45,14 @@ test('authenticated users can list and show projects in camelCase with paginatio
             'data' => [
                 '*' => ['id', 'projectCode', 'name', 'departmentId', 'status', 'startDate', 'department', 'createdAt', 'updatedAt'],
             ],
-            'links',
-            'meta' => ['current_page', 'last_page', 'per_page', 'total'],
+            'meta' => ['page', 'pageSize', 'total', 'totalPages'],
         ])
+        ->assertJsonPath('data.0.id', (string) $project->id)
         ->assertJsonPath('data.0.projectCode', 'PRJ-0100')
-        ->assertJsonPath('data.0.departmentId', $department->id)
+        ->assertJsonPath('data.0.departmentId', (string) $department->id)
         ->assertJsonPath('data.0.status', 'active')
         ->assertJsonPath('data.0.startDate', '2025-03-10')
+        ->assertJsonPath('data.0.department.id', (string) $department->id)
         ->assertJsonPath('data.0.department.code', 'ENG');
 
     $this->getJson("/api/v1/projects/{$project->id}")
@@ -160,11 +161,13 @@ test('projects endpoint paginates 3000 seeded projects efficiently', function ()
     $user->assignRole(RoleName::Manager->value);
     Sanctum::actingAs($user);
 
-    $this->getJson('/api/v1/projects?perPage=25&page=2&sort=projectCode')
+    $this->getJson('/api/v1/projects?pageSize=25&page=2&sort=projectCode')
         ->assertOk()
         ->assertJsonCount(25, 'data')
         ->assertJsonPath('meta.total', 3000)
-        ->assertJsonPath('meta.current_page', 2)
+        ->assertJsonPath('meta.page', 2)
+        ->assertJsonPath('meta.pageSize', 25)
+        ->assertJsonPath('meta.totalPages', 120)
         ->assertJsonPath('data.0.projectCode', 'PRJ-0026');
 });
 

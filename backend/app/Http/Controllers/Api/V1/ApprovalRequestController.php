@@ -19,6 +19,7 @@ use App\Http\Resources\ApprovalRequestResource;
 use App\Models\ApprovalRequest;
 use App\Models\Employee;
 use App\Models\User;
+use App\Support\ApiPagination;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,8 +41,8 @@ class ApprovalRequestController extends Controller
 
         $validated = $request->validated();
         $tab = (string) ($validated['tab'] ?? 'my-requests');
-        $page = max((int) ($validated['page'] ?? 1), 1);
-        $pageSize = min(max((int) ($validated['pageSize'] ?? 20), 1), 100);
+        $page = max((int) ($validated['page'] ?? ApiPagination::DEFAULT_PAGE), 1);
+        $pageSize = min(max((int) ($validated['pageSize'] ?? ApiPagination::DEFAULT_PAGE_SIZE), 1), ApiPagination::MAX_PAGE_SIZE);
 
         $query = ApprovalRequest::query()
             ->with([
@@ -67,12 +68,7 @@ class ApprovalRequestController extends Controller
 
         return response()->json([
             'data' => ApprovalRequestResource::collection($requests->getCollection())->resolve($request),
-            'meta' => [
-                'page' => $requests->currentPage(),
-                'pageSize' => $requests->perPage(),
-                'total' => $requests->total(),
-                'totalPages' => $requests->lastPage(),
-            ],
+            'meta' => ApiPagination::meta($requests),
         ]);
     }
 

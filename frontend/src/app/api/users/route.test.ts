@@ -19,12 +19,12 @@ import { GET, POST } from "./route"
 import { resetRateLimitStore } from "@/lib/rate-limit"
 
 const sampleUser = {
-  id: 5,
+  id: "5",
   name: "Dina Sari",
   email: "dina@emptrack.test",
   isActive: true,
-  employeeId: 42,
-  employee: { id: 42, employeeNumber: "EMP-00042", fullName: "Dina Sari" },
+  employeeId: "42",
+  employee: { id: "42", employeeNumber: "EMP-00042", fullName: "Dina Sari" },
   roles: ["Employee"],
   permissions: ["dashboard.view"],
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -44,12 +44,12 @@ describe("/api/users", () => {
     globalThis.fetch = originalFetch
   })
 
-  it("GET forwards search, role, and isActive filters and normalizes paginator meta", async () => {
+  it("GET forwards pageSize, search, role, and isActive filters with standardized meta", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
           data: [sampleUser],
-          meta: { current_page: 1, last_page: 1, per_page: 15, total: 1 },
+          meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
@@ -61,6 +61,7 @@ describe("/api/users", () => {
     )
     expect(res.status).toBe(200)
     const calledUrl = String(fetchMock.mock.calls[0]?.[0])
+    expect(calledUrl).toContain("pageSize=20")
     expect(calledUrl).toContain("search=Dina")
     expect(calledUrl).toContain("role=Employee")
     expect(calledUrl).toContain("isActive=1")

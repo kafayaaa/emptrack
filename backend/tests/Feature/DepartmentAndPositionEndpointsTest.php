@@ -47,13 +47,14 @@ test('roles with view permissions can read departments and positions in camelCas
                 'data' => [
                     '*' => ['id', 'name', 'code', 'positionsCount', 'projectsCount', 'createdAt', 'updatedAt'],
                 ],
-                'links',
-                'meta',
+                'meta' => ['page', 'pageSize', 'total', 'totalPages'],
             ])
+            ->assertJsonPath('data.0.id', (string) $department->id)
             ->assertJsonPath('data.0.positionsCount', 1);
 
         $this->getJson("/api/v1/departments/{$department->id}")
             ->assertOk()
+            ->assertJsonPath('data.id', (string) $department->id)
             ->assertJsonPath('data.code', 'ENG');
 
         $this->getJson('/api/v1/positions')
@@ -62,14 +63,16 @@ test('roles with view permissions can read departments and positions in camelCas
                 'data' => [
                     '*' => ['id', 'departmentId', 'title', 'level', 'department', 'createdAt', 'updatedAt'],
                 ],
-                'links',
-                'meta',
+                'meta' => ['page', 'pageSize', 'total', 'totalPages'],
             ])
-            ->assertJsonPath('data.0.departmentId', $department->id)
+            ->assertJsonPath('data.0.id', (string) $position->id)
+            ->assertJsonPath('data.0.departmentId', (string) $department->id)
+            ->assertJsonPath('data.0.department.id', (string) $department->id)
             ->assertJsonPath('data.0.department.code', 'ENG');
 
         $this->getJson("/api/v1/positions/{$position->id}")
             ->assertOk()
+            ->assertJsonPath('data.id', (string) $position->id)
             ->assertJsonPath('data.title', 'Backend Developer');
     }
 
@@ -213,7 +216,7 @@ test('hr staff and super admin can perform full crud on positions and filter by 
     ]);
 
     $createResponse->assertCreated()
-        ->assertJsonPath('data.departmentId', $engineering->id)
+        ->assertJsonPath('data.departmentId', (string) $engineering->id)
         ->assertJsonPath('data.title', 'Senior Backend Engineer')
         ->assertJsonPath('data.level', 2);
 
@@ -228,7 +231,7 @@ test('hr staff and super admin can perform full crud on positions and filter by 
     $this->getJson("/api/v1/positions?departmentId={$engineering->id}&level=2")
         ->assertOk()
         ->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.id', $positionId);
+        ->assertJsonPath('data.0.id', (string) $positionId);
 
     $this->patchJson("/api/v1/positions/{$positionId}", [
         'title' => 'Principal Engineer',

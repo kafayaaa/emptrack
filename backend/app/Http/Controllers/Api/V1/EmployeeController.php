@@ -15,6 +15,7 @@ use App\Models\Department;
 use App\Models\Employee;
 use App\Models\Position;
 use App\Models\User;
+use App\Support\ApiPagination;
 use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -38,8 +39,7 @@ class EmployeeController extends Controller
         $actor = $request->user();
         $actor->loadMissing('roles:id,name');
 
-        $page = max($request->integer('page', 1), 1);
-        $pageSize = min(max($request->integer('pageSize', 20), 1), 100);
+        ['page' => $page, 'pageSize' => $pageSize] = ApiPagination::resolve($request);
 
         $baseQuery = Employee::query()
             ->select([
@@ -154,13 +154,7 @@ class EmployeeController extends Controller
 
             return response()->json([
                 'data' => EmployeeResource::collection($employees->getCollection())->resolve($request),
-                'meta' => [
-                    'pagination' => 'cursor',
-                    'pageSize' => $employees->perPage(),
-                    'nextCursor' => $employees->nextCursor()?->encode(),
-                    'prevCursor' => $employees->previousCursor()?->encode(),
-                    'hasMore' => $employees->hasMorePages(),
-                ],
+                'meta' => ApiPagination::cursorMeta($employees),
             ]);
         }
 
@@ -168,12 +162,7 @@ class EmployeeController extends Controller
 
         return response()->json([
             'data' => EmployeeResource::collection($employees->getCollection())->resolve($request),
-            'meta' => [
-                'page' => $employees->currentPage(),
-                'pageSize' => $employees->perPage(),
-                'total' => $employees->total(),
-                'totalPages' => $employees->lastPage(),
-            ],
+            'meta' => ApiPagination::meta($employees),
         ]);
     }
 

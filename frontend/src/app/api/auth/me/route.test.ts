@@ -55,11 +55,11 @@ describe("GET /api/auth/me", () => {
       status: 200,
       json: async () => ({
         data: {
-          id: 5,
+          id: "5",
           name: "Rina HR",
           email: "rina@emptrack.test",
           isActive: true,
-          employeeId: 22,
+          employeeId: "22",
           roles: ["HR Staff"],
           permissions: ["employees.view"],
         },
@@ -117,11 +117,11 @@ describe("GET /api/auth/me", () => {
       status: 200,
       json: async () => ({
         data: {
-          id: 5,
+          id: "5",
           name: "Rina HR",
           email: "rina@emptrack.test",
           isActive: true,
-          employeeId: 22,
+          employeeId: "22",
           roles: ["HR Staff"],
           permissions: ["employees.view"],
         },

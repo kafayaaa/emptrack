@@ -1,7 +1,6 @@
 import { type NextRequest } from "next/server"
 import { z } from "zod"
 import { serverEnv } from "@/env.server"
-import { normalizeLaravelPagination } from "@/features/master-data/schema/master-data.schema"
 import {
   laravelUserItemSchema,
   laravelUserListSchema,
@@ -42,7 +41,7 @@ export async function GET(request: NextRequest) {
 
   const upstream = new URL("/api/v1/users", serverEnv.BACKEND_URL)
   upstream.searchParams.set("page", String(page))
-  upstream.searchParams.set("perPage", String(pageSize))
+  upstream.searchParams.set("pageSize", String(pageSize))
   if (search) {
     upstream.searchParams.set("search", search)
   }
@@ -68,10 +67,7 @@ export async function GET(request: NextRequest) {
       return bffErrorResponse(502, "UPSTREAM_INVALID", "Format data backend tidak sesuai.")
     }
 
-    const body: UserListResponse = {
-      data: upstreamData.data.data,
-      meta: normalizeLaravelPagination(upstreamData.data.meta),
-    }
+    const body: UserListResponse = upstreamData.data
 
     return await bffPrivateResponse(body)
   } catch (error) {

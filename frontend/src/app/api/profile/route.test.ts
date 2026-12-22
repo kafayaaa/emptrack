@@ -20,11 +20,11 @@ import { resetRateLimitStore } from "@/lib/rate-limit"
 
 const upstreamPayload = {
   data: {
-    id: 7,
+    id: "7",
     name: "Dina Sari",
     email: "dina@emptrack.test",
     isActive: true,
-    employeeId: 42,
+    employeeId: "42",
     roles: ["Employee"],
     permissions: ["dashboard.view"],
     employee: {

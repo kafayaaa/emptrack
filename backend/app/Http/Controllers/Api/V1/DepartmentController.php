@@ -8,13 +8,13 @@ use App\Http\Requests\Departments\StoreDepartmentRequest;
 use App\Http\Requests\Departments\UpdateDepartmentRequest;
 use App\Http\Resources\DepartmentResource;
 use App\Models\Department;
+use App\Support\ApiPagination;
 use App\Support\DatabaseConstraint;
 use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -24,11 +24,11 @@ class DepartmentController extends Controller
     /**
      * Display a paginated list of departments.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Department::class);
 
-        $perPage = min(max($request->integer('perPage', 15), 1), 100);
+        ['page' => $page, 'pageSize' => $pageSize] = ApiPagination::resolve($request);
         $search = trim($request->string('search')->value());
 
         $query = Department::query()
@@ -42,7 +42,12 @@ class DepartmentController extends Controller
             });
         }
 
-        return DepartmentResource::collection($query->paginate($perPage));
+        $departments = $query->paginate($pageSize, ['*'], 'page', $page);
+
+        return response()->json([
+            'data' => DepartmentResource::collection($departments->getCollection())->resolve($request),
+            'meta' => ApiPagination::meta($departments),
+        ]);
     }
 
     /**

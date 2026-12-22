@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\NotificationResource;
 use App\Models\User;
+use App\Support\ApiPagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,8 +24,8 @@ class NotificationController extends Controller
             'pageSize' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $page = max((int) ($validated['page'] ?? 1), 1);
-        $pageSize = min(max((int) ($validated['pageSize'] ?? 20), 1), 100);
+        $page = max((int) ($validated['page'] ?? ApiPagination::DEFAULT_PAGE), 1);
+        $pageSize = min(max((int) ($validated['pageSize'] ?? ApiPagination::DEFAULT_PAGE_SIZE), 1), ApiPagination::MAX_PAGE_SIZE);
 
         $query = $user->notifications()
             ->orderByDesc('created_at')
@@ -39,13 +40,9 @@ class NotificationController extends Controller
 
         return response()->json([
             'data' => NotificationResource::collection($notifications->getCollection())->resolve($request),
-            'meta' => [
-                'page' => $notifications->currentPage(),
-                'pageSize' => $notifications->perPage(),
-                'total' => $notifications->total(),
-                'totalPages' => $notifications->lastPage(),
+            'meta' => ApiPagination::meta($notifications, [
                 'unreadCount' => $unreadCount,
-            ],
+            ]),
         ]);
     }
 

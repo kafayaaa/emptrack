@@ -102,7 +102,7 @@ export class TableErrorBoundaryInner extends React.Component<
               {resolvedTitle}
             </h2>
             <p className="text-xs leading-relaxed text-muted-foreground">{resolvedDescription}</p>
-            {error.message ? (
+            {process.env.NODE_ENV !== "production" && error.message ? (
               <p className="mt-1.5 rounded-md border border-destructive/20 bg-destructive/5 px-3 py-1 font-mono text-[11px] font-medium break-all text-destructive">
                 {error.message}
               </p>

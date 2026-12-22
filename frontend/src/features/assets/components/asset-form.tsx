@@ -31,7 +31,7 @@ import {
 import { ASSET_CATEGORIES, type AssetCategory, type AssetStatus } from "../schema/asset.schema"
 import {
   createAssetFormSchema,
-  defaultAssetFormValues,
+  createDefaultAssetFormValues,
   type AssetFormValues,
   type AssetFormInput,
 } from "../schema/asset-form.schema"
@@ -141,16 +141,17 @@ export function AssetForm({
   )
 
   const defaultValues: AssetFormInput = React.useMemo(() => {
-    if (!initialData) return defaultAssetFormValues
+    const defaults = createDefaultAssetFormValues()
+    if (!initialData) return defaults
 
     return {
       assetTag: initialData.assetTag ?? "",
       name: initialData.name ?? "",
-      category: (initialData.category as AssetCategory) ?? defaultAssetFormValues.category,
+      category: (initialData.category as AssetCategory) ?? defaults.category,
       model: initialData.model ?? "",
       serialNumber: initialData.serialNumber ?? "",
-      status: (initialData.status as AssetStatus) ?? defaultAssetFormValues.status,
-      purchaseDate: initialData.purchaseDate ?? defaultAssetFormValues.purchaseDate,
+      status: (initialData.status as AssetStatus) ?? defaults.status,
+      purchaseDate: initialData.purchaseDate ?? defaults.purchaseDate,
       purchaseCost: initialData.purchaseCost ?? 0,
       assignedToId: initialData.assignedToId ?? "",
       notes: initialData.notes ?? "",

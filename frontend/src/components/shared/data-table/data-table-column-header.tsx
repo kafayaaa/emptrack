@@ -17,7 +17,7 @@ interface DataTableColumnHeaderProps extends React.HTMLAttributes<HTMLDivElement
   title: string
 }
 
-function BaseDataTableColumnHeader({ column, title, className }: DataTableColumnHeaderProps) {
+export function DataTableColumnHeader({ column, title, className }: DataTableColumnHeaderProps) {
   const t = useTranslations("common")
 
   if (!column.getCanSort()) {
@@ -58,5 +58,3 @@ function BaseDataTableColumnHeader({ column, title, className }: DataTableColumn
     </div>
   )
 }
-
-export const DataTableColumnHeader = React.memo(BaseDataTableColumnHeader, () => false)

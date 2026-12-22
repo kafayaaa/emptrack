@@ -4,7 +4,6 @@ import { serverEnv } from "@/env.server"
 import {
   laravelProjectItemSchema,
   laravelProjectListSchema,
-  normalizeLaravelPagination,
   projectFormSchema,
   projectListQuerySchema,
   type ProjectListResponse,
@@ -42,7 +41,7 @@ export async function GET(request: NextRequest) {
 
   const upstream = new URL("/api/v1/projects", serverEnv.BACKEND_URL)
   upstream.searchParams.set("page", String(page))
-  upstream.searchParams.set("perPage", String(pageSize))
+  upstream.searchParams.set("pageSize", String(pageSize))
   if (sortBy) {
     upstream.searchParams.set("sort", sortOrder === "desc" ? `-${sortBy}` : sortBy)
   }
@@ -71,10 +70,7 @@ export async function GET(request: NextRequest) {
       return bffErrorResponse(502, "UPSTREAM_INVALID", "Format data backend tidak sesuai.")
     }
 
-    const body: ProjectListResponse = {
-      data: upstreamData.data.data,
-      meta: normalizeLaravelPagination(upstreamData.data.meta),
-    }
+    const body: ProjectListResponse = upstreamData.data
 
     return await bffPrivateResponse(body)
   } catch (error) {

@@ -27,11 +27,11 @@ describe("POST /api/auth/login", () => {
   })
 
   const mockUser = {
-    id: 1,
+    id: "1",
     name: "Admin EmpTrack",
     email: "admin@emptrack.test",
     isActive: true,
-    employeeId: 10,
+    employeeId: "10",
     roles: ["Super Admin"],
     permissions: ["employees.view", "assets.view"],
   }

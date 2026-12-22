@@ -39,7 +39,7 @@ export async function getEmployeeById(
   id: string,
   options?: RequestSignalOptions,
 ): Promise<Employee> {
-  return apiClient.get<Employee>(`/api/employees/${id}`, {
+  return apiClient.get<Employee>(`/api/employees/${encodeURIComponent(id)}`, {
     schema: employeeSchema,
     signal: options?.signal,
   })

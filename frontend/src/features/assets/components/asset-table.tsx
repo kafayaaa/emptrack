@@ -19,6 +19,8 @@ import { AssetRowActions } from "./asset-row-actions"
 import type { Asset, AssetListInputQuery } from "../types"
 import { PERMISSIONS, useAuth } from "@/features/auth"
 
+const ASSET_FILTER_KEYS = ["search", "category", "status", "assignedToId", "isAssigned"] as const
+
 export interface AssetTableProps {
   filters?: Omit<AssetListInputQuery, "page" | "pageSize">
   paginationOptions?: UseDataTablePaginationOptions
@@ -115,7 +117,30 @@ function BaseAssetTable({
   }, [refetch])
 
   const hasActiveFilters = Boolean(
-    filters && Object.values(filters).some((v) => Boolean(v && String(v).trim() !== "")),
+    filters &&
+    ASSET_FILTER_KEYS.some((key) => {
+      const value = filters[key]
+      return value !== undefined && value !== null && String(value).trim() !== ""
+    }),
+  )
+
+  const renderMobileCard = React.useCallback(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (asset: Asset, _index: number, row?: any) => (
+      <AssetMobileCard
+        key={asset.id}
+        asset={asset}
+        isSelected={canDeleteAssets ? row?.getIsSelected?.() : false}
+        onSelectChange={canDeleteAssets ? (val) => row?.toggleSelected?.(val) : undefined}
+        showCost={!isEmployeeSelfScoped}
+        actionsSlot={canPerformRowAction ? <AssetRowActions asset={asset} /> : undefined}
+        canLinkEmployee={
+          !isEmployeeSelfScoped ||
+          (Boolean(asset.assignedToId) && user.employeeId === asset.assignedToId)
+        }
+      />
+    ),
+    [canDeleteAssets, canPerformRowAction, isEmployeeSelfScoped, user.employeeId],
   )
 
   const cellWidths = React.useMemo(() => {
@@ -178,21 +203,7 @@ function BaseAssetTable({
               ? t("empty.selfDescription")
               : t("empty.defaultDescription")
         }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        renderMobileCard={(asset: Asset, _index: number, row?: any) => (
-          <AssetMobileCard
-            key={asset.id}
-            asset={asset}
-            isSelected={canDeleteAssets ? row?.getIsSelected?.() : false}
-            onSelectChange={canDeleteAssets ? (val) => row?.toggleSelected?.(val) : undefined}
-            showCost={!isEmployeeSelfScoped}
-            actionsSlot={canPerformRowAction ? <AssetRowActions asset={asset} /> : undefined}
-            canLinkEmployee={
-              !isEmployeeSelfScoped ||
-              (Boolean(asset.assignedToId) && user.employeeId === asset.assignedToId)
-            }
-          />
-        )}
+        renderMobileCard={renderMobileCard}
       />
     </TableErrorBoundary>
   )

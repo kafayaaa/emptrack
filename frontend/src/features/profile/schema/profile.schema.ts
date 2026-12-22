@@ -12,7 +12,7 @@ function hasControlChars(value: string): boolean {
 }
 
 export const assignedAssetSummarySchema = z.object({
-  id: z.union([z.string(), z.number()]).transform((val) => String(val)),
+  id: z.string().min(1),
   assetTag: z.string(),
   name: z.string(),
   category: z.string(),
@@ -25,7 +25,7 @@ export const assignedAssetSummarySchema = z.object({
 export type AssignedAssetSummary = z.infer<typeof assignedAssetSummarySchema>
 
 export const profileEmployeeSchema = z.object({
-  id: z.union([z.string(), z.number()]).transform((val) => String(val)),
+  id: z.string().min(1),
   employeeNumber: z.string(),
   fullName: z.string(),
   email: z.string(),
@@ -34,7 +34,7 @@ export const profileEmployeeSchema = z.object({
   position: z.string(),
   project: z
     .object({
-      id: z.union([z.string(), z.number()]).transform((val) => String(val)),
+      id: z.string().min(1),
       projectCode: z.string(),
       name: z.string(),
     })
@@ -45,7 +45,7 @@ export const profileEmployeeSchema = z.object({
   isManager: z.boolean(),
   manager: z
     .object({
-      id: z.union([z.string(), z.number()]).transform((val) => String(val)),
+      id: z.string().min(1),
       employeeNumber: z.string(),
       fullName: z.string(),
     })
@@ -184,7 +184,7 @@ export const changePasswordSchema = createChangePasswordSchema()
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>
 
 export const sessionTokenSchema = z.object({
-  id: z.union([z.string(), z.number()]).transform((val) => String(val)),
+  id: z.string().min(1),
   name: z.string(),
   isCurrent: z.boolean(),
   abilities: z.array(z.string()).default(["*"]),
