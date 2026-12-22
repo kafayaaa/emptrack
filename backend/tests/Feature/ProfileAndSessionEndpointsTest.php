@@ -82,8 +82,8 @@ test('me with include=profile returns linked employee info and non-sensitive ass
     $response = $this->withToken($token)->getJson('/api/v1/auth/me?include=profile');
 
     $response->assertOk()
-        ->assertJsonPath('data.id', $user->id)
-        ->assertJsonPath('data.employeeId', $employee->id)
+        ->assertJsonPath('data.id', (string) $user->id)
+        ->assertJsonPath('data.employeeId', (string) $employee->id)
         ->assertJsonPath('data.employee.id', (string) $employee->id)
         ->assertJsonPath('data.employee.employeeNumber', $employee->employee_number)
         ->assertJsonPath('data.employee.department', 'Engineering')

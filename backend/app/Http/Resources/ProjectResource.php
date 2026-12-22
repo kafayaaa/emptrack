@@ -19,10 +19,10 @@ class ProjectResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
+            'id' => (string) $this->id,
             'projectCode' => $this->project_code,
             'name' => $this->name,
-            'departmentId' => $this->department_id,
+            'departmentId' => (string) $this->department_id,
             'status' => $this->status->value,
             'startDate' => $this->start_date->toDateString(),
             'department' => $this->whenLoaded('department', fn () => new DepartmentResource($this->department)),

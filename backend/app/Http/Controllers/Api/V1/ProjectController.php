@@ -8,13 +8,13 @@ use App\Http\Requests\Projects\StoreProjectRequest;
 use App\Http\Requests\Projects\UpdateProjectRequest;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
+use App\Support\ApiPagination;
 use App\Support\DatabaseConstraint;
 use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -27,11 +27,11 @@ class ProjectController extends Controller
     /**
      * Display a paginated, filterable, and sortable list of projects.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Project::class);
 
-        $perPage = min(max($request->integer('perPage', 15), 1), 100);
+        ['page' => $page, 'pageSize' => $pageSize] = ApiPagination::resolve($request);
 
         $projects = QueryBuilder::for(Project::with('department'), $request)
             ->allowedFilters(
@@ -56,9 +56,12 @@ class ProjectController extends Controller
                 AllowedSort::field('startDate', 'start_date'),
             )
             ->defaultSort('project_code')
-            ->paginate($perPage);
+            ->paginate($pageSize, ['*'], 'page', $page);
 
-        return ProjectResource::collection($projects);
+        return response()->json([
+            'data' => ProjectResource::collection($projects->getCollection())->resolve($request),
+            'meta' => ApiPagination::meta($projects),
+        ]);
     }
 
     /**

@@ -9,11 +9,11 @@ use App\Http\Requests\Users\UpdateUserRequest;
 use App\Http\Requests\Users\UpdateUserRoleRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Support\ApiPagination;
 use App\Support\SqlLike;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -28,11 +28,11 @@ class UserController extends Controller
     /**
      * Display a paginated list of users for Super Admin management.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', User::class);
 
-        $perPage = min(max($request->integer('perPage', 15), 1), 100);
+        ['page' => $page, 'pageSize' => $pageSize] = ApiPagination::resolve($request);
         $search = trim($request->string('search')->value());
         $role = trim($request->string('role')->value());
 
@@ -62,10 +62,13 @@ class UserController extends Controller
             $query->where('is_active', $request->boolean('isActive'));
         }
 
-        $users = $query->paginate($perPage);
+        $users = $query->paginate($pageSize, ['*'], 'page', $page);
         $this->attachEmployeeIds($users->getCollection());
 
-        return UserResource::collection($users);
+        return response()->json([
+            'data' => UserResource::collection($users->getCollection())->resolve($request),
+            'meta' => ApiPagination::meta($users),
+        ]);
     }
 
     /**
@@ -286,7 +289,7 @@ class UserController extends Controller
                 $employeeId = (int) $employee->id;
                 $user->setAttribute('employee_id', $employeeId);
                 $user->setAttribute('employee_summary', [
-                    'id' => $employeeId,
+                    'id' => (string) $employeeId,
                     'employeeNumber' => (string) $employee->employee_number,
                     'fullName' => (string) $employee->full_name,
                 ]);

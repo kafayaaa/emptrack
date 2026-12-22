@@ -21,7 +21,6 @@ class AssetResource extends JsonResource
     {
         $user = $request->user();
         $maskSensitive = $user instanceof User && $user->isEmployeeSelfScoped();
-        $assignedTo = $this->assignedTo;
 
         return [
             'id' => (string) $this->id,
@@ -35,13 +34,26 @@ class AssetResource extends JsonResource
             'purchaseCost' => $this->when(! $maskSensitive, $this->purchase_cost),
             'assignedToId' => $this->assigned_to_id !== null ? (string) $this->assigned_to_id : null,
             'assignedAt' => $this->assigned_at?->toDateString(),
-            'assignedTo' => $assignedTo !== null ? [
-                'id' => (string) $assignedTo->id,
-                'employeeNumber' => $assignedTo->employee_number,
-                'fullName' => $assignedTo->full_name,
-                'department' => $assignedTo->department->name,
-                'email' => $assignedTo->email,
-            ] : null,
+            'assignedTo' => $this->whenLoaded('assignedTo', function (): ?array {
+                $assignedTo = $this->assignedTo;
+
+                if ($assignedTo === null) {
+                    return null;
+                }
+
+                $payload = [
+                    'id' => (string) $assignedTo->id,
+                    'employeeNumber' => $assignedTo->employee_number,
+                    'fullName' => $assignedTo->full_name,
+                    'email' => $assignedTo->email,
+                ];
+
+                if ($assignedTo->relationLoaded('department')) {
+                    $payload['department'] = $assignedTo->department->name;
+                }
+
+                return $payload;
+            }),
             'notes' => $this->when(! $maskSensitive, $this->notes),
             'createdAt' => $this->created_at?->toISOString(),
             'updatedAt' => $this->updated_at?->toISOString(),

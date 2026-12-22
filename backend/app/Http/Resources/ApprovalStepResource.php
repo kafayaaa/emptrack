@@ -42,14 +42,28 @@ class ApprovalStepResource extends JsonResource
             'comments' => $this->comments,
             'actedAt' => $this->acted_at?->toISOString(),
             'approverSnapshot' => $approverSnapshot,
-            'approver' => $this->whenLoaded('approver', fn (): ?array => $this->approver !== null ? [
-                'id' => (string) $this->approver->id,
-                'employeeNumber' => $this->approver->employee_number,
-                'fullName' => $this->approver->full_name,
-                'department' => $this->approver->department->name,
-                'position' => $this->approver->position->title,
-                'positionLevel' => $this->approver->position->level,
-            ] : null),
+            'approver' => $this->whenLoaded('approver', function (): ?array {
+                if ($this->approver === null) {
+                    return null;
+                }
+
+                $payload = [
+                    'id' => (string) $this->approver->id,
+                    'employeeNumber' => $this->approver->employee_number,
+                    'fullName' => $this->approver->full_name,
+                ];
+
+                if ($this->approver->relationLoaded('department')) {
+                    $payload['department'] = $this->approver->department->name;
+                }
+
+                if ($this->approver->relationLoaded('position')) {
+                    $payload['position'] = $this->approver->position->title;
+                    $payload['positionLevel'] = $this->approver->position->level;
+                }
+
+                return $payload;
+            }),
         ];
     }
 }
