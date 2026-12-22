@@ -18,6 +18,15 @@ import { EmployeeMobileCard } from "./employee-mobile-card"
 import type { Employee, EmployeeListInputQuery } from "../types"
 import { PERMISSIONS, usePermission } from "@/features/auth"
 
+const EMPLOYEE_FILTER_KEYS = [
+  "search",
+  "department",
+  "position",
+  "status",
+  "projectId",
+  "isManager",
+] as const
+
 export interface EmployeeTableProps {
   filters?: Omit<EmployeeListInputQuery, "page" | "pageSize">
   paginationOptions?: UseDataTablePaginationOptions
@@ -101,7 +110,24 @@ function BaseEmployeeTable({
   }, [refetch])
 
   const hasActiveFilters = Boolean(
-    filters && Object.values(filters).some((v) => Boolean(v && String(v).trim() !== "")),
+    filters &&
+    EMPLOYEE_FILTER_KEYS.some((key) => {
+      const value = filters[key]
+      return value !== undefined && value !== null && String(value).trim() !== ""
+    }),
+  )
+
+  const renderMobileCard = React.useCallback(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (employee: Employee, _index: number, row?: any) => (
+      <EmployeeMobileCard
+        key={employee.id}
+        employee={employee}
+        isSelected={canDeleteEmployees ? row?.getIsSelected?.() : false}
+        onSelectChange={canDeleteEmployees ? (val) => row?.toggleSelected?.(val) : undefined}
+      />
+    ),
+    [canDeleteEmployees],
   )
 
   return (
@@ -149,15 +175,7 @@ function BaseEmployeeTable({
         emptyDescription={
           hasActiveFilters ? t("empty.filteredDescription") : t("empty.defaultDescription")
         }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        renderMobileCard={(employee: Employee, _index: number, row?: any) => (
-          <EmployeeMobileCard
-            key={employee.id}
-            employee={employee}
-            isSelected={canDeleteEmployees ? row?.getIsSelected?.() : false}
-            onSelectChange={canDeleteEmployees ? (val) => row?.toggleSelected?.(val) : undefined}
-          />
-        )}
+        renderMobileCard={renderMobileCard}
       />
     </TableErrorBoundary>
   )

@@ -33,8 +33,8 @@ import { useDepartments, usePositions } from "@/features/master-data/hooks/use-m
 import { ProjectCombobox } from "@/features/master-data/components/project-combobox"
 import { EmployeePickerCombobox } from "./employee-picker-combobox"
 import {
+  createDefaultEmployeeFormValues,
   createEmployeeFormSchema,
-  defaultEmployeeFormValues,
   type EmployeeFormValues,
   type EmployeeFormInput,
 } from "../schema/employee-form.schema"
@@ -156,7 +156,8 @@ export function EmployeeForm({
   const isEditMode = Boolean(initialData?.id)
 
   const defaultValues: EmployeeFormInput = React.useMemo(() => {
-    if (!initialData) return defaultEmployeeFormValues
+    const defaults = createDefaultEmployeeFormValues()
+    if (!initialData) return defaults
 
     return {
       employeeNumber: initialData.employeeNumber ?? "",
@@ -166,7 +167,7 @@ export function EmployeeForm({
       department: initialData.department ?? "",
       position: initialData.position ?? "",
       status: (initialData.status as "active" | "on_leave" | "inactive") ?? "active",
-      hireDate: initialData.hireDate ?? defaultEmployeeFormValues.hireDate,
+      hireDate: initialData.hireDate ?? defaults.hireDate,
       isManager: initialData.isManager ?? false,
       managerId: initialData.managerId ?? null,
       projectId: initialData.projectId ?? "",

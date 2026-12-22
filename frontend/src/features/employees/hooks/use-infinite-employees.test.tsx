@@ -35,7 +35,7 @@ describe("useInfiniteEmployees", () => {
       expect.objectContaining({
         queryKey: employeeKeys.infiniteList(params),
         initialPageParam: 1,
-        staleTime: 5 * 60 * 1000,
+        staleTime: 60 * 1000,
         gcTime: 10 * 60 * 1000,
       }),
     )

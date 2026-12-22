@@ -1,43 +1,46 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import * as React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { useQueryClient } from "@tanstack/react-query"
+import { QueryClientContext, type QueryClient } from "@tanstack/react-query"
 import { usePrefetchEmployee } from "./use-prefetch-employee"
 import { EMPLOYEE_DETAIL_CACHE_CONFIG } from "./use-employee"
 import * as apiModule from "../api/employees.api"
 import { employeeKeys } from "../api/employees.api"
 
-vi.mock("@tanstack/react-query", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@tanstack/react-query")>()
-  return {
-    ...actual,
-    useQueryClient: vi.fn(),
-  }
-})
-
 describe("usePrefetchEmployee", () => {
   const mockPrefetchQuery = vi.fn()
-  let currentResult: ReturnType<typeof usePrefetchEmployee> | null = null
+  const mockQueryClient = {
+    prefetchQuery: mockPrefetchQuery,
+  } as unknown as QueryClient
+  const captured: { current: ReturnType<typeof usePrefetchEmployee> | null } = { current: null }
 
   function TestHookComponent() {
-    currentResult = usePrefetchEmployee()
+    captured.current = usePrefetchEmployee()
     return <div data-testid="test-hook" />
   }
 
-  function renderHook(): ReturnType<typeof usePrefetchEmployee> {
-    currentResult = null
-    renderToStaticMarkup(<TestHookComponent />)
-    if (!currentResult) {
+  function renderHook(
+    client: QueryClient | null = mockQueryClient,
+  ): ReturnType<typeof usePrefetchEmployee> {
+    captured.current = null
+    renderToStaticMarkup(
+      client ? (
+        <QueryClientContext.Provider value={client}>
+          <TestHookComponent />
+        </QueryClientContext.Provider>
+      ) : (
+        <TestHookComponent />
+      ),
+    )
+    const value = captured.current as ReturnType<typeof usePrefetchEmployee> | null
+    if (!value) {
       throw new Error("Failed to render TestHookComponent")
     }
-    return currentResult
+    return value
   }
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(useQueryClient).mockReturnValue({
-      prefetchQuery: mockPrefetchQuery,
-    } as unknown as ReturnType<typeof useQueryClient>)
   })
 
   it("memanggil queryClient.prefetchQuery dengan queryKey, queryFn, dan staleTime yang tepat untuk ID valid", async () => {
@@ -105,6 +108,13 @@ describe("usePrefetchEmployee", () => {
     prefetchEmployee(null)
     prefetchEmployee(undefined)
 
+    expect(mockPrefetchQuery).not.toHaveBeenCalled()
+  })
+
+  it("no-op secara aman ketika dirender di luar QueryClientProvider", () => {
+    const { prefetchEmployee } = renderHook(null)
+
+    expect(() => prefetchEmployee("123")).not.toThrow()
     expect(mockPrefetchQuery).not.toHaveBeenCalled()
   })
 })

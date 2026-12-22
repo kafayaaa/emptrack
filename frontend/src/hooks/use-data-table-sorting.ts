@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs"
+import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryState } from "nuqs"
 import type { OnChangeFn, SortingState } from "@tanstack/react-table"
 
 export interface UseDataTableSortingOptions<TField extends string = string> {
@@ -25,6 +25,14 @@ export interface UseDataTableSortingOptions<TField extends string = string> {
    * URL query parameter key for sortOrder. Defaults to "sortOrder".
    */
   sortOrderParamKey?: string
+  /**
+   * URL query parameter key for pagination page. Defaults to "page".
+   */
+  pageParamKey?: string
+  /**
+   * If true, resets URL pagination page to 1 when sorting changes. Defaults to true.
+   */
+  resetPageOnChange?: boolean
   /**
    * If true, sync sorting state with URL search params using nuqs. Defaults to true.
    */
@@ -61,6 +69,8 @@ export function useDataTableSorting<TField extends string = string>({
   defaultSortOrder = "asc",
   sortByParamKey = "sortBy",
   sortOrderParamKey = "sortOrder",
+  pageParamKey = "page",
+  resetPageOnChange = true,
   syncToUrl = true,
 }: UseDataTableSortingOptions<TField> = {}): UseDataTableSortingReturn<TField> {
   // nuqs query state for sortBy
@@ -83,6 +93,15 @@ export function useDataTableSorting<TField extends string = string>({
         clearOnDefault: true,
         history: "push",
       }),
+  )
+
+  const [, setUrlPage] = useQueryState(
+    pageParamKey,
+    parseAsInteger.withDefault(1).withOptions({
+      shallow: true,
+      clearOnDefault: true,
+      history: "push",
+    }),
   )
 
   // In-memory fallback
@@ -121,9 +140,13 @@ export function useDataTableSorting<TField extends string = string>({
         typeof updaterOrValue === "function" ? updaterOrValue(sorting) : updaterOrValue
 
       if (syncToUrl) {
+        const currentSort = sorting[0]
         if (!nextSorting || nextSorting.length === 0) {
           void setUrlSortBy("")
           void setUrlSortOrder("asc")
+          if (resetPageOnChange && currentSort) {
+            void setUrlPage(1)
+          }
           return
         }
 
@@ -131,19 +154,29 @@ export function useDataTableSorting<TField extends string = string>({
         if (!primarySort) {
           void setUrlSortBy("")
           void setUrlSortOrder("asc")
+          if (resetPageOnChange && currentSort) {
+            void setUrlPage(1)
+          }
           return
         }
 
         const nextSortBy = primarySort.id
         const nextSortOrder = primarySort.desc ? "desc" : "asc"
+        const hasChanged =
+          !currentSort ||
+          currentSort.id !== nextSortBy ||
+          Boolean(currentSort.desc) !== Boolean(primarySort.desc)
 
         void setUrlSortBy(nextSortBy)
         void setUrlSortOrder(nextSortOrder)
+        if (resetPageOnChange && hasChanged) {
+          void setUrlPage(1)
+        }
       } else {
         setInMemorySorting(nextSorting)
       }
     },
-    [sorting, syncToUrl, setUrlSortBy, setUrlSortOrder],
+    [sorting, syncToUrl, resetPageOnChange, setUrlSortBy, setUrlSortOrder, setUrlPage],
   )
 
   const queryParams = React.useMemo(() => {

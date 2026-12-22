@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import { QueryClientContext } from "@tanstack/react-query"
 import { employeeKeys, getEmployeeById } from "../api"
 import { EMPLOYEE_DETAIL_CACHE_CONFIG } from "./use-employee"
 
@@ -11,14 +11,7 @@ import { EMPLOYEE_DETAIL_CACHE_CONFIG } from "./use-employee"
  * achieving near-instant page transitions (0ms perceived latency).
  */
 export function usePrefetchEmployee() {
-  let queryClient: ReturnType<typeof useQueryClient> | null = null
-  try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    queryClient = useQueryClient()
-  } catch {
-    // Gracefully handle rendering outside QueryClientProvider (e.g. static tests)
-    queryClient = null
-  }
+  const queryClient = React.useContext(QueryClientContext) ?? null
 
   const prefetchEmployee = React.useCallback(
     (id: string | undefined | null) => {

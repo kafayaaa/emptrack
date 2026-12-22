@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useQueryClient } from "@tanstack/react-query"
+import { QueryClientContext } from "@tanstack/react-query"
 import { assetKeys, getAssetById } from "../api"
 import { ASSET_DETAIL_CACHE_CONFIG } from "./use-asset"
 
@@ -11,14 +11,7 @@ import { ASSET_DETAIL_CACHE_CONFIG } from "./use-asset"
  * achieving near-instant page transitions (0ms perceived latency).
  */
 export function usePrefetchAsset() {
-  let queryClient: ReturnType<typeof useQueryClient> | null = null
-  try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    queryClient = useQueryClient()
-  } catch {
-    // Graceful fallback when rendered outside QueryClientProvider
-    queryClient = null
-  }
+  const queryClient = React.useContext(QueryClientContext) ?? null
 
   const prefetchAsset = React.useCallback(
     (id: string | undefined | null) => {

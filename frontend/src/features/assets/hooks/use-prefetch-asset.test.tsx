@@ -1,42 +1,45 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import * as React from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { useQueryClient } from "@tanstack/react-query"
+import { QueryClientContext, type QueryClient } from "@tanstack/react-query"
 import { usePrefetchAsset } from "./use-prefetch-asset"
 import { ASSET_DETAIL_CACHE_CONFIG } from "./use-asset"
 import { assetKeys } from "../api/asset-keys"
 
-vi.mock("@tanstack/react-query", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@tanstack/react-query")>()
-  return {
-    ...actual,
-    useQueryClient: vi.fn(),
-  }
-})
-
 describe("usePrefetchAsset hook (EMPTRACK-92)", () => {
   const mockPrefetchQuery = vi.fn()
-  let currentResult: ReturnType<typeof usePrefetchAsset> | null = null
+  const mockQueryClient = {
+    prefetchQuery: mockPrefetchQuery,
+  } as unknown as QueryClient
+  const captured: { current: ReturnType<typeof usePrefetchAsset> | null } = { current: null }
 
   function TestHookComponent() {
-    currentResult = usePrefetchAsset()
+    captured.current = usePrefetchAsset()
     return <div data-testid="test-hook" />
   }
 
-  function renderHook(): ReturnType<typeof usePrefetchAsset> {
-    currentResult = null
-    renderToStaticMarkup(<TestHookComponent />)
-    if (!currentResult) {
+  function renderHook(
+    client: QueryClient | null = mockQueryClient,
+  ): ReturnType<typeof usePrefetchAsset> {
+    captured.current = null
+    renderToStaticMarkup(
+      client ? (
+        <QueryClientContext.Provider value={client}>
+          <TestHookComponent />
+        </QueryClientContext.Provider>
+      ) : (
+        <TestHookComponent />
+      ),
+    )
+    const value = captured.current as ReturnType<typeof usePrefetchAsset> | null
+    if (!value) {
       throw new Error("Failed to render TestHookComponent")
     }
-    return currentResult
+    return value
   }
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(useQueryClient).mockReturnValue({
-      prefetchQuery: mockPrefetchQuery,
-    } as unknown as ReturnType<typeof useQueryClient>)
   })
 
   it("memanggil queryClient.prefetchQuery dengan queryKey dan staleTime yang tepat untuk ID valid", () => {
@@ -60,6 +63,13 @@ describe("usePrefetchAsset hook (EMPTRACK-92)", () => {
     prefetchAsset(undefined)
     prefetchAsset("   ")
 
+    expect(mockPrefetchQuery).not.toHaveBeenCalled()
+  })
+
+  it("no-op secara aman ketika dirender di luar QueryClientProvider", () => {
+    const { prefetchAsset } = renderHook(null)
+
+    expect(() => prefetchAsset("ast-101")).not.toThrow()
     expect(mockPrefetchQuery).not.toHaveBeenCalled()
   })
 })

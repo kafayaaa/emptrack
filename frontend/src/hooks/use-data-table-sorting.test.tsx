@@ -19,6 +19,7 @@ vi.mock("nuqs", async (importOriginal) => {
 describe("useDataTableSorting hook", () => {
   const mockSetUrlSortBy = vi.fn()
   const mockSetUrlSortOrder = vi.fn()
+  const mockSetUrlPage = vi.fn()
 
   let currentResult: UseDataTableSortingReturn | null = null
 
@@ -46,6 +47,9 @@ describe("useDataTableSorting hook", () => {
         return ["asc", mockSetUrlSortOrder] as unknown as ReturnType<
           typeof nuqsModule.useQueryState
         >
+      }
+      if (key === "page") {
+        return [2, mockSetUrlPage] as unknown as ReturnType<typeof nuqsModule.useQueryState>
       }
       return [null, vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
     })
@@ -81,17 +85,36 @@ describe("useDataTableSorting hook", () => {
     expect(result.queryParams).toEqual({ sortBy: "fullName", sortOrder: "desc" })
   })
 
-  it("updates URL search params on onSortingChange", () => {
+  it("updates URL search params and resets page to 1 on onSortingChange", () => {
     const result = renderHook()
     result.onSortingChange([{ id: "department", desc: false }])
     expect(mockSetUrlSortBy).toHaveBeenCalledWith("department")
     expect(mockSetUrlSortOrder).toHaveBeenCalledWith("asc")
+    expect(mockSetUrlPage).toHaveBeenCalledWith(1)
   })
 
-  it("clears URL params when sorting is cleared", () => {
+  it("clears URL params and resets page to 1 when sorting is cleared", () => {
+    vi.mocked(nuqsModule.useQueryState).mockImplementation((key) => {
+      if (key === "sortBy") {
+        return ["fullName", mockSetUrlSortBy] as unknown as ReturnType<
+          typeof nuqsModule.useQueryState
+        >
+      }
+      if (key === "sortOrder") {
+        return ["desc", mockSetUrlSortOrder] as unknown as ReturnType<
+          typeof nuqsModule.useQueryState
+        >
+      }
+      if (key === "page") {
+        return [3, mockSetUrlPage] as unknown as ReturnType<typeof nuqsModule.useQueryState>
+      }
+      return [null, vi.fn()] as unknown as ReturnType<typeof nuqsModule.useQueryState>
+    })
+
     const result = renderHook()
     result.onSortingChange([])
     expect(mockSetUrlSortBy).toHaveBeenCalledWith("")
     expect(mockSetUrlSortOrder).toHaveBeenCalledWith("asc")
+    expect(mockSetUrlPage).toHaveBeenCalledWith(1)
   })
 })

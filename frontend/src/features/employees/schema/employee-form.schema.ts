@@ -165,16 +165,23 @@ export const employeeFormSchema = createEmployeeFormSchema()
 export type EmployeeFormValues = z.infer<typeof employeeFormSchema>
 export type EmployeeFormInput = z.input<typeof employeeFormSchema>
 
-export const defaultEmployeeFormValues: EmployeeFormInput = {
-  employeeNumber: "",
-  fullName: "",
-  email: "",
-  phone: "",
-  department: "",
-  position: "",
-  status: "active",
-  hireDate: new Date().toISOString().split("T")[0],
-  isManager: false,
-  managerId: null,
-  projectId: "",
+export function createDefaultEmployeeFormValues(): EmployeeFormInput {
+  return {
+    employeeNumber: "",
+    fullName: "",
+    email: "",
+    phone: "",
+    department: "",
+    position: "",
+    status: "active",
+    hireDate: new Date().toISOString().split("T")[0],
+    isManager: false,
+    managerId: null,
+    projectId: "",
+  }
 }
+
+/**
+ * @deprecated Gunakan `createDefaultEmployeeFormValues()` agar `hireDate` selalu memakai tanggal hari ini.
+ */
+export const defaultEmployeeFormValues: EmployeeFormInput = createDefaultEmployeeFormValues()

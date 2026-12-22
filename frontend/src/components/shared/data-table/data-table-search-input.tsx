@@ -46,7 +46,7 @@ export function DataTableSearchInput({
   const [prevControlledValue, setPrevControlledValue] = React.useState(value)
   const [localValue, setLocalValue] = React.useState<string>(value ?? defaultValue)
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const isFirstRender = React.useRef(true)
+  const lastEmittedRef = React.useRef<string>(value ?? defaultValue)
 
   if (value !== undefined && value !== prevControlledValue) {
     setPrevControlledValue(value)
@@ -56,10 +56,10 @@ export function DataTableSearchInput({
   const debouncedValue = useDebounce(localValue, debounceMs)
 
   React.useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false
+    if (debouncedValue === lastEmittedRef.current) {
       return
     }
+    lastEmittedRef.current = debouncedValue
     onDebouncedChange?.(debouncedValue)
   }, [debouncedValue, onDebouncedChange])
 
@@ -74,6 +74,7 @@ export function DataTableSearchInput({
 
   const handleClear = React.useCallback(() => {
     setLocalValue("")
+    lastEmittedRef.current = ""
     onChange?.("")
     onDebouncedChange?.("")
     inputRef.current?.focus()
