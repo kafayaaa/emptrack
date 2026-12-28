@@ -72,8 +72,8 @@ test.describe("Auth, Idle Timeout & Employee RBAC Self-Only", () => {
       parts[3] ?? "60",
     ].join(":")
 
-    // Leave /dashboard first so background prefetches/polls do not race with the rewritten cookie.
-    await page.goto("about:blank")
+    // Rewrite activity cookie directly while /dashboard is still open so background
+    // prefetches/polls exercise the real race-condition guard.
     await page.context().addCookies([
       {
         name: "emptrack_auth_activity",
@@ -91,15 +91,17 @@ test.describe("Auth, Idle Timeout & Employee RBAC Self-Only", () => {
 
     const clearedCookies = await page.context().cookies()
     expect(clearedCookies.find((c) => c.name === "emptrack_auth_token")?.value ?? "").toBe("")
+    expect(clearedCookies.find((c) => c.name === "emptrack_auth_activity")?.value ?? "").toBe("")
 
-    // Re-authenticate and verify UI logout clears auth cookies.
+    // Re-authenticate and verify UI logout lands cleanly on /login and clears auth cookies.
     await loginViaUi(page, DEMO_ACCOUNTS.superAdmin)
     await expect(page.getByTestId("dashboard-view")).toBeVisible()
     await logoutViaUi(page)
-    await expect(page).toHaveURL(/\/login(?:\?.*)?$/)
+    await expect(page).toHaveURL(/\/login$/)
 
     const postLogoutCookies = await page.context().cookies()
     expect(postLogoutCookies.find((c) => c.name === "emptrack_auth_token")?.value ?? "").toBe("")
+    expect(postLogoutCookies.find((c) => c.name === "emptrack_auth_activity")?.value ?? "").toBe("")
   })
 
   test("restricts Employee role to self-only employee profile and blocks admin routes", async ({
