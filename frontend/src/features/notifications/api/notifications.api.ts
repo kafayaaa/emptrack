@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api-client"
+import { BACKGROUND_POLL_HEADER } from "@/lib/auth-cookie"
 import {
   laravelMarkAllReadSchema,
   laravelNotificationItemSchema,
@@ -9,14 +10,21 @@ import {
   type NotificationListResponse,
 } from "../schema/notification.schema"
 
+export interface GetNotificationsOptions {
+  /** Tandai request sebagai polling otomatis agar server tidak menggeser idle timeout. */
+  backgroundPoll?: boolean
+}
+
 export async function getNotifications(
   params?: NotificationListQuery,
   signal?: AbortSignal,
+  options?: GetNotificationsOptions,
 ): Promise<NotificationListResponse> {
   return apiClient.get<NotificationListResponse>("/api/notifications", {
     params: params as Record<string, string | number | boolean | null | undefined>,
     schema: laravelNotificationListSchema,
     signal,
+    ...(options?.backgroundPoll ? { headers: { [BACKGROUND_POLL_HEADER]: "1" } } : {}),
   })
 }
 

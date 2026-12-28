@@ -88,18 +88,30 @@ export function setAuthActivityCookie(
 /**
  * Menggeser timestamp aktivitas terakhir pada cookie HttpOnly tanpa melampaui absolute cap expiresAt.
  * Aman diabaikan jika cookie aktivitas belum ada (mis. sesi lama atau mock unit test).
+ * Menerima `requestStartedAtMs` agar request lambat yang selesai setelah idle/logout tidak
+ * menuliskan timestamp lebih baru daripada saat request benar-benar dimulai.
  */
 export function touchAuthActivityCookie(
   response: NextResponse,
   rawActivityCookie: string | undefined,
   nowMs = Date.now(),
+  requestStartedAtMs = nowMs,
 ): void {
   const parsed = parseAuthActivityCookie(rawActivityCookie)
   if (!parsed) {
     return
   }
 
-  if (getAuthSessionExpiryReason(parsed, nowMs) !== null) {
+  if (
+    getAuthSessionExpiryReason(parsed, nowMs) !== null ||
+    getAuthSessionExpiryReason(parsed, requestStartedAtMs) !== null
+  ) {
+    return
+  }
+
+  const effectiveActivityAt = Math.min(nowMs, requestStartedAtMs)
+  // Jangan mundurkan lastActivityAt akibat clock skew atau request lama yang selesai belakangan.
+  if (effectiveActivityAt < parsed.lastActivityAt) {
     return
   }
 
@@ -112,7 +124,7 @@ export function touchAuthActivityCookie(
     AUTH_ACTIVITY_COOKIE_NAME,
     serializeAuthActivityCookie({
       ...parsed,
-      lastActivityAt: nowMs,
+      lastActivityAt: effectiveActivityAt,
     }),
     buildAuthCookieOptions(remainingMaxAge),
   )

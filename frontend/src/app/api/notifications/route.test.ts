@@ -18,6 +18,12 @@ vi.mock("@/env.server", () => ({
 import { GET } from "./route"
 import { PATCH as readAll } from "./read-all/route"
 import { PATCH as readOne } from "./[id]/read/route"
+import {
+  AUTH_ACTIVITY_COOKIE_NAME,
+  AUTH_TOKEN_COOKIE_NAME,
+  BACKGROUND_POLL_HEADER,
+  serializeAuthActivityCookie,
+} from "@/lib/auth-cookie"
 import { resetRateLimitStore } from "@/lib/rate-limit"
 
 const sampleNotification = {
@@ -65,6 +71,53 @@ describe("/api/notifications routes", () => {
     const calledUrl = String(fetchMock.mock.calls[0]?.[0])
     expect(calledUrl).toContain("unreadOnly=true")
     expect(calledUrl).toContain("pageSize=10")
+  })
+
+  it("GET skips touching auth activity cookie on background poll requests (EMPTRACK-205)", async () => {
+    const now = Date.UTC(2026, 11, 28, 3, 0, 0)
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+
+    const activityValue = serializeAuthActivityCookie({
+      lastActivityAt: now - 10 * 60 * 1000,
+      expiresAt: now + 2 * 60 * 60 * 1000,
+      idleTimeoutMinutes: 60,
+    })
+    mockCookieGet.mockImplementation((name: string) => {
+      if (name === AUTH_TOKEN_COOKIE_NAME) return { value: "test-token" }
+      if (name === AUTH_ACTIVITY_COOKIE_NAME) return { value: activityValue }
+      return undefined
+    })
+
+    const responseBody = JSON.stringify({
+      data: [sampleNotification],
+      meta: { page: 1, pageSize: 1, total: 1, totalPages: 1, unreadCount: 1 },
+    })
+    globalThis.fetch = vi.fn().mockImplementation(
+      async () =>
+        new Response(responseBody, {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    )
+
+    const pollRes = await GET(
+      new NextRequest("http://localhost:3000/api/notifications?page=1&pageSize=1&unreadOnly=true", {
+        headers: { [BACKGROUND_POLL_HEADER]: "1" },
+      }),
+    )
+    expect(pollRes.status).toBe(200)
+    expect(pollRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)).toBeUndefined()
+
+    const normalRes = await GET(
+      new NextRequest("http://localhost:3000/api/notifications?page=1&pageSize=10"),
+    )
+    expect(normalRes.status).toBe(200)
+    expect(normalRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)?.value).toBe(
+      `v1:${now}:${now + 2 * 60 * 60 * 1000}:60`,
+    )
+
+    vi.useRealTimers()
   })
 
   it("PATCH [id]/read rejects invalid UUID and marks valid UUID as read", async () => {
