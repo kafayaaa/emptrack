@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -41,6 +40,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
+import { completeLogoutRedirect, performLogoutRedirect } from "@/features/auth"
 import { useFormatters } from "@/i18n"
 import { applyServerValidationErrors } from "@/lib/form"
 import {
@@ -56,7 +56,6 @@ import {
 } from "../schema/profile.schema"
 
 export function ProfileSecurityTab() {
-  const router = useRouter()
   const queryClient = useQueryClient()
   const t = useTranslations("profile.security")
   const tCommon = useTranslations("common")
@@ -156,11 +155,7 @@ export function ProfileSecurityTab() {
       setSessionToRevoke(null)
 
       if (result.revokedCurrent) {
-        await queryClient.cancelQueries()
-        queryClient.clear()
-        toast.success(t("revokeCurrentSuccess"))
-        router.replace("/login")
-        router.refresh()
+        await completeLogoutRedirect(queryClient)
         return
       }
 
@@ -173,13 +168,10 @@ export function ProfileSecurityTab() {
   async function handleConfirmLogoutAll() {
     if (logoutAllMutation.isPending) return
     try {
-      await logoutAllMutation.mutateAsync()
-      setConfirmLogoutAllOpen(false)
-      await queryClient.cancelQueries()
-      queryClient.clear()
-      toast.success(t("logoutAllSuccess"))
-      router.replace("/login")
-      router.refresh()
+      await performLogoutRedirect(queryClient, async () => {
+        await logoutAllMutation.mutateAsync()
+        setConfirmLogoutAllOpen(false)
+      })
     } catch {
       toast.error(t("logoutAllError"))
     }

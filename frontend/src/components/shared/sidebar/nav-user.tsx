@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslations } from "next-intl"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -30,7 +29,12 @@ import {
 import { ChevronsUpDownIcon, BellIcon, Globe, LogOutIcon, Sun, Moon, UserRound } from "lucide-react"
 import { useTheme } from "next-themes"
 import { toast } from "sonner"
-import { getPrimaryRoleLabel, getUserInitials, logoutSession } from "@/features/auth"
+import {
+  getPrimaryRoleLabel,
+  getUserInitials,
+  logoutSession,
+  performLogoutRedirect,
+} from "@/features/auth"
 import { NotificationsSheet, useUnreadNotificationsCount } from "@/features/notifications"
 import { LOCALE_OPTIONS, isLocale, useAppLocale } from "@/i18n"
 
@@ -44,7 +48,6 @@ export interface NavUserProps {
 }
 
 export function NavUser({ user }: NavUserProps) {
-  const router = useRouter()
   const queryClient = useQueryClient()
   const { isMobile } = useSidebar()
   const { theme, setTheme } = useTheme()
@@ -66,16 +69,9 @@ export function NavUser({ user }: NavUserProps) {
     if (isLoggingOut) return
     setIsLoggingOut(true)
     try {
-      await logoutSession()
-      // Batalkan query yang masih berjalan & bersihkan seluruh cache sebelum keluar sesi.
-      await queryClient.cancelQueries()
-      queryClient.clear()
-      toast.success(t("logoutSuccess"))
-      router.replace("/login")
-      router.refresh()
+      await performLogoutRedirect(queryClient, logoutSession)
     } catch {
       toast.error(t("logoutError"))
-    } finally {
       setIsLoggingOut(false)
     }
   }
