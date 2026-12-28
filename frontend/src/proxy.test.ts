@@ -3,6 +3,7 @@ import { NextRequest } from "next/server"
 import { proxy } from "./proxy"
 import {
   AUTH_ACTIVITY_COOKIE_NAME,
+  AUTH_CACHE_CONTROL_HEADER,
   AUTH_TOKEN_COOKIE_NAME,
   serializeAuthActivityCookie,
 } from "@/lib/auth-cookie"
@@ -152,6 +153,118 @@ describe("Auth Guard proxy.ts (EMPTRACK-179 & EMPTRACK-188)", () => {
     const prefetchRes = proxy(prefetchReq)
     expect(prefetchRes.status).toBe(200)
     expect(prefetchRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)).toBeUndefined()
+
+    const segmentPrefetchReq = new NextRequest("http://localhost:3000/assets?_rsc=abc", {
+      headers: {
+        cookie: `${AUTH_TOKEN_COOKIE_NAME}=sanctum-token-123; ${AUTH_ACTIVITY_COOKIE_NAME}=${activity}`,
+        "next-router-segment-prefetch": "/_tree",
+      },
+    })
+    expect(proxy(segmentPrefetchReq).cookies.get(AUTH_ACTIVITY_COOKIE_NAME)).toBeUndefined()
+
+    const secPurposePrefetchReq = new NextRequest("http://localhost:3000/assets", {
+      headers: {
+        cookie: `${AUTH_TOKEN_COOKIE_NAME}=sanctum-token-123; ${AUTH_ACTIVITY_COOKIE_NAME}=${activity}`,
+        "sec-purpose": "prefetch;prerender",
+      },
+    })
+    expect(proxy(secPurposePrefetchReq).cookies.get(AUTH_ACTIVITY_COOKIE_NAME)).toBeUndefined()
+  })
+
+  it("tidak menghapus auth cookie saat prefetch RSC/follow-up /login mengenai sesi idle dan menghapus _rsc dari redirect (EMPTRACK-205)", () => {
+    const now = Date.UTC(2026, 11, 28, 3, 0, 0)
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+
+    const staleActivity = serializeAuthActivityCookie({
+      lastActivityAt: now - 61 * 60 * 1000,
+      expiresAt: now + 12 * 60 * 60 * 1000,
+      idleTimeoutMinutes: 60,
+    })
+    const cookieHeader = `${AUTH_TOKEN_COOKIE_NAME}=sanctum-token-123; ${AUTH_ACTIVITY_COOKIE_NAME}=${staleActivity}`
+
+    // 1. Background prefetch RSC terkena sesi idle: redirect dengan reason=idle & _rsc dibuang,
+    // tetapi cookie tidak dihapus sehingga navigasi utama berikutnya tetap mendeteksi reason=idle.
+    const prefetchReq = new NextRequest(
+      "http://localhost:3000/assets?category=Laptop&_rsc=xyz123",
+      {
+        headers: {
+          cookie: cookieHeader,
+          "next-router-prefetch": "1",
+        },
+      },
+    )
+    const prefetchRes = proxy(prefetchReq)
+    expect(prefetchRes.status).toBe(307)
+    expect(prefetchRes.headers.get("location")).toBe(
+      "http://localhost:3000/login?reason=idle&redirect=%2Fassets%3Fcategory%3DLaptop",
+    )
+    expect(prefetchRes.headers.get("cache-control")).toBe(AUTH_CACHE_CONTROL_HEADER)
+    expect(prefetchRes.cookies.get(AUTH_TOKEN_COOKIE_NAME)).toBeUndefined()
+    expect(prefetchRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)).toBeUndefined()
+
+    // 2. Follow-up redirect dari prefetch ke /login?reason=idle juga tidak boleh menghapus cookie.
+    const followUpLoginPrefetch = new NextRequest(
+      "http://localhost:3000/login?reason=idle&redirect=%2Fassets%3Fcategory%3DLaptop",
+      {
+        headers: {
+          cookie: cookieHeader,
+          "next-router-prefetch": "1",
+        },
+      },
+    )
+    const followUpRes = proxy(followUpLoginPrefetch)
+    expect(followUpRes.status).toBe(200)
+    expect(followUpRes.headers.get("cache-control")).toBe(AUTH_CACHE_CONTROL_HEADER)
+    expect(followUpRes.cookies.get(AUTH_TOKEN_COOKIE_NAME)).toBeUndefined()
+    expect(followUpRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)).toBeUndefined()
+
+    // 3. Prefetch ke /login tanpa ?reason saat sesi idle juga tidak menghapus cookie.
+    const loginNoReasonPrefetch = new NextRequest(
+      "http://localhost:3000/login?redirect=%2Fassets",
+      {
+        headers: {
+          cookie: cookieHeader,
+          "next-router-segment-prefetch": "/_tree",
+        },
+      },
+    )
+    const loginNoReasonRes = proxy(loginNoReasonPrefetch)
+    expect(loginNoReasonRes.status).toBe(307)
+    expect(loginNoReasonRes.headers.get("location")).toBe(
+      "http://localhost:3000/login?reason=idle&redirect=%2Fassets",
+    )
+    expect(loginNoReasonRes.cookies.get(AUTH_TOKEN_COOKIE_NAME)).toBeUndefined()
+    expect(loginNoReasonRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)).toBeUndefined()
+
+    // 4. Prefetch tanpa token tetapi masih membawa cookie aktivitas stale tidak menghapus cookie.
+    const unauthPrefetch = new NextRequest("http://localhost:3000/assets?_rsc=hash", {
+      headers: {
+        cookie: `${AUTH_ACTIVITY_COOKIE_NAME}=${staleActivity}`,
+        "sec-purpose": "prefetch",
+      },
+    })
+    const unauthPrefetchRes = proxy(unauthPrefetch)
+    expect(unauthPrefetchRes.status).toBe(307)
+    expect(unauthPrefetchRes.headers.get("location")).toBe(
+      "http://localhost:3000/login?redirect=%2Fassets",
+    )
+    expect(unauthPrefetchRes.cookies.get(AUTH_TOKEN_COOKIE_NAME)).toBeUndefined()
+    expect(unauthPrefetchRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)).toBeUndefined()
+
+    // 5. Navigasi dokumen utama berikutnya tetap melihat cookie stale, redirect dengan ?reason=idle,
+    // dan membersihkan kedua auth cookie.
+    const navReq = new NextRequest("http://localhost:3000/dashboard", {
+      headers: { cookie: cookieHeader },
+    })
+    const navRes = proxy(navReq)
+    expect(navRes.status).toBe(307)
+    expect(navRes.headers.get("location")).toBe(
+      "http://localhost:3000/login?reason=idle&redirect=%2Fdashboard",
+    )
+    expect(navRes.headers.get("cache-control")).toBe(AUTH_CACHE_CONTROL_HEADER)
+    expect(navRes.cookies.get(AUTH_TOKEN_COOKIE_NAME)?.maxAge).toBe(0)
+    expect(navRes.cookies.get(AUTH_ACTIVITY_COOKIE_NAME)?.maxAge).toBe(0)
   })
 
   it("mengizinkan halaman publik / tanpa cookie auth", () => {
