@@ -21,6 +21,7 @@ export {
   type RoleName,
   type Permission,
 } from "./lib/rbac"
+export { completeLogoutRedirect, performLogoutRedirect } from "./lib/logout"
 export { loginWithCredentials, getCurrentSession, logoutSession } from "./api/auth.api"
 export {
   loginCredentialsSchema,

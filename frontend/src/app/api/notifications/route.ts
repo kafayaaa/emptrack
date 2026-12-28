@@ -5,6 +5,7 @@ import {
   laravelNotificationListSchema,
   notificationListQuerySchema,
 } from "@/features/notifications/schema/notification.schema"
+import { BACKGROUND_POLL_HEADER } from "@/lib/auth-cookie"
 import {
   bffErrorResponse,
   bffPrivateResponse,
@@ -16,6 +17,9 @@ import {
 } from "@/lib/bff-proxy"
 
 export async function GET(request: NextRequest) {
+  const requestStartedAtMs = Date.now()
+  const isBackgroundPoll = request.headers.get(BACKGROUND_POLL_HEADER) === "1"
+
   const auth = await requireServerAuthToken()
   if ("response" in auth) {
     return auth.response
@@ -59,7 +63,10 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    return await bffPrivateResponse(upstreamList.data)
+    return await bffPrivateResponse(upstreamList.data, {
+      skipActivityTouch: isBackgroundPoll,
+      requestStartedAtMs,
+    })
   } catch (error) {
     return handleLaravelException(error)
   }

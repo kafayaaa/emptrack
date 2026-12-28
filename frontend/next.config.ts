@@ -55,6 +55,10 @@ export const securityHeaders = [
 
 export const nextConfig: NextConfig = {
   poweredByHeader: false, // sembunyikan header "X-Powered-By: Next.js"
+  // Biarkan proxy.ts membaca header internal RSC/prefetch (next-router-prefetch,
+  // next-router-segment-prefetch) dan query `_rsc` agar background prefetch tidak
+  // menghapus auth cookies atau menggeser idle timeout sebelum navigasi utama.
+  skipProxyUrlNormalize: true,
   async headers() {
     // Terapkan ke semua route.
     return [{ source: "/(.*)", headers: securityHeaders }]

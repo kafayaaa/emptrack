@@ -249,18 +249,34 @@ export function bffErrorResponse(
   )
 }
 
+export interface BffPrivateResponseInit extends Omit<ResponseInit, "headers"> {
+  headers?: Record<string, string>
+  /** Lewati pembaruan cookie aktivitas untuk request polling latar belakang. */
+  skipActivityTouch?: boolean
+  /** Timestamp saat request mulai diproses agar respons lambat tidak memajukan idle window. */
+  requestStartedAtMs?: number
+}
+
 export async function bffPrivateResponse<T>(
   body: T,
-  init?: Omit<ResponseInit, "headers"> & { headers?: Record<string, string> },
+  init?: BffPrivateResponseInit,
 ): Promise<NextResponse> {
+  const { skipActivityTouch = false, requestStartedAtMs, headers, ...restInit } = init ?? {}
   const response = NextResponse.json(body, {
-    ...init,
+    ...restInit,
     headers: {
       "Cache-Control": AUTH_CACHE_CONTROL_HEADER,
-      ...init?.headers,
+      ...headers,
     },
   })
-  touchAuthActivityCookie(response, await getServerAuthActivityCookie())
+  if (!skipActivityTouch) {
+    touchAuthActivityCookie(
+      response,
+      await getServerAuthActivityCookie(),
+      Date.now(),
+      requestStartedAtMs,
+    )
+  }
   return response
 }
 

@@ -19,7 +19,9 @@ export function useUnreadNotificationsCount(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: notificationKeys.unreadCount(),
     queryFn: async ({ signal }) => {
-      const res = await getNotifications({ page: 1, pageSize: 1, unreadOnly: true }, signal)
+      const res = await getNotifications({ page: 1, pageSize: 1, unreadOnly: true }, signal, {
+        backgroundPoll: true,
+      })
       return res.meta.unreadCount
     },
     enabled: options?.enabled ?? true,

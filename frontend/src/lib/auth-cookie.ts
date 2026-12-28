@@ -2,6 +2,8 @@ import { env } from "@/lib/env"
 
 export const AUTH_TOKEN_COOKIE_NAME = "emptrack_auth_token"
 export const AUTH_ACTIVITY_COOKIE_NAME = "emptrack_auth_activity"
+// Header penanda polling otomatis latar belakang agar endpoint BFF tidak menggeser idle timeout.
+export const BACKGROUND_POLL_HEADER = "x-emptrack-background-poll"
 // Disinkronkan dengan Sanctum absolute cap default (1440 menit = 24 jam).
 export const AUTH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24
 // Disinkronkan dengan Sanctum sliding idle timeout default (60 menit).
